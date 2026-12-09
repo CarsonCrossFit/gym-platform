@@ -25,7 +25,7 @@ export default function SetPassword() {
         }}
       >
         <h1 className="text-2xl font-bold">Create your password</h1>
-        <p className="text-muted">You'll use this with your email to sign in next time.</p>
+        <p className="text-muted">You&apos;ll use this with your email to sign in next time.</p>
         <Field label="New password" hint="At least 8 characters">
           <Input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
         </Field>

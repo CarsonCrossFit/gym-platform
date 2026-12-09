@@ -91,3 +91,9 @@ export function toCSV(rows: Record<string, unknown>[], cols?: string[]) {
   const keys = cols ?? Object.keys(rows[0]);
   return [keys.join(","), ...rows.map((r) => keys.map((k) => csvEscape(r[k])).join(","))].join("\n");
 }
+
+/** Money without ".00" for whole dollars ($159, $12.50). For prices on cards. */
+export function dollars(cents: number | null | undefined) {
+  if (cents == null) return "—";
+  return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: cents % 100 ? 2 : 0 });
+}

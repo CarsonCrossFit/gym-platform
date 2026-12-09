@@ -10,6 +10,10 @@ import { updatePerson } from "../actions";
 import { NotesPanel } from "./notes-panel";
 import { HouseholdPanel } from "./household-panel";
 import { ProfileActions } from "./profile-actions";
+import { BillingPanel } from "./billing-panel";
+import { MembershipActions, SellPlan, type PlanLite } from "./membership-actions";
+import { cardOnFile } from "@/lib/billing";
+import { getStripe, stripeMode } from "@/lib/stripe";
 import { Mail, Phone, MessageSquareText, Cake, ShieldAlert, FileSignature, CalendarCheck2, CreditCard, MessageSquare, Download } from "lucide-react";
 
 export default async function PersonPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; created?: string }> }) {
@@ -20,7 +24,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   const { data: person } = await supabase.from("people").select("*").eq("id", id).eq("gym_id", ctx.gymId).single<Person>();
   if (!person) notFound();
 
-  const [waiverStatus, memberships, checkins, checkinCount, activities, sigs, household, login] = await Promise.all([
+  const [waiverStatus, memberships, checkins, checkinCount, activities, sigs, household, login, plansRes] = await Promise.all([
     supabase.from("people_waiver_status").select("*").eq("person_id", id).single(),
     supabase.from("memberships").select("*, plans(name, price_cents, interval)").eq("person_id", id).order("start_date", { ascending: false }),
     supabase.from("check_ins").select("id, checked_in_at, method, class_name").eq("person_id", id).order("checked_in_at", { ascending: false }).limit(tab === "attendance" ? 200 : 5),
@@ -31,7 +35,9 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
       ? supabase.from("households").select("id, name, payer_person_id, people!people_household_id_fkey(id, first_name, last_name, birthday, household_role, status, photo_url, email)").eq("id", person.household_id).single()
       : Promise.resolve({ data: null }),
     supabase.from("gym_users").select("role, invited_at").eq("person_id", id).maybeSingle(),
+    supabase.from("plans").select("id, name, price_cents, interval, kind").eq("gym_id", ctx.gymId).eq("is_active", true).order("price_cents", { ascending: false }),
   ]);
+  const plans = (plansRes.data ?? []) as PlanLite[];
 
   const name = `${person.preferred_name || person.first_name} ${person.last_name}`.trim();
   const age = ageFrom(person.birthday);
@@ -144,21 +150,33 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
 
       {tab === "memberships" && (
         <Card>
-          <CardHeader title="Memberships" subtitle="Selling and changing plans arrives with billing (Phase 2)." />
-          {(memberships.data ?? []).length === 0 ? <Empty icon={<CreditCard size={20} />} title="No memberships yet" /> : (
+          <CardHeader title="Memberships" subtitle={live ? undefined : "No current membership."} action={<SellPlan personId={person.id} plans={plans} hasCard={await cardOnFile(person.id)} stripeOn={!!getStripe()} />} />
+          {(memberships.data ?? []).length === 0 ? <Empty icon={<CreditCard size={20} />} title="No memberships yet" body="Sell a plan to get them started." /> : (
             <ul className="divide-y divide-line">
               {memberships.data!.map((m) => {
                 const plan = m.plans as { name: string; price_cents: number; interval: string } | null;
+                const price = m.price_cents ?? plan?.price_cents;
+                const billedBy = m.billing === "external" ? "Billed in Kilo" : m.billing === "cash" ? "Pays cash/check" : m.billing === "comp" ? "Comped" : m.billing === "stripe" ? "Card (Stripe)" : "";
                 return (
-                  <li key={m.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="font-medium">{plan?.name ?? "Plan"}</p>
-                      <p className="text-xs text-muted">Started {fmtDate(m.start_date)}{m.end_date ? ` · ended ${fmtDate(m.end_date)}` : ""}{m.next_bill_date ? ` · next bill ${fmtDate(m.next_bill_date)}` : ""}{m.classes_remaining != null ? ` · ${m.classes_remaining} classes left` : ""}{m.cancel_reason ? ` · reason: ${m.cancel_reason}` : ""}</p>
+                  <li key={m.id} className="px-5 py-4 flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-48">
+                      <p className="font-medium flex flex-wrap items-center gap-2">
+                        {plan?.name ?? "Plan"}
+                        <Badge tone={m.status === "active" ? "green" : m.status === "past_due" ? "red" : m.status === "pending" ? "yellow" : "gray"}>{m.status.replace("_", " ")}</Badge>
+                        {m.booking_locked && <Badge tone="red">Booking locked</Badge>}
+                        {m.cancel_effective_date && m.status !== "cancelled" && <Badge tone="yellow">Cancels {fmtDate(m.cancel_effective_date)}</Badge>}
+                      </p>
+                      <p className="text-xs text-muted mt-0.5">
+                        {canMoney && price != null ? `${money(price)}${plan?.interval && plan.interval !== "once" ? `/${plan.interval}` : ""} · ` : ""}{billedBy}
+                        {m.start_date ? ` · started ${fmtDate(m.start_date)}` : ""}{m.end_date ? ` · ends ${fmtDate(m.end_date)}` : ""}
+                        {m.next_bill_date && m.status !== "frozen" ? ` · next bill ${fmtDate(m.next_bill_date)}` : ""}{m.frozen_until ? ` · frozen until ${fmtDate(m.frozen_until)}` : ""}
+                        {m.classes_remaining != null ? ` · ${m.classes_remaining} classes left` : ""}{m.cancel_reason ? ` · reason: ${m.cancel_reason}` : ""}
+                      </p>
                     </div>
-                    <div className="flex items-center gap-3">
-                      {canMoney && plan && <span className="text-sm text-muted">{money(plan.price_cents)}{plan.interval !== "once" ? `/${plan.interval}` : ""}</span>}
-                      <Badge tone={m.status === "active" ? "green" : m.status === "past_due" ? "red" : "gray"}>{m.status.replace("_", " ")}</Badge>
-                    </div>
+                    <MembershipActions
+                      m={{ id: m.id, status: m.status, billing: m.billing, next_bill_date: m.next_bill_date, cancel_effective_date: m.cancel_effective_date, plan_name: plan?.name ?? "membership", price_cents: price ?? null }}
+                      plans={plans} maxWeeks={Number(ctx.settings.rules.freeze_max_weeks ?? 8)} isAdmin={isAdmin} testMode={stripeMode() !== "live"}
+                    />
                   </li>
                 );
               })}
@@ -183,9 +201,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         </Card>
       )}
 
-      {tab === "billing" && (
-        <Card><Empty icon={<CreditCard size={20} />} title="Billing arrives in Phase 2" body="Payments, receipts, card on file, freezes and refunds will show here once Stripe is connected." /></Card>
-      )}
+      {tab === "billing" && <BillingPanel personId={person.id} isAdmin={isAdmin} />}
 
       {tab === "messages" && (
         <Card><Empty icon={<MessageSquare size={20} />} title="Messages arrive in Phase 5" body="Every text and email with this person will live here in one conversation." /></Card>

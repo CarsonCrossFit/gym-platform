@@ -4,13 +4,10 @@ import { requireContext, ADMIN, DESK } from "@/lib/context";
 import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 import { sendEmail } from "@/lib/email";
 import type { Role } from "@/lib/types";
+import { siteUrl } from "@/lib/site";
 
 export type InviteResult = { error?: string; link?: string; emailed?: boolean; name?: string } | null;
 
-function siteUrl() {
-  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  return (process.env.NEXT_PUBLIC_SITE_URL || (vercel ? `https://${vercel}` : "http://localhost:3000")).replace(/\/$/, "");
-}
 
 /** Creates (or reuses) a login for a person and gives them a role in this gym. */
 async function invite(gymId: string, gymName: string, inviterRole: Role, email: string, role: Role, personId: string | null, first?: string, last?: string): Promise<InviteResult> {

@@ -1,9 +1,17 @@
 import Link from "next/link";
 import { requireContext, DESK } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
-import { Card, CardHeader, Stat, Avatar, RiskDot, ButtonLink, Empty } from "@/components/ui";
-import { relDays, prettyPhone, fmtDate } from "@/lib/utils";
-import { Phone, MessageSquareText, CheckCircle2, Circle, PartyPopper, FileSignature, Users2 } from "lucide-react";
+import { Card, CardHeader, Avatar, RiskDot, ButtonLink, Empty } from "@/components/ui";
+import { StatCard, type SparkPoint } from "@/components/stat-card";
+import { relDays, prettyPhone, fmtDate, money } from "@/lib/utils";
+import { Phone, MessageSquareText, CheckCircle2, Circle, PartyPopper, FileSignature, CreditCard, ChevronRight } from "lucide-react";
+
+type Series = { start: string; n: number }[] | null;
+const wk = (d: string) => `Week of ${new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`;
+const mo = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+function toSpark(s: Series, label: (d: string) => string, fmt: (n: number) => string): SparkPoint[] | undefined {
+  return s?.map((p) => ({ label: label(p.start), value: Number(p.n), display: fmt(Number(p.n)) }));
+}
 
 export const metadata = { title: "Dashboard" };
 
@@ -15,7 +23,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
   const d30 = new Date(Date.now() - 30 * 86400000).toISOString();
 
-  const [paying, newThisMonth, leads, atRisk, waivers, tasks, sample, staffCount, imports, visits30] = await Promise.all([
+  const isAdmin = ctx.role === "owner" || ctx.role === "manager";
+  const [paying, newThisMonth, leads, atRisk, waivers, tasks, sample, staffCount, imports, visits30, series, pastDue] = await Promise.all([
     supabase.from("people").select("id", { count: "exact", head: true }).eq("gym_id", g).in("status", ["active", "past_due"]).is("archived_at", null).not("tags", "cs", "{staff}"),
     supabase.from("people").select("id", { count: "exact", head: true }).eq("gym_id", g).gte("joined_on", monthStart.toISOString().slice(0, 10)).is("archived_at", null),
     supabase.from("people").select("id", { count: "exact", head: true }).eq("gym_id", g).eq("status", "lead").is("archived_at", null),
@@ -26,7 +35,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     supabase.from("gym_users").select("id", { count: "exact", head: true }).eq("gym_id", g).neq("role", "member"),
     supabase.from("import_jobs").select("id", { count: "exact", head: true }).eq("gym_id", g),
     supabase.from("check_ins").select("id", { count: "exact", head: true }).eq("gym_id", g).gte("checked_in_at", d30),
+    supabase.rpc("dashboard_series", { p_gym: g }),
+    supabase.from("memberships").select("id", { count: "exact", head: true }).eq("gym_id", g).eq("status", "past_due"),
   ]);
+  const ser = (series.data ?? {}) as Record<string, Series>;
+  const revenue = ser.revenue_monthly;
+  const revThis = revenue?.at(-1)?.n ?? 0, revPrev = revenue?.at(-2)?.n ?? 0;
 
   const goal = Number(ctx.settings.rules.paying_member_goal || 0);
   const payingN = paying.count ?? 0;
@@ -72,20 +86,25 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </Card>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="p-4 col-span-2 lg:col-span-1">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted">Paying members</p>
-          <p className="mt-1.5 text-3xl font-bold tracking-tight">{payingN}</p>
+      <div className={`grid grid-cols-2 gap-4 ${isAdmin ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+        <StatCard label="Paying members" value={payingN} href="/admin/people?status=active,past_due" cta="See members" className="col-span-2 lg:col-span-1">
           {goal > 0 && (
             <>
-              <div className="mt-3 h-2 rounded-full bg-zinc-100 overflow-hidden"><div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} /></div>
-              <p className="mt-1.5 text-xs text-muted">{pct}% of your goal of {goal}</p>
+              <div className="mt-3 h-2 rounded-full bg-zinc-100 overflow-hidden" role="meter" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={payingN} aria-label="Progress to goal"><div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} /></div>
+              <p className="mt-1.5 text-xs text-muted">{pct}% of your goal of {goal} ({Math.max(0, goal - payingN)} to go)</p>
             </>
           )}
-        </Card>
-        <Stat label="Joined this month" value={newThisMonth.count ?? 0} />
-        <Stat label="Open leads" value={leads.count ?? 0} hint={<Link href="/admin/people?status=lead" className="underline">See leads</Link>} />
-        <Stat label="Visits, last 30 days" value={visits30.count ?? 0} />
+        </StatCard>
+        <StatCard label="Joined this month" value={newThisMonth.count ?? 0} href="/admin/people?joined=month&sort=joined" spark={toSpark(ser.joins_monthly, mo, (n) => `${n} joined`)} sparkLabel="New members per month" />
+        <StatCard label="Open leads" value={leads.count ?? 0} href="/admin/people?status=lead&sort=created" spark={toSpark(ser.leads_weekly, wk, (n) => `${n} new`)} sparkLabel="New leads per week" />
+        <StatCard label="Visits, last 30 days" value={visits30.count ?? 0} href="/admin/people?sort=last_visit" spark={toSpark(ser.visits_weekly, wk, (n) => `${n} visits`)} sparkLabel="Visits per week" />
+        {isAdmin && (
+          <StatCard
+            label="Collected this month" value={money(revThis)} href="/admin/billing"
+            hint={revPrev ? `${money(revPrev)} last month` : undefined}
+            spark={toSpark(revenue, mo, (n) => money(n))} sparkLabel="Collected per month"
+          />
+        )}
       </div>
 
       <div className="grid lg:grid-cols-3 gap-6">
@@ -140,25 +159,22 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               </ul>
             )}
           </Card>
-          <Card className="p-5">
-            <div className="flex items-start gap-3">
-              <div className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-700"><FileSignature size={18} /></div>
-              <div className="flex-1">
-                <p className="font-semibold">{waiverRows.length} need a waiver</p>
-                <p className="text-sm text-muted">Members whose waiver is missing or out of date can&apos;t book once class booking goes live.</p>
-                <Link href="/admin/people?waiver=needs" className="text-sm font-medium text-brand mt-2 inline-block">See who</Link>
-              </div>
+          <Link href="/admin/people?waiver=needs" className="group flex items-start gap-3 rounded-2xl border border-line bg-surface p-5 shadow-sm transition hover:shadow-md hover:-translate-y-0.5">
+            <div className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-700"><FileSignature size={18} /></div>
+            <div className="flex-1">
+              <p className="font-semibold">{waiverRows.length} need a waiver</p>
+              <p className="text-sm text-muted">Members whose waiver is missing or out of date can&apos;t book once class booking goes live.</p>
             </div>
-          </Card>
-          <Card className="p-5">
-            <div className="flex items-start gap-3">
-              <div className="grid h-10 w-10 place-items-center rounded-xl bg-sky-50 text-sky-700"><Users2 size={18} /></div>
-              <div>
-                <p className="font-semibold">Coming next</p>
-                <p className="text-sm text-muted">Revenue, churn, class fill and the lead funnel appear here as billing, scheduling and leads are built.</p>
-              </div>
+            <ChevronRight size={18} className="text-muted mt-2.5 transition group-hover:translate-x-0.5" />
+          </Link>
+          <Link href="/admin/billing?view=failed" className="group flex items-start gap-3 rounded-2xl border border-line bg-surface p-5 shadow-sm transition hover:shadow-md hover:-translate-y-0.5">
+            <div className={`grid h-10 w-10 place-items-center rounded-xl ${(pastDue.count ?? 0) > 0 ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}><CreditCard size={18} /></div>
+            <div className="flex-1">
+              <p className="font-semibold">{(pastDue.count ?? 0) > 0 ? `${pastDue.count} failed payment${pastDue.count === 1 ? "" : "s"}` : "No failed payments"}</p>
+              <p className="text-sm text-muted">{(pastDue.count ?? 0) > 0 ? "Send each one their update-card link in one tap." : "Everyone's card went through."}</p>
             </div>
-          </Card>
+            <ChevronRight size={18} className="text-muted mt-2.5 transition group-hover:translate-x-0.5" />
+          </Link>
         </div>
       </div>
     </div>

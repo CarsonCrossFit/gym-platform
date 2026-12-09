@@ -18,6 +18,7 @@ export default async function MemberHome() {
   const programs = ctx.settings.programs.filter((p) => p.enabled || p.coming_soon);
   const lift = ctx.settings.contact.lift_check_url;
   const isMember = me && !["lead", "former", "cancelled"].includes(me.status);
+  const { data: pastDue } = me ? await supabase.from("memberships").select("id, booking_locked").eq("person_id", me.id).eq("status", "past_due").limit(1).maybeSingle() : { data: null };
 
   return (
     <div className="space-y-5">
@@ -25,6 +26,13 @@ export default async function MemberHome() {
         <p className="text-sm text-muted">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: ctx.settings.contact.timezone || "America/Los_Angeles" })}</p>
         <h1 className="text-[28px] leading-tight font-black tracking-tight">Hi {me?.preferred_name || me?.first_name || "there"}!</h1>
       </div>
+
+      {pastDue && (
+        <Link href="/app/membership" className="block rounded-2xl border border-red-200 bg-red-50 p-4 active:scale-[.99] transition">
+          <p className="font-semibold text-red-900">Your last payment didn&apos;t go through</p>
+          <p className="text-sm text-red-900/80 mt-0.5">{pastDue.booking_locked ? "Booking is paused until it's fixed. " : ""}Tap to update your card. It takes a minute.</p>
+        </Link>
+      )}
 
       {needs.length > 0 && (
         <Card className="p-4 border-amber-200 bg-amber-50">

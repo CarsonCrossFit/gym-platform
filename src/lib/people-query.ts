@@ -10,6 +10,7 @@ export type PeopleFilters = {
   plan?: string;     // plan id
   sort?: string;     // name | last_visit | joined | created
   archived?: string; // "1"
+  joined?: string;   // "month" = joined since the 1st of this month
   page?: string;
 };
 
@@ -36,6 +37,10 @@ export async function queryPeople(supabase: SupabaseClient, gymId: string, f: Pe
   if (f.status) q = q.in("status", f.status.split(","));
   else q = q.neq("status", "lead");
   if (f.risk) q = q.in("risk", f.risk.split(","));
+  if (f.joined === "month") {
+    const d = new Date(); d.setDate(1);
+    q = q.gte("joined_on", d.toISOString().slice(0, 10));
+  }
   if (f.tag) q = q.contains("tags", [f.tag]);
   if (ids) q = q.in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
   if (f.q?.trim()) {

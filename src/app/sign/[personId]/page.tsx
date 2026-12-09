@@ -21,7 +21,8 @@ export default async function SignPage({ params, searchParams }: { params: Promi
   const minor = age !== null && age < 18;
   const isStaff = ctx.role !== "member";
   const signingForSelf = !isStaff && ctx.personId === person.id;
-  const back = sp.back ?? (isStaff ? `/admin/people/${person.id}?tab=waivers` : "/app/account");
+  const safeBack = sp.back && sp.back.startsWith("/") && !sp.back.startsWith("//") && !sp.back.startsWith("/\\") ? sp.back : undefined;
+  const back = safeBack ?? (isStaff ? `/admin/people/${person.id}?tab=waivers` : "/app/account");
   return (
     <div className="min-h-dvh bg-bg">
       <ThemeStyle accent={ctx.settings.brand.accent_color} />
