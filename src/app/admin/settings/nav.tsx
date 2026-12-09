@@ -11,6 +11,7 @@ export function SettingsNav({ isOwner }: { isOwner: boolean }) {
     { href: "/admin/settings/programs", label: "Programs & hours" },
     { href: "/admin/settings/waivers", label: "Waiver" },
     { href: "/admin/settings/import", label: "Import from Kilo" },
+    { href: "/admin/settings/connections", label: "Connections" },
     ...(isOwner ? [{ href: "/admin/settings/sample-data", label: "Sample data" }, { href: "/admin/settings/audit", label: "Audit log" }] : []),
   ];
   return (
