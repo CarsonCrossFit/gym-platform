@@ -14,6 +14,17 @@
 -- Re-runnable.
 -- =====================================================================
 
+-- Security fix: "system" means the server key (service role) or a database admin's own
+-- session (SQL editor, scheduled jobs). It used to look at current_user, which is the
+-- function owner inside security-definer functions, so it was true for everyone there.
+-- session_user is the login role: "authenticator" for every app request.
+create or replace function app.is_system() returns boolean
+language sql stable as $$
+  select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role', '') = 'service_role'
+      or (session_user in ('postgres', 'supabase_admin')
+          and coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role', '') not in ('authenticated', 'anon'))
+$$;
+
 -- ---------------------------------------------------------------------
 -- Columns
 -- ---------------------------------------------------------------------
