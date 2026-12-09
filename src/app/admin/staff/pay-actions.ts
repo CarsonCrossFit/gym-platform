@@ -115,7 +115,7 @@ export async function savePaySettings(_: R, fd: FormData): Promise<R> {
   const anchor = String(fd.get("pay_period_anchor") || "");
   if (anchor && !/^\d{4}-\d{2}-\d{2}$/.test(anchor)) return { error: "Pick the first day of a pay period." };
   rules.pay_period_anchor = anchor || "2026-01-05";
-  for (const k of ["xero_sales_code", "xero_refunds_code", "xero_fees_code", "xero_clearing_code", "xero_cash_code", "xero_tax_rate", "adp_company_code", "adp_earnings_code"]) {
+  for (const k of ["adp_company_code", "adp_earnings_code"]) {
     rules[k] = String(fd.get(k) ?? "").trim();
   }
   if (ctx.role === "owner") rules.manager_sees_pay = fd.get("manager_sees_pay") === "on";

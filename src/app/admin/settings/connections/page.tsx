@@ -3,6 +3,8 @@ import { Card, Badge } from "@/components/ui";
 import { siteUrl } from "@/lib/site";
 import { TestEmailButton } from "./test-button";
 import { TestTextButton } from "./test-text";
+import Link from "next/link";
+import { xeroConfigured, xeroStatus } from "@/lib/xero";
 export const metadata = { title: "Connections" };
 
 function Row({ title, on, children, onLabel = "Connected", offLabel = "Not connected" }: { title: string; on: boolean; children: React.ReactNode; onLabel?: string; offLabel?: string }) {
@@ -28,7 +30,7 @@ function Steps({ title, open, children }: { title: string; open?: boolean; child
 const Code = ({ children }: { children: React.ReactNode }) => <code className="rounded bg-surface border border-line px-1.5 py-0.5 text-[13px] break-all text-ink">{children}</code>;
 
 export default async function Page() {
-  await requireContext(ADMIN);
+  const ctx = await requireContext(ADMIN);
   const site = siteUrl();
   const email = !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
   const emailHooks = !!process.env.RESEND_WEBHOOK_SECRET;
@@ -36,6 +38,8 @@ export default async function Page() {
   const google = process.env.NEXT_PUBLIC_GOOGLE_SIGNIN === "1";
   const stripe = !!(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET);
   const stripeTest = process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_");
+  const xeroKeys = xeroConfigured();
+  const xero = xeroKeys && !!(await xeroStatus(ctx.gymId));
   return (
     <div className="space-y-4 max-w-2xl">
       <p className="text-sm text-muted">Keys are pasted into Vercel, never into this app, so they stay secret. After you add or change one, redeploy (Vercel &gt; Deployments &gt; ⋯ &gt; Redeploy) and this page updates.</p>
@@ -72,6 +76,10 @@ export default async function Page() {
 
       <Row title="Card payments (Stripe)" on={stripe} onLabel={stripeTest ? "Test mode" : "Live"}>
         <p>Charges memberships, packs and drop-ins, and handles failed-payment retries. In test mode no real money moves.</p>
+      </Row>
+      <Row title="Accounting (Xero)" on={xero} offLabel={xeroKeys ? "Not connected" : "Not set up"}>
+        <p>Sends each day&apos;s sales, refunds and Stripe fees to Xero as one journal, every night. {xero ? "Connected." : ""}</p>
+        <Link href="/admin/settings/xero" className="font-medium text-ink hover:underline">{xero ? "Open Xero sync" : "Set up Xero sync"}</Link>
       </Row>
       <Row title="Google sign-in" on={google} onLabel="On" offLabel="Off">
         <p>Adds a &ldquo;Continue with Google&rdquo; button on the sign-in page. People still need to be invited first, using the same email as their Google account.</p>

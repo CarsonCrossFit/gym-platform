@@ -12,6 +12,7 @@ export function SettingsNav({ isOwner }: { isOwner: boolean }) {
     { href: "/admin/settings/waivers", label: "Waiver" },
     { href: "/admin/settings/import", label: "Import from Kilo" },
     { href: "/admin/settings/connections", label: "Connections" },
+    { href: "/admin/settings/xero", label: "Xero" },
     { href: "/admin/settings/website", label: "Website & widgets" },
     ...(isOwner ? [{ href: "/admin/settings/sample-data", label: "Sample data" }, { href: "/admin/settings/audit", label: "Audit log" }] : []),
   ];

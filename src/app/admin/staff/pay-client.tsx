@@ -160,17 +160,7 @@ export function PaySettingsForm({ rules, isOwner }: { rules: Record<string, unkn
       </div>
       {isOwner ? <Toggle name="manager_sees_pay" defaultChecked={rules.manager_sees_pay === true} label="Managers can see staff pay" hint="Off: managers approve hours but don't see rates or pay amounts." />
         : <p className="text-sm text-muted">Only the owner can change whether managers see staff pay.</p>}
-      <fieldset className="space-y-2">
-        <legend className="font-semibold text-sm">Xero account codes (for the daily summary)</legend>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <Field label="Sales"><Input name="xero_sales_code" defaultValue={v("xero_sales_code", "4100")} /></Field>
-          <Field label="Refunds"><Input name="xero_refunds_code" defaultValue={v("xero_refunds_code", "4300")} /></Field>
-          <Field label="Stripe fees"><Input name="xero_fees_code" defaultValue={v("xero_fees_code", "6040")} /></Field>
-          <Field label="Stripe clearing" hint="Best: a 'Stripe clearing' account"><Input name="xero_clearing_code" defaultValue={v("xero_clearing_code", "1310")} /></Field>
-          <Field label="Cash & checks"><Input name="xero_cash_code" defaultValue={v("xero_cash_code", "1310")} /></Field>
-          <Field label="Tax rate name"><Input name="xero_tax_rate" defaultValue={v("xero_tax_rate", "Tax Exempt")} /></Field>
-        </div>
-      </fieldset>
+      <p className="text-sm text-muted">Xero account codes and the nightly Xero sync are in <a href="/admin/settings/xero" className="font-medium text-ink hover:underline">Settings &gt; Xero</a>.</p>
       <fieldset className="space-y-2">
         <legend className="font-semibold text-sm">ADP (only if you use ADP)</legend>
         <div className="grid grid-cols-2 gap-3">

@@ -33,6 +33,7 @@ const LABELS: Record<string, string | null> = {
   "/app/store": "Store",
   "/app/progress": "Progress",
   "/admin/settings/website": "Website & widgets",
+  "/admin/settings/xero": "Xero",
   "/admin/staff": "Staff",
   "/admin/reports": "Reports",
   "/admin/settings": "Settings",

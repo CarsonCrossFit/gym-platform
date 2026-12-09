@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 // intro no-shows, offers, referral rewards, lifecycle stages).
 // Set BOOKING_TEST_DB to a Postgres database with the migrations applied to run them.
 const db = process.env.BOOKING_TEST_DB;
-for (const name of ["booking", "leads", "comms", "staff", "phase7"]) {
+for (const name of ["booking", "leads", "comms", "staff", "phase7", "xero"]) {
   test(`${name} rules (database)`, { skip: !db && "set BOOKING_TEST_DB to run" }, () => {
     const file = fileURLToPath(new URL(`./db/${name}.sql`, import.meta.url));
     execFileSync("psql", ["-d", db!, "-v", "ON_ERROR_STOP=1", "-q", "-f", file], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });

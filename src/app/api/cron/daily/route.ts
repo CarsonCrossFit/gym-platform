@@ -3,6 +3,9 @@ import { runDailyBilling, chargeStoreTabs } from "@/lib/billing";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { deliverPending } from "@/lib/notify";
 import { crmTick } from "@/lib/crm";
+import { syncAllXero } from "@/lib/xero";
+
+export const maxDuration = 300;
 
 // Vercel Cron calls this once a day (see vercel.json). Protected by CRON_SECRET.
 export async function GET(req: Request) {
@@ -27,5 +30,7 @@ export async function GET(req: Request) {
   const storeTabs = await chargeStoreTabs();
   const crm = await crmTick();
   const notified = await deliverPending();
-  return NextResponse.json({ ok: true, billing, crm, notified, tabs, storeTabs });
+  // Yesterday's money to Xero (and any recent day that changed since it was sent).
+  const xero = await syncAllXero().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+  return NextResponse.json({ ok: true, billing, crm, notified, tabs, storeTabs, xero });
 }

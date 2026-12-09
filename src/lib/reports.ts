@@ -103,18 +103,41 @@ export function tableCSV(t: Table) {
   return [head, ...body].join("\r\n") + "\r\n";
 }
 
-export type XeroCodes = { sales: string; refunds: string; fees: string; clearing: string; cash: string; tax: string };
+export type XeroCodes = { sales: string; store: string; refunds: string; fees: string; clearing: string; cash: string; tax: string };
 export function xeroCodes(rules: Record<string, unknown>): XeroCodes {
   const s = (k: string, d: string) => String(rules[k] ?? "").trim() || d;
+  const sales = s("xero_sales_code", "4100");
   return {
-    sales: s("xero_sales_code", "4100"), refunds: s("xero_refunds_code", "4300"), fees: s("xero_fees_code", "6040"),
+    sales, store: s("xero_store_code", sales), refunds: s("xero_refunds_code", "4300"), fees: s("xero_fees_code", "6040"),
     clearing: s("xero_clearing_code", "1310"), cash: s("xero_cash_code", "1310"), tax: s("xero_tax_rate", "Tax Exempt"),
   };
 }
 
+export type DayTotals = { day: string; stripe?: number; other?: number; refunds?: number; fees?: number; store?: number };
+export type JournalLine = { description: string; code: string; cents: number };
+
 /**
- * Xero manual-journal import (Accounting > Manual journals > Import). One journal per day, lines balance to zero:
- * money in lands in the clearing accounts, sales are credited, refunds and Stripe fees are debited.
+ * One day's money in as a balanced journal (amounts in cents, debit positive, credit negative):
+ * money lands in the clearing accounts, sales are credited, refunds and Stripe fees are debited.
+ * Stripe pays out net of refunds and fees; cash and checks are deposited whole.
+ */
+export function journalLines(r: DayTotals, codes: XeroCodes): JournalLine[] {
+  const stripe = Number(r.stripe ?? 0), other = Number(r.other ?? 0), refunds = Number(r.refunds ?? 0), fees = Number(r.fees ?? 0);
+  const store = Math.min(Number(r.store ?? 0), stripe + other);
+  const splitStore = codes.store !== codes.sales && store > 0;
+  const lines: JournalLine[] = [
+    { description: "Card & bank payments (Stripe, after refunds and fees)", code: codes.clearing, cents: stripe - refunds - fees },
+    { description: "Cash, check and other payments", code: codes.cash, cents: other },
+    { description: splitStore ? "Membership and class sales" : "Membership, class and store sales", code: codes.sales, cents: -(stripe + other - (splitStore ? store : 0)) },
+    ...(splitStore ? [{ description: "Store sales", code: codes.store, cents: -store }] : []),
+    { description: "Refunds", code: codes.refunds, cents: refunds },
+    { description: "Stripe processing fees", code: codes.fees, cents: fees },
+  ];
+  return lines.filter((l) => l.cents !== 0);
+}
+
+/**
+ * Xero manual-journal import (Accounting > Manual journals > Import). One journal per day, lines balance to zero.
  */
 export function xeroJournalCSV(rows: Record<string, unknown>[], codes: XeroCodes, gymName: string) {
   const head = ["*Narration", "*Date", "Description", "*AccountCode", "*TaxRate", "*Amount", "TrackingName1", "TrackingOption1", "TrackingName2", "TrackingOption2"];
@@ -124,15 +147,8 @@ export function xeroJournalCSV(rows: Record<string, unknown>[], codes: XeroCodes
     const day = String(r.day).slice(0, 10);
     const [y, m, d] = day.split("-");
     const date = `${m}/${d}/${y}`;
-    const stripe = Number(r.stripe ?? 0), other = Number(r.other ?? 0), refunds = Number(r.refunds ?? 0), fees = Number(r.fees ?? 0);
     const narration = `${gymName} payments ${date}`;
-    const line = (desc: string, code: string, cents: number) => { if (cents) out.push([narration, date, desc, code, codes.tax, amt(cents), "", "", "", ""].map(csvEscape).join(",")); };
-    // Stripe pays out net of refunds and fees; cash and checks are deposited whole.
-    line("Card & bank payments (Stripe, after refunds and fees)", codes.clearing, stripe - refunds - fees);
-    line("Cash, check and other payments", codes.cash, other);
-    line("Membership and class sales", codes.sales, -(stripe + other));
-    line("Refunds", codes.refunds, refunds);
-    line("Stripe processing fees", codes.fees, fees);
+    for (const l of journalLines({ ...(r as DayTotals), day }, codes)) out.push([narration, date, l.description, l.code, codes.tax, amt(l.cents), "", "", "", ""].map(csvEscape).join(","));
   }
   return out.join("\r\n") + "\r\n";
 }
