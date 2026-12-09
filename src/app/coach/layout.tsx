@@ -1,0 +1,25 @@
+import { requireContext, STAFF } from "@/lib/context";
+import { MobileShell, type Tab } from "@/components/mobile-shell";
+import { ThemeStyle } from "@/components/theme";
+import Link from "next/link";
+
+export const metadata = { title: "Coach" };
+
+export default async function CoachLayout({ children }: { children: React.ReactNode }) {
+  const ctx = await requireContext(STAFF);
+  const lift = ctx.settings.contact.lift_check_url;
+  const tabs: Tab[] = [
+    { href: "/coach", label: "Today", icon: "calendar" },
+    { href: "/coach/members", label: "Members", icon: "users" },
+    ...(lift ? [{ href: lift, label: "Lift Check", icon: "lift" as const, external: true }] : []),
+  ];
+  return (
+    <>
+      <ThemeStyle accent={ctx.settings.brand.accent_color} />
+      <MobileShell gymName={ctx.gymName} logo={ctx.settings.brand.logo_url} tabs={tabs}
+        right={ctx.role !== "coach" ? <Link href="/admin" className="text-sm font-medium text-muted">Admin</Link> : undefined}>
+        {children}
+      </MobileShell>
+    </>
+  );
+}

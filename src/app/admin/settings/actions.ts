@@ -1,0 +1,99 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { requireContext, ADMIN } from "@/lib/context";
+import { supabaseServer } from "@/lib/supabase/server";
+
+type R = { error?: string; ok?: string } | null;
+
+export async function saveBranding(_: R, fd: FormData): Promise<R> {
+  const ctx = await requireContext(ADMIN);
+  const supabase = await supabaseServer();
+  const name = String(fd.get("name") || "").trim();
+  if (!name) return { error: "The gym needs a name." };
+  const accent = String(fd.get("accent_color") || "#E4572E");
+  if (!/^#[0-9a-f]{6}$/i.test(accent)) return { error: "Pick a color." };
+  let logo = ctx.settings.brand.logo_url ?? null;
+  const file = fd.get("logo") as File | null;
+  if (fd.get("remove_logo") === "on") logo = null;
+  else if (file && file.size > 0) {
+    if (file.size > 600_000) return { error: "Logo must be under 600 KB. Try a PNG or SVG export." };
+    if (!/^image\/(png|jpeg|svg\+xml|webp)$/.test(file.type)) return { error: "Logo must be PNG, JPG, SVG or WebP." };
+    logo = `data:${file.type};base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}`;
+  }
+  const brand = { ...ctx.settings.brand, name, short_name: String(fd.get("short_name") || name), tagline: String(fd.get("tagline") || ""), accent_color: accent, logo_url: logo };
+  const contact = { ...ctx.settings.contact };
+  for (const k of ["website", "address", "city", "state", "postal_code", "phone", "email", "timezone", "lift_check_url", "google_review_url"] as const) contact[k] = String(fd.get(k) ?? "").trim();
+  const { error } = await supabase.from("gym_settings").update({ brand, contact }).eq("gym_id", ctx.gymId);
+  if (error) return { error: error.message };
+  if (ctx.role === "owner") await supabase.from("gyms").update({ name }).eq("id", ctx.gymId);
+  revalidatePath("/", "layout");
+  return { ok: "Saved. Your brand is updated everywhere." };
+}
+
+const NUMBER_RULES = ["booking_window_days", "booking_closes_minutes_before", "cancel_cutoff_hours", "no_show_after_minutes", "waitlist_cutoff_minutes", "past_due_lock_days", "freeze_max_weeks", "freeze_max_per_year", "dunning_lock_day", "dunning_cancel_day", "paying_member_goal"];
+const CENTS_RULES = ["late_cancel_fee_cents", "no_show_fee_cents", "freeze_fee_cents"];
+const BOOL_RULES = ["late_cancel_fee_enabled", "foundations_required"];
+
+export async function saveRules(_: R, fd: FormData): Promise<R> {
+  const ctx = await requireContext(ADMIN);
+  const supabase = await supabaseServer();
+  const rules: Record<string, unknown> = { ...ctx.settings.rules };
+  for (const k of NUMBER_RULES) {
+    const v = Number(fd.get(k));
+    if (!Number.isFinite(v) || v < 0) return { error: `Check the value for ${k.replaceAll("_", " ")}.` };
+    rules[k] = Math.round(v);
+  }
+  for (const k of CENTS_RULES) rules[k] = Math.round(Number(fd.get(k) || 0) * 100);
+  for (const k of BOOL_RULES) rules[k] = fd.get(k) === "on";
+  rules.quiet_hours_start = String(fd.get("quiet_hours_start") || "20:00");
+  rules.quiet_hours_end = String(fd.get("quiet_hours_end") || "08:00");
+  const { error } = await supabase.from("gym_settings").update({ rules }).eq("gym_id", ctx.gymId);
+  if (error) return { error: error.message };
+  revalidatePath("/admin", "layout");
+  return { ok: "Rules saved" };
+}
+
+export async function savePrograms(_: R, fd: FormData): Promise<R> {
+  const ctx = await requireContext(ADMIN);
+  const supabase = await supabaseServer();
+  const programs = ctx.settings.programs.map((p) => ({
+    ...p,
+    name: String(fd.get(`name_${p.key}`) || p.name),
+    enabled: fd.get(`enabled_${p.key}`) === "on",
+    coming_soon: fd.get(`soon_${p.key}`) === "on",
+  }));
+  const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+  const hours = Object.fromEntries(days.map((d) => [d, { open: String(fd.get(`open_${d}`) || "05:00"), close: String(fd.get(`close_${d}`) || "20:00"), closed: fd.get(`closed_${d}`) === "on" }]));
+  const { error } = await supabase.from("gym_settings").update({ programs, hours }).eq("gym_id", ctx.gymId);
+  if (error) return { error: error.message };
+  revalidatePath("/admin/settings/programs");
+  return { ok: "Saved" };
+}
+
+export async function publishWaiver(_: R, fd: FormData): Promise<R> {
+  const ctx = await requireContext(ADMIN);
+  const supabase = await supabaseServer();
+  const title = String(fd.get("title") || "").trim();
+  const body = String(fd.get("body") || "").trim();
+  if (!title || body.length < 50) return { error: "Add a title and the full waiver text." };
+  const { error } = await supabase.rpc("publish_waiver", { p_gym: ctx.gymId, p_title: title, p_body: body });
+  if (error) return { error: error.message };
+  revalidatePath("/admin", "layout");
+  return { ok: "New version published. Everyone will be asked to re-sign before their next booking." };
+}
+
+export async function loadSample(): Promise<R> {
+  const ctx = await requireContext(["owner"]);
+  const supabase = await supabaseServer();
+  const { error } = await supabase.rpc("seed_sample_data", { p_gym: ctx.gymId });
+  revalidatePath("/admin", "layout");
+  return error ? { error: error.message } : { ok: "Sample data loaded." };
+}
+
+export async function wipeSample(): Promise<R> {
+  const ctx = await requireContext(["owner"]);
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("wipe_sample_data", { p_gym: ctx.gymId });
+  revalidatePath("/admin", "layout");
+  return error ? { error: error.message } : { ok: `Removed ${(data as { people_removed: number }).people_removed} sample people and their history. Your real data wasn't touched.` };
+}

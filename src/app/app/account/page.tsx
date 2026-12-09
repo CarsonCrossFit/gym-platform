@@ -1,0 +1,55 @@
+import Link from "next/link";
+import { requireContext } from "@/lib/context";
+import { supabaseServer } from "@/lib/supabase/server";
+import { myFamily } from "@/lib/member";
+import { Card, Badge } from "@/components/ui";
+import { ageFrom } from "@/lib/utils";
+import { ProfileForm, SignOut } from "./client";
+import { ChevronRight } from "lucide-react";
+
+export default async function Account() {
+  const ctx = await requireContext();
+  const supabase = await supabaseServer();
+  const { me, family } = await myFamily(ctx);
+  const { data: ms } = me ? await supabase.from("memberships").select("status, start_date, next_bill_date, classes_remaining, plans(name)").eq("person_id", me.id).in("status", ["active", "frozen", "past_due"]).limit(1).maybeSingle() : { data: null };
+  return (
+    <div className="space-y-5">
+      <h1 className="text-2xl font-bold tracking-tight">Account</h1>
+      <Card className="p-4">
+        <p className="text-xs uppercase tracking-wide text-muted">Membership</p>
+        <p className="text-lg font-semibold mt-0.5">{(ms?.plans as unknown as { name: string } | null)?.name ?? "No active plan"}</p>
+        {ms && <p className="text-sm text-muted">{ms.status === "frozen" ? "Frozen" : ms.status === "past_due" ? "Payment needs attention" : "Active"}{ms.classes_remaining != null ? ` · ${ms.classes_remaining} classes left` : ""}</p>}
+        <p className="text-xs text-muted mt-2">Payments, card updates, freezes and online cancellation arrive here with billing.</p>
+      </Card>
+      <section>
+        <h2 className="font-semibold mb-2">{family.length > 1 ? "Your family" : "Waiver"}</h2>
+        <Card>
+          <ul className="divide-y divide-line">
+            {family.map((f) => {
+              const age = ageFrom(f.birthday);
+              return (
+                <li key={f.id}>
+                  <Link href={`/sign/${f.id}?back=/app/account`} className="flex items-center gap-3 px-4 py-3 active:bg-bg">
+                    <div className="flex-1">
+                      <p className="font-medium">{f.first_name} {f.last_name}{f.isMe ? " (you)" : ""}</p>
+                      <p className="text-xs text-muted">{f.household_role === "child" ? `Child${age !== null ? `, ${age}` : ""}` : "Adult"}</p>
+                    </div>
+                    <Badge tone={f.waiver === "current" ? "green" : "yellow"}>{f.waiver === "current" ? "Waiver signed" : f.waiver === "outdated" ? "Re-sign waiver" : "Sign waiver"}</Badge>
+                    <ChevronRight size={16} className="text-muted" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      </section>
+      {me && (
+        <section>
+          <h2 className="font-semibold mb-2">Your details</h2>
+          <Card className="p-4"><ProfileForm person={me} /></Card>
+        </section>
+      )}
+      <SignOut />
+    </div>
+  );
+}

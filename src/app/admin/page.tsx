@@ -1,0 +1,166 @@
+import Link from "next/link";
+import { requireContext, DESK } from "@/lib/context";
+import { supabaseServer } from "@/lib/supabase/server";
+import { Card, CardHeader, Stat, Avatar, RiskDot, ButtonLink, Empty } from "@/components/ui";
+import { relDays, prettyPhone, fmtDate } from "@/lib/utils";
+import { Phone, MessageSquareText, CheckCircle2, Circle, PartyPopper, FileSignature, Users2 } from "lucide-react";
+
+export const metadata = { title: "Dashboard" };
+
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
+  const ctx = await requireContext(DESK);
+  const sp = await searchParams;
+  const supabase = await supabaseServer();
+  const g = ctx.gymId;
+  const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
+  const d30 = new Date(Date.now() - 30 * 86400000).toISOString();
+
+  const [paying, newThisMonth, leads, atRisk, waivers, tasks, sample, staffCount, imports, visits30] = await Promise.all([
+    supabase.from("people").select("id", { count: "exact", head: true }).eq("gym_id", g).in("status", ["active", "past_due"]).is("archived_at", null).not("tags", "cs", "{staff}"),
+    supabase.from("people").select("id", { count: "exact", head: true }).eq("gym_id", g).gte("joined_on", monthStart.toISOString().slice(0, 10)).is("archived_at", null),
+    supabase.from("people").select("id", { count: "exact", head: true }).eq("gym_id", g).eq("status", "lead").is("archived_at", null),
+    supabase.from("people").select("id, first_name, last_name, phone, risk, last_visit_at, photo_url, status").eq("gym_id", g).in("risk", ["yellow", "red"]).in("status", ["active", "past_due", "trial"]).is("archived_at", null).order("last_visit_at", { ascending: true }).limit(8),
+    supabase.from("people_waiver_status").select("person_id, waiver_status, people!inner(status, archived_at, tags)").eq("gym_id", g).in("waiver_status", ["missing", "outdated"]).in("people.status", ["active", "trial", "past_due", "frozen"]).is("people.archived_at", null),
+    supabase.from("activities").select("id, body, due_at, person_id, people(first_name, last_name)").eq("gym_id", g).eq("kind", "task").is("done_at", null).lte("due_at", new Date(Date.now() + 86400000).toISOString()).order("due_at").limit(6),
+    supabase.from("people").select("id", { count: "exact", head: true }).eq("gym_id", g).eq("is_sample", true),
+    supabase.from("gym_users").select("id", { count: "exact", head: true }).eq("gym_id", g).neq("role", "member"),
+    supabase.from("import_jobs").select("id", { count: "exact", head: true }).eq("gym_id", g),
+    supabase.from("check_ins").select("id", { count: "exact", head: true }).eq("gym_id", g).gte("checked_in_at", d30),
+  ]);
+
+  const goal = Number(ctx.settings.rules.paying_member_goal || 0);
+  const payingN = paying.count ?? 0;
+  const pct = goal ? Math.min(100, Math.round((payingN / goal) * 100)) : 0;
+  const waiverRows = (waivers.data ?? []).filter((w) => !((w.people as unknown as { tags: string[] }).tags ?? []).includes("staff"));
+  const red = (atRisk.data ?? []).filter((p) => p.risk === "red").length;
+
+  const steps = [
+    { done: !!ctx.settings.brand.logo_url || ctx.settings.brand.accent_color !== "#E4572E", label: "Add your logo and brand color", href: "/admin/settings" },
+    { done: (staffCount.count ?? 0) > 1, label: "Invite your manager and coaches", href: "/admin/staff" },
+    { done: true, label: "Review your waiver wording", href: "/admin/settings/waivers" },
+    { done: (imports.count ?? 0) > 0, label: "Import members from Kilo", href: "/admin/settings/import" },
+    { done: (sample.count ?? 0) === 0, label: "Wipe the sample data before going live", href: "/admin/settings/sample-data" },
+  ];
+  const showSetup = sp.welcome === "1" || steps.some((s) => !s.done);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: ctx.settings.contact.timezone || "America/Los_Angeles" })}</p>
+          <h1 className="text-2xl font-bold tracking-tight">Good to see you{sp.welcome ? ", welcome aboard" : ""}.</h1>
+        </div>
+        <div className="flex gap-2">
+          <ButtonLink href="/admin/people/new" variant="outline">Add person</ButtonLink>
+          <ButtonLink href="/admin/people?risk=red">Members to reach out to</ButtonLink>
+        </div>
+      </div>
+
+      {showSetup && (
+        <Card className="p-5 overflow-hidden relative">
+          <div className="absolute right-0 top-0 h-full w-1/3 bg-gradient-to-l from-[color-mix(in_oklab,var(--brand)_10%,transparent)] to-transparent pointer-events-none" />
+          <div className="flex items-center gap-2 font-semibold"><PartyPopper size={18} className="text-brand" /> Get set up</div>
+          <p className="text-sm text-muted mt-0.5">{steps.filter((s) => s.done).length} of {steps.length} done</p>
+          <div className="mt-3 grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
+            {steps.map((s) => (
+              <Link key={s.label} href={s.href} className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2.5 text-sm hover:border-brand transition">
+                {s.done ? <CheckCircle2 size={18} className="text-emerald-600 shrink-0" /> : <Circle size={18} className="text-muted shrink-0" />}
+                <span className={s.done ? "text-muted line-through" : "font-medium"}>{s.label}</span>
+              </Link>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="p-4 col-span-2 lg:col-span-1">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted">Paying members</p>
+          <p className="mt-1.5 text-3xl font-bold tracking-tight">{payingN}</p>
+          {goal > 0 && (
+            <>
+              <div className="mt-3 h-2 rounded-full bg-zinc-100 overflow-hidden"><div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} /></div>
+              <p className="mt-1.5 text-xs text-muted">{pct}% of your goal of {goal}</p>
+            </>
+          )}
+        </Card>
+        <Stat label="Joined this month" value={newThisMonth.count ?? 0} />
+        <Stat label="Open leads" value={leads.count ?? 0} hint={<Link href="/admin/people?status=lead" className="underline">See leads</Link>} />
+        <Stat label="Visits, last 30 days" value={visits30.count ?? 0} />
+      </div>
+
+      <div className="grid lg:grid-cols-3 gap-6">
+        <Card className="lg:col-span-2">
+          <CardHeader
+            title="Members to reach out to today"
+            subtitle={`${(atRisk.data ?? []).length} slipping: ${red} red (10+ days or payment issue), ${(atRisk.data ?? []).length - red} yellow (7+ days)`}
+            action={<Link href="/admin/people?risk=yellow,red" className="text-sm font-medium text-brand">See all</Link>}
+          />
+          {(atRisk.data ?? []).length === 0 ? (
+            <Empty title="Everyone is showing up" body="Nobody is yellow or red right now." />
+          ) : (
+            <ul className="divide-y divide-line">
+              {atRisk.data!.map((p) => (
+                <li key={p.id} className="flex items-center gap-3 px-5 py-3">
+                  <Avatar name={`${p.first_name} ${p.last_name}`} src={p.photo_url} />
+                  <Link href={`/admin/people/${p.id}`} className="flex-1 min-w-0">
+                    <p className="font-medium truncate flex items-center gap-2"><RiskDot risk={p.risk} />{p.first_name} {p.last_name}</p>
+                    <p className="text-xs text-muted">Last visit {relDays(p.last_visit_at).toLowerCase()}{p.status === "past_due" ? " · payment issue" : ""}</p>
+                  </Link>
+                  {p.phone && (
+                    <div className="flex gap-1">
+                      <a href={`sms:${p.phone}`} className="grid h-10 w-10 place-items-center rounded-xl border border-line hover:bg-bg" title={`Text ${prettyPhone(p.phone)}`} aria-label="Text"><MessageSquareText size={17} /></a>
+                      <a href={`tel:${p.phone}`} className="grid h-10 w-10 place-items-center rounded-xl border border-line hover:bg-bg" title={`Call ${prettyPhone(p.phone)}`} aria-label="Call"><Phone size={17} /></a>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <div className="space-y-6">
+          <Card>
+            <CardHeader title="My tasks" subtitle="Due today or overdue" />
+            {(tasks.data ?? []).length === 0 ? (
+              <p className="px-5 pb-5 text-sm text-muted">Nothing due. Nice.</p>
+            ) : (
+              <ul className="px-5 pb-4 space-y-2">
+                {tasks.data!.map((t) => {
+                  const p = t.people as unknown as { first_name: string; last_name: string };
+                  const overdue = t.due_at && new Date(t.due_at) < new Date(new Date().toDateString());
+                  return (
+                    <li key={t.id}>
+                      <Link href={`/admin/people/${t.person_id}?tab=notes`} className="block rounded-xl border border-line px-3 py-2 hover:border-brand">
+                        <p className="text-sm font-medium">{t.body}</p>
+                        <p className="text-xs text-muted">{p?.first_name} {p?.last_name} · <span className={overdue ? "text-red-600" : ""}>{overdue ? "Overdue, " : "Due "}{fmtDate(t.due_at)}</span></p>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+          <Card className="p-5">
+            <div className="flex items-start gap-3">
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-700"><FileSignature size={18} /></div>
+              <div className="flex-1">
+                <p className="font-semibold">{waiverRows.length} need a waiver</p>
+                <p className="text-sm text-muted">Members whose waiver is missing or out of date can&apos;t book once class booking goes live.</p>
+                <Link href="/admin/people?waiver=needs" className="text-sm font-medium text-brand mt-2 inline-block">See who</Link>
+              </div>
+            </div>
+          </Card>
+          <Card className="p-5">
+            <div className="flex items-start gap-3">
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-sky-50 text-sky-700"><Users2 size={18} /></div>
+              <div>
+                <p className="font-semibold">Coming next</p>
+                <p className="text-sm text-muted">Revenue, churn, class fill and the lead funnel appear here as billing, scheduling and leads are built.</p>
+              </div>
+            </div>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

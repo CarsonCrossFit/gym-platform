@@ -1,0 +1,237 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireContext, DESK } from "@/lib/context";
+import { supabaseServer } from "@/lib/supabase/server";
+import { Card, CardHeader, Badge, statusTone, RiskDot, Avatar, Tabs, Notice, ButtonLink, Empty } from "@/components/ui";
+import { STATUS_LABEL, type Person, type PersonStatus } from "@/lib/types";
+import { fmtDate, fmtDateTime, relDays, ageFrom, prettyPhone, money } from "@/lib/utils";
+import { PersonForm } from "../person-form";
+import { updatePerson } from "../actions";
+import { NotesPanel } from "./notes-panel";
+import { HouseholdPanel } from "./household-panel";
+import { ProfileActions } from "./profile-actions";
+import { Mail, Phone, MessageSquareText, Cake, ShieldAlert, FileSignature, CalendarCheck2, CreditCard, MessageSquare, Download } from "lucide-react";
+
+export default async function PersonPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; created?: string }> }) {
+  const ctx = await requireContext(DESK);
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const tab = sp.tab ?? "overview";
+  const supabase = await supabaseServer();
+  const { data: person } = await supabase.from("people").select("*").eq("id", id).eq("gym_id", ctx.gymId).single<Person>();
+  if (!person) notFound();
+
+  const [waiverStatus, memberships, checkins, checkinCount, activities, sigs, household, login] = await Promise.all([
+    supabase.from("people_waiver_status").select("*").eq("person_id", id).single(),
+    supabase.from("memberships").select("*, plans(name, price_cents, interval)").eq("person_id", id).order("start_date", { ascending: false }),
+    supabase.from("check_ins").select("id, checked_in_at, method, class_name").eq("person_id", id).order("checked_in_at", { ascending: false }).limit(tab === "attendance" ? 200 : 5),
+    supabase.from("check_ins").select("id", { count: "exact", head: true }).eq("person_id", id),
+    supabase.from("activities").select("*").eq("person_id", id).order("created_at", { ascending: false }).limit(100),
+    supabase.from("waiver_signatures").select("id, template_version, signer_name, signer_relation, signed_at, ip").eq("person_id", id).order("signed_at", { ascending: false }),
+    person.household_id
+      ? supabase.from("households").select("id, name, payer_person_id, people!people_household_id_fkey(id, first_name, last_name, birthday, household_role, status, photo_url, email)").eq("id", person.household_id).single()
+      : Promise.resolve({ data: null }),
+    supabase.from("gym_users").select("role, invited_at").eq("person_id", id).maybeSingle(),
+  ]);
+
+  const name = `${person.preferred_name || person.first_name} ${person.last_name}`.trim();
+  const age = ageFrom(person.birthday);
+  const minor = age !== null && age < 18;
+  const ws = waiverStatus.data?.waiver_status as string | undefined;
+  const isStaffPerson = person.tags.includes("staff");
+  const live = (memberships.data ?? []).find((m) => ["active", "frozen", "past_due"].includes(m.status));
+  const openTasks = (activities.data ?? []).filter((a) => a.kind === "task" && !a.done_at).length;
+  const hh = household.data as null | { id: string; name: string; payer_person_id: string | null; people: { id: string; first_name: string; last_name: string; birthday: string | null; household_role: string; status: string; photo_url: string | null; email: string | null }[] };
+  const guardian = hh?.people.find((p) => p.household_role === "adult" && p.id !== person.id);
+  const canMoney = ctx.role !== "coach";
+  const isAdmin = ctx.role === "owner" || ctx.role === "manager";
+
+  const tabs = [
+    { key: "overview", label: "Overview" },
+    { key: "memberships", label: "Memberships", count: memberships.data?.length },
+    { key: "attendance", label: "Attendance", count: checkinCount.count ?? 0 },
+    { key: "billing", label: "Billing" },
+    { key: "waivers", label: "Waivers" },
+    { key: "messages", label: "Messages" },
+    { key: "notes", label: "Notes & tasks", count: openTasks || undefined },
+    { key: "household", label: "Household" },
+    { key: "edit", label: "Edit" },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <Link href="/admin/people" className="text-sm text-muted hover:text-ink">← People</Link>
+      {person.archived_at && <Notice tone="red" title="This profile is archived">{person.merged_into ? <>It was merged into <Link className="underline" href={`/admin/people/${person.merged_into}`}>another profile</Link>.</> : "It's hidden from lists and search."}</Notice>}
+      {sp.created && <Notice tone="green" title={`${person.first_name} was added`}>Add a family member, a note, or have them sign the waiver below.</Notice>}
+
+      {/* Header */}
+      <Card className="p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+          <Avatar name={name} src={person.photo_url} size={64} />
+          <div className="flex-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-tight">{name}</h1>
+              <Badge tone={statusTone[person.status]}>{STATUS_LABEL[person.status as PersonStatus]}</Badge>
+              {["active", "past_due", "trial"].includes(person.status) && <span className="inline-flex items-center gap-1.5 text-xs text-muted"><RiskDot risk={person.risk} />{person.risk === "green" ? "On track" : person.risk === "yellow" ? "Watch" : "At risk"}</span>}
+              {login.data && <Badge tone="violet">{login.data.role === "member" ? "Has app login" : `Staff: ${login.data.role.replace("_", " ")}`}</Badge>}
+              {person.tags.map((t) => <Badge key={t}>{t}</Badge>)}
+            </div>
+            <p className="text-sm text-muted mt-1 flex flex-wrap gap-x-4 gap-y-1">
+              {live && <span>{(live.plans as { name: string } | null)?.name}</span>}
+              {person.joined_on && <span>Member since {fmtDate(person.joined_on)}</span>}
+              <span>Last visit {relDays(person.last_visit_at).toLowerCase()}</span>
+              {age !== null && <span className="inline-flex items-center gap-1"><Cake size={13} />{age} years old</span>}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            {person.phone && <a href={`sms:${person.phone}`} className="grid h-11 w-11 place-items-center rounded-xl border border-line hover:bg-bg" aria-label="Text" title="Text"><MessageSquareText size={18} /></a>}
+            {person.phone && <a href={`tel:${person.phone}`} className="grid h-11 w-11 place-items-center rounded-xl border border-line hover:bg-bg" aria-label="Call" title="Call"><Phone size={18} /></a>}
+            {person.email && <a href={`mailto:${person.email}`} className="grid h-11 w-11 place-items-center rounded-xl border border-line hover:bg-bg" aria-label="Email" title="Email"><Mail size={18} /></a>}
+            <ProfileActions personId={person.id} archived={!!person.archived_at} isAdmin={isAdmin} hasEmail={!!person.email} hasLogin={!!login.data || !!person.user_id} gymId={ctx.gymId} />
+          </div>
+        </div>
+      </Card>
+
+      {/* flags */}
+      <div className="space-y-2">
+        {!isStaffPerson && ws && ws !== "current" && person.status !== "lead" && (
+          <Notice tone="yellow" title={ws === "outdated" ? "Waiver out of date" : "No waiver on file"} action={<ButtonLink size="sm" href={`/sign/${person.id}`}>Sign now on this device</ButtonLink>}>
+            {ws === "outdated" ? `Signed version ${waiverStatus.data?.signed_version}; current is version ${waiverStatus.data?.current_version}. They'll be asked to re-sign before their next booking.` : "They'll be asked to sign before their first booking."}
+            {minor && " A parent or guardian must sign."}
+          </Notice>
+        )}
+        {minor && !guardian && <Notice tone="red" title="Minor without a guardian">Add a parent or guardian on the Household tab so they can sign and pay.</Notice>}
+        {person.injury_note && <Notice tone="blue" title="Injury / health note"><span className="inline-flex items-center gap-1"><ShieldAlert size={14} />{person.injury_note}</span></Notice>}
+      </div>
+
+      <Tabs tabs={tabs} active={tab} base={`/admin/people/${person.id}`} />
+
+      {tab === "overview" && (
+        <div className="grid lg:grid-cols-3 gap-5">
+          <Card className="lg:col-span-2">
+            <CardHeader title="Contact" />
+            <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-4 px-5 pb-5 text-sm">
+              <Item label="Email" value={person.email} />
+              <Item label="Mobile" value={prettyPhone(person.phone)} />
+              <Item label="Birthday" value={person.birthday ? fmtDate(person.birthday) : null} />
+              <Item label="Address" value={[person.address_line1, person.city, person.state, person.postal_code].filter(Boolean).join(", ")} />
+              <Item label="Emergency contact" value={person.emergency_name ? `${person.emergency_name}${person.emergency_relation ? ` (${person.emergency_relation})` : ""} · ${prettyPhone(person.emergency_phone)}` : null} />
+              <Item label="Source" value={person.source} />
+              <Item label="Email consent" value={person.email_opt_in ? `Yes, since ${fmtDate(person.email_opt_in_at)} (${person.email_opt_in_source ?? "unknown"})` : "No"} />
+              <Item label="Text consent" value={person.sms_opt_in ? `Yes, since ${fmtDate(person.sms_opt_in_at)} (${person.sms_opt_in_source ?? "unknown"})` : "No"} />
+              {person.kilo_id && <Item label="Kilo ID" value={person.kilo_id} />}
+            </dl>
+          </Card>
+          <div className="space-y-5">
+            <Card>
+              <CardHeader title="Recent visits" action={<Link href={`?tab=attendance`} className="text-sm font-medium text-brand">All</Link>} />
+              {(checkins.data ?? []).length === 0 ? <p className="px-5 pb-5 text-sm text-muted">No visits yet.</p> : (
+                <ul className="px-5 pb-4 space-y-2 text-sm">
+                  {checkins.data!.slice(0, 5).map((c) => <li key={c.id} className="flex justify-between gap-2"><span>{c.class_name ?? "Visit"}</span><span className="text-muted">{fmtDate(c.checked_in_at)}</span></li>)}
+                </ul>
+              )}
+            </Card>
+            <Card>
+              <CardHeader title="Latest notes" action={<Link href={`?tab=notes`} className="text-sm font-medium text-brand">All</Link>} />
+              {(activities.data ?? []).length === 0 ? <p className="px-5 pb-5 text-sm text-muted">No notes yet.</p> : (
+                <ul className="px-5 pb-4 space-y-3 text-sm">
+                  {activities.data!.slice(0, 3).map((a) => <li key={a.id}><p>{a.body}</p><p className="text-xs text-muted">{a.kind} · {fmtDate(a.created_at)}</p></li>)}
+                </ul>
+              )}
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {tab === "memberships" && (
+        <Card>
+          <CardHeader title="Memberships" subtitle="Selling and changing plans arrives with billing (Phase 2)." />
+          {(memberships.data ?? []).length === 0 ? <Empty icon={<CreditCard size={20} />} title="No memberships yet" /> : (
+            <ul className="divide-y divide-line">
+              {memberships.data!.map((m) => {
+                const plan = m.plans as { name: string; price_cents: number; interval: string } | null;
+                return (
+                  <li key={m.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-medium">{plan?.name ?? "Plan"}</p>
+                      <p className="text-xs text-muted">Started {fmtDate(m.start_date)}{m.end_date ? ` · ended ${fmtDate(m.end_date)}` : ""}{m.next_bill_date ? ` · next bill ${fmtDate(m.next_bill_date)}` : ""}{m.classes_remaining != null ? ` · ${m.classes_remaining} classes left` : ""}{m.cancel_reason ? ` · reason: ${m.cancel_reason}` : ""}</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {canMoney && plan && <span className="text-sm text-muted">{money(plan.price_cents)}{plan.interval !== "once" ? `/${plan.interval}` : ""}</span>}
+                      <Badge tone={m.status === "active" ? "green" : m.status === "past_due" ? "red" : "gray"}>{m.status.replace("_", " ")}</Badge>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+      )}
+
+      {tab === "attendance" && (
+        <Card>
+          <CardHeader title={`${checkinCount.count ?? 0} visits`} subtitle="Bookings, late cancels and no-shows arrive with scheduling (Phase 3)." />
+          {(checkins.data ?? []).length === 0 ? <Empty icon={<CalendarCheck2 size={20} />} title="No visits yet" /> : (
+            <ul className="divide-y divide-line text-sm">
+              {checkins.data!.map((c) => (
+                <li key={c.id} className="px-5 py-2.5 flex justify-between gap-2">
+                  <span>{c.class_name ?? "Visit"}</span>
+                  <span className="text-muted">{fmtDateTime(c.checked_in_at)} · {c.method.replace("_", " ")}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+
+      {tab === "billing" && (
+        <Card><Empty icon={<CreditCard size={20} />} title="Billing arrives in Phase 2" body="Payments, receipts, card on file, freezes and refunds will show here once Stripe is connected." /></Card>
+      )}
+
+      {tab === "messages" && (
+        <Card><Empty icon={<MessageSquare size={20} />} title="Messages arrive in Phase 5" body="Every text and email with this person will live here in one conversation." /></Card>
+      )}
+
+      {tab === "waivers" && (
+        <Card>
+          <CardHeader
+            title="Waivers"
+            subtitle={ws === "current" ? "Up to date" : ws === "outdated" ? "Out of date: needs to re-sign" : "Not signed yet"}
+            action={<ButtonLink size="sm" href={`/sign/${person.id}`}><FileSignature size={15} />{ws === "current" ? "Sign again" : "Sign now"}</ButtonLink>}
+          />
+          {(sigs.data ?? []).length === 0 ? <p className="px-5 pb-5 text-sm text-muted">No signatures on file.</p> : (
+            <ul className="divide-y divide-line">
+              {sigs.data!.map((s) => (
+                <li key={s.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <div>
+                    <p className="font-medium">Version {s.template_version || "(older)"} · signed by {s.signer_name}{s.signer_relation === "guardian" ? " (guardian)" : ""}</p>
+                    <p className="text-xs text-muted">{fmtDateTime(s.signed_at)}{s.ip ? ` · IP ${s.ip}` : ""}</p>
+                  </div>
+                  <a href={`/api/waivers/${s.id}/pdf`} className="inline-flex items-center gap-1 font-medium text-brand" target="_blank"><Download size={15} /> PDF</a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+
+      {tab === "notes" && <NotesPanel personId={person.id} activities={activities.data ?? []} me={ctx.userId} />}
+
+      {tab === "household" && <HouseholdPanel person={person} household={hh} />}
+
+      {tab === "edit" && (
+        <Card className="p-5 max-w-3xl">
+          <PersonForm action={updatePerson.bind(null, person.id)} person={person} submitLabel="Save changes" />
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function Item({ label, value }: { label: string; value: string | null | undefined }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="mt-0.5 font-medium break-words">{value || <span className="text-muted font-normal">Not set</span>}</dd>
+    </div>
+  );
+}

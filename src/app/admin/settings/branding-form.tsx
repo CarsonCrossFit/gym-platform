@@ -1,0 +1,80 @@
+"use client";
+import { useActionState, useState } from "react";
+import { Card, CardHeader, Field, Input, Select } from "@/components/ui";
+import { SubmitButton, Result } from "@/components/form-bits";
+import { Logo } from "@/components/theme";
+import { saveBranding } from "./actions";
+import { readableOn } from "@/lib/utils";
+import type { Brand, Contact } from "@/lib/types";
+
+const SWATCHES = ["#E4572E", "#D7263D", "#F2A541", "#2BB673", "#1F7AE0", "#6C4CF1", "#111111", "#0E9AA7"];
+
+export function BrandingForm({ brand, contact }: { brand: Brand; contact: Contact }) {
+  const [state, action] = useActionState(saveBranding, null);
+  const [color, setColor] = useState(brand.accent_color ?? "#E4572E");
+  const [name, setName] = useState(brand.name ?? "");
+  const [logo, setLogo] = useState<string | null>(brand.logo_url ?? null);
+  return (
+    <form action={action} className="space-y-6">
+      <Card>
+        <CardHeader title="Brand" subtitle="Changing these updates the admin, coach app, member app and sign-in page." />
+        <div className="grid md:grid-cols-[1fr_280px] gap-6 px-5 pb-5">
+          <div className="space-y-4">
+            <div className="grid sm:grid-cols-2 gap-4">
+              <Field label="Gym name"><Input name="name" value={name} onChange={(e) => setName(e.target.value)} required /></Field>
+              <Field label="Short name" hint="Shown under the app icon on phones"><Input name="short_name" defaultValue={brand.short_name ?? ""} maxLength={14} /></Field>
+            </div>
+            <Field label="Tagline"><Input name="tagline" defaultValue={brand.tagline ?? ""} /></Field>
+            <Field label="Brand color">
+              <div className="flex flex-wrap items-center gap-2">
+                {SWATCHES.map((s) => (
+                  <button type="button" key={s} onClick={() => setColor(s)} aria-label={`Use ${s}`} className={`h-9 w-9 rounded-full border-2 ${color.toLowerCase() === s.toLowerCase() ? "border-ink scale-110" : "border-white shadow"}`} style={{ background: s }} />
+                ))}
+                <label className="inline-flex items-center gap-2 text-sm text-muted ml-1">
+                  <input type="color" name="accent_color" value={color} onChange={(e) => setColor(e.target.value)} className="h-9 w-12 rounded border border-line bg-transparent" /> Custom
+                </label>
+              </div>
+            </Field>
+            <Field label="Logo" hint="PNG, SVG, JPG or WebP under 600 KB. A square or wide logo on a transparent background looks best.">
+              <input type="file" name="logo" accept="image/png,image/jpeg,image/svg+xml,image/webp" className="block text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-ink file:px-3 file:py-2 file:text-white file:font-semibold" onChange={(e) => { const f = e.target.files?.[0]; if (f) setLogo(URL.createObjectURL(f)); }} />
+              {brand.logo_url && <label className="mt-2 flex items-center gap-2 text-sm text-muted"><input type="checkbox" name="remove_logo" onChange={(e) => setLogo(e.target.checked ? null : brand.logo_url ?? null)} /> Remove current logo</label>}
+            </Field>
+          </div>
+          <div>
+            <p className="text-sm font-medium mb-2">Preview</p>
+            <div className="rounded-2xl border border-line overflow-hidden">
+              <div className="bg-[#111114] p-4 flex items-center gap-3"><Logo name={name || "Gym"} logo={logo} size={34} /><span className="text-white font-bold truncate">{name || "Your gym"}</span></div>
+              <div className="p-4 space-y-3 bg-bg">
+                <div className="h-10 rounded-xl grid place-items-center text-sm font-semibold" style={{ background: color, color: readableOn(color) }}>Book a class</div>
+                <div className="h-2 rounded-full bg-zinc-200 overflow-hidden"><div className="h-full w-2/3" style={{ background: color }} /></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader title="Contact and location" />
+        <div className="grid sm:grid-cols-2 gap-4 px-5 pb-5">
+          <Field label="Website"><Input name="website" defaultValue={contact.website ?? ""} placeholder="https://" /></Field>
+          <Field label="Public phone"><Input name="phone" defaultValue={contact.phone ?? ""} /></Field>
+          <Field label="Public email"><Input name="email" type="email" defaultValue={contact.email ?? ""} /></Field>
+          <Field label="Time zone">
+            <Select name="timezone" defaultValue={contact.timezone ?? "America/Los_Angeles"}>
+              {["America/Los_Angeles", "America/Denver", "America/Phoenix", "America/Chicago", "America/New_York", "Pacific/Honolulu", "America/Anchorage"].map((t) => <option key={t}>{t}</option>)}
+            </Select>
+          </Field>
+          <Field label="Street address" className="sm:col-span-2"><Input name="address" defaultValue={contact.address ?? ""} /></Field>
+          <Field label="City"><Input name="city" defaultValue={contact.city ?? ""} /></Field>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="State"><Input name="state" defaultValue={contact.state ?? ""} /></Field>
+            <Field label="ZIP"><Input name="postal_code" defaultValue={contact.postal_code ?? ""} /></Field>
+          </div>
+          <Field label="Lift Check app link" hint="Members and coaches get a button to it"><Input name="lift_check_url" defaultValue={contact.lift_check_url ?? ""} placeholder="https://" /></Field>
+          <Field label="Google review link" hint="Used by the review-request automation later"><Input name="google_review_url" defaultValue={contact.google_review_url ?? ""} placeholder="https://g.page/r/..." /></Field>
+        </div>
+      </Card>
+      <div className="flex items-center gap-3"><SubmitButton>Save settings</SubmitButton><Result state={state} /></div>
+    </form>
+  );
+}

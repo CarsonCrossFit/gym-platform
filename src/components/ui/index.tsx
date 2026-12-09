@@ -1,0 +1,192 @@
+import Link from "next/link";
+import { cn } from "@/lib/utils";
+import type { ComponentProps, ReactNode } from "react";
+
+/* ---------- Button ---------- */
+type BtnVariant = "primary" | "secondary" | "ghost" | "danger" | "outline";
+const btnBase =
+  "inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap";
+const btnVariants: Record<BtnVariant, string> = {
+  primary: "bg-brand text-brand-fg hover:brightness-95 shadow-sm",
+  secondary: "bg-ink text-white hover:bg-ink/90",
+  outline: "border border-line bg-surface hover:bg-bg text-ink",
+  ghost: "hover:bg-black/5 text-ink",
+  danger: "bg-red-600 text-white hover:bg-red-700",
+};
+const btnSizes = { sm: "h-8 px-3 text-xs", md: "h-10 px-4", lg: "h-12 px-5 text-base" };
+export function buttonClass(variant: BtnVariant = "primary", size: keyof typeof btnSizes = "md", className?: string) {
+  return cn(btnBase, btnVariants[variant], btnSizes[size], className);
+}
+export function Button({
+  variant = "primary", size = "md", className, ...props
+}: ComponentProps<"button"> & { variant?: BtnVariant; size?: keyof typeof btnSizes }) {
+  return <button className={buttonClass(variant, size, className)} {...props} />;
+}
+export function ButtonLink({
+  variant = "primary", size = "md", className, ...props
+}: ComponentProps<typeof Link> & { variant?: BtnVariant; size?: keyof typeof btnSizes }) {
+  return <Link className={buttonClass(variant, size, className)} {...props} />;
+}
+
+/* ---------- Form fields ---------- */
+const fieldBase =
+  "w-full rounded-xl border border-line bg-surface px-3 text-[15px] text-ink placeholder:text-muted/70 focus:outline-none focus:ring-4 ring-brand focus:border-brand transition";
+export function Input({ className, ...p }: ComponentProps<"input">) {
+  return <input className={cn(fieldBase, "h-11", className)} {...p} />;
+}
+export function Textarea({ className, ...p }: ComponentProps<"textarea">) {
+  return <textarea className={cn(fieldBase, "py-2.5 min-h-24", className)} {...p} />;
+}
+export function Select({ className, ...p }: ComponentProps<"select">) {
+  return <select className={cn(fieldBase, "h-11 pr-8", className)} {...p} />;
+}
+export function Label({ className, ...p }: ComponentProps<"label">) {
+  return <label className={cn("block text-sm font-medium text-ink mb-1.5", className)} {...p} />;
+}
+export function Field({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) {
+  return (
+    <div className={className}>
+      <Label>{label}</Label>
+      {children}
+      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+    </div>
+  );
+}
+export function Toggle({ name, defaultChecked, label, hint }: { name: string; defaultChecked?: boolean; label: string; hint?: string }) {
+  return (
+    <label className="flex items-start gap-3 cursor-pointer select-none py-1">
+      <input type="checkbox" name={name} defaultChecked={defaultChecked} className="peer sr-only" />
+      <span className="mt-0.5 relative h-6 w-10 shrink-0 rounded-full bg-zinc-300 transition peer-checked:bg-brand after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-4" />
+      <span>
+        <span className="block text-sm font-medium">{label}</span>
+        {hint && <span className="block text-xs text-muted">{hint}</span>}
+      </span>
+    </label>
+  );
+}
+
+/* ---------- Surfaces ---------- */
+export function Card({ className, ...p }: ComponentProps<"div">) {
+  return <div className={cn("rounded-[var(--radius-card)] border border-line bg-surface shadow-[0_1px_2px_rgba(0,0,0,.04)]", className)} {...p} />;
+}
+export function CardHeader({ title, subtitle, action }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3">
+      <div>
+        <h3 className="font-semibold text-[15px]">{title}</h3>
+        {subtitle && <p className="text-sm text-muted mt-0.5">{subtitle}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+export function PageHeader({ title, subtitle, actions, back }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; back?: { href: string; label: string } }) {
+  return (
+    <div className="mb-6">
+      {back && (
+        <Link href={back.href} className="text-sm text-muted hover:text-ink inline-flex items-center gap-1 mb-2">
+          ← {back.label}
+        </Link>
+      )}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+          {subtitle && <p className="text-muted mt-1">{subtitle}</p>}
+        </div>
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Badges ---------- */
+const tones = {
+  gray: "bg-zinc-100 text-zinc-700",
+  green: "bg-emerald-50 text-emerald-700 ring-emerald-600/15",
+  yellow: "bg-amber-50 text-amber-800 ring-amber-600/20",
+  red: "bg-red-50 text-red-700 ring-red-600/15",
+  blue: "bg-sky-50 text-sky-700 ring-sky-600/15",
+  violet: "bg-violet-50 text-violet-700 ring-violet-600/15",
+  brand: "bg-brand-soft text-brand-strong",
+};
+export type Tone = keyof typeof tones;
+export function Badge({ tone = "gray", className, children }: { tone?: Tone; className?: string; children: ReactNode }) {
+  return <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ring-black/5", tones[tone], className)}>{children}</span>;
+}
+export const statusTone: Record<string, Tone> = {
+  lead: "blue", trial: "violet", active: "green", frozen: "gray", past_due: "red", cancelled: "gray", former: "gray",
+};
+export function RiskDot({ risk }: { risk: string }) {
+  const c = risk === "red" ? "bg-red-500" : risk === "yellow" ? "bg-amber-400" : "bg-emerald-500";
+  const label = risk === "red" ? "At risk (red)" : risk === "yellow" ? "Watch (yellow)" : "On track";
+  return <span title={label} aria-label={label} className={cn("inline-block h-2.5 w-2.5 rounded-full", c)} />;
+}
+
+/* ---------- Avatar ---------- */
+export function Avatar({ name, src, size = 36 }: { name: string; src?: string | null; size?: number }) {
+  const ini = name.split(" ").map((s) => s[0]).slice(0, 2).join("").toUpperCase();
+  return src ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt="" width={size} height={size} className="rounded-full object-cover shrink-0" style={{ width: size, height: size }} />
+  ) : (
+    <span className="inline-flex shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand-strong font-semibold" style={{ width: size, height: size, fontSize: size * 0.38 }}>
+      {ini}
+    </span>
+  );
+}
+
+/* ---------- Stat + empty ---------- */
+export function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: ReactNode; tone?: "up" | "down" }) {
+  return (
+    <Card className="p-4">
+      <p className="text-xs font-medium uppercase tracking-wide text-muted">{label}</p>
+      <p className="mt-1.5 text-3xl font-bold tracking-tight">{value}</p>
+      {hint && <p className={cn("mt-1 text-xs", tone === "down" ? "text-red-600" : tone === "up" ? "text-emerald-600" : "text-muted")}>{hint}</p>}
+    </Card>
+  );
+}
+export function Empty({ icon, title, body, action }: { icon?: ReactNode; title: string; body?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center text-center py-12 px-6">
+      {icon && <div className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-brand-soft text-brand-strong">{icon}</div>}
+      <p className="font-semibold">{title}</p>
+      {body && <p className="text-sm text-muted mt-1 max-w-sm">{body}</p>}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
+/* ---------- Tabs (link based, so each tab has its own URL) ---------- */
+export function Tabs({ tabs, active, base }: { tabs: { key: string; label: string; count?: number }[]; active: string; base: string }) {
+  return (
+    <div className="flex gap-1 overflow-x-auto border-b border-line -mx-1 px-1 scrollbar-none">
+      {tabs.map((t) => (
+        <Link
+          key={t.key}
+          href={`${base}?tab=${t.key}`}
+          scroll={false}
+          className={cn(
+            "relative whitespace-nowrap px-3 py-2.5 text-sm font-medium text-muted hover:text-ink",
+            active === t.key && "text-ink after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-full after:bg-brand",
+          )}
+        >
+          {t.label}
+          {t.count != null && <span className="ml-1.5 text-xs text-muted">{t.count}</span>}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+export function Notice({ tone = "yellow", title, children, action }: { tone?: "yellow" | "red" | "blue" | "green"; title: ReactNode; children?: ReactNode; action?: ReactNode }) {
+  const t = { yellow: "bg-amber-50 border-amber-200 text-amber-900", red: "bg-red-50 border-red-200 text-red-900", blue: "bg-sky-50 border-sky-200 text-sky-900", green: "bg-emerald-50 border-emerald-200 text-emerald-900" }[tone];
+  return (
+    <div className={cn("rounded-xl border px-4 py-3 flex flex-wrap items-center gap-3 justify-between", t)}>
+      <div>
+        <p className="font-semibold text-sm">{title}</p>
+        {children && <div className="text-sm opacity-90">{children}</div>}
+      </div>
+      {action}
+    </div>
+  );
+}
