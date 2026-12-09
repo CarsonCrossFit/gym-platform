@@ -12,6 +12,16 @@ const deliverSoon = (g: string) => after(async () => { try { await deliverPendin
 const num = (v: FormDataEntryValue | null, d: number) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n) : d; };
 
 /** Quick add: one program, several days, several times -> one weekly template per day/time. */
+
+/** Optional age range for youth classes: both empty = any age. */
+function ages(fd: FormData): { min_age: number | null; max_age: number | null } | { error: string } {
+  const a = String(fd.get("min_age") ?? "").trim(), b = String(fd.get("max_age") ?? "").trim();
+  const min = a ? Number(a) : null, max = b ? Number(b) : null;
+  if ((min != null && (!Number.isInteger(min) || min < 1 || min > 99)) || (max != null && (!Number.isInteger(max) || max < 1 || max > 99))) return { error: "Ages should be whole numbers, like 7 and 11." };
+  if (min != null && max != null && min > max) return { error: "The youngest age should be lower than the oldest." };
+  return { min_age: min, max_age: max };
+}
+
 export async function addTemplates(_: R | null, fd: FormData): Promise<R> {
   const ctx = await requireContext(ADMIN);
   const supabase = await supabaseServer();
@@ -24,8 +34,10 @@ export async function addTemplates(_: R | null, fd: FormData): Promise<R> {
   if (bad.length) return { error: `I couldn't read: ${bad.join(", ")}. Try times like 6, 6:30am or 5:30pm.` };
   if (!times.length) return { error: "Add at least one start time." };
   const coach_ids = fd.getAll("coach_ids").map(String).filter(Boolean);
+  const ag = ages(fd);
+  if ("error" in ag) return ag;
   const rows = days.flatMap((weekday) => times.map((t) => ({
-    gym_id: ctx.gymId, program_key: program, name, weekday, start_time: t,
+    gym_id: ctx.gymId, program_key: program, name, weekday, start_time: t, ...ag,
     duration_min: num(fd.get("duration_min"), 60), capacity: num(fd.get("capacity"), 16),
     room: String(fd.get("room") || "").trim() || null, coach_ids,
     starts_on: String(fd.get("starts_on") || "") || new Date().toISOString().slice(0, 10),
@@ -41,7 +53,9 @@ export async function updateTemplate(id: string, _: R | null, fd: FormData): Pro
   const supabase = await supabaseServer();
   const { times, bad } = parseTimes(String(fd.get("start_time") || ""));
   if (bad.length || times.length !== 1) return { error: "Enter one start time, like 6:00am." };
-  const { error } = await supabase.from("class_templates").update({
+  const ag = ages(fd);
+  if ("error" in ag) return ag;
+  const { error } = await supabase.from("class_templates").update({ ...ag,
     name: String(fd.get("name") || "").trim() || "Class", start_time: times[0],
     duration_min: num(fd.get("duration_min"), 60), capacity: num(fd.get("capacity"), 16),
     room: String(fd.get("room") || "").trim() || null, coach_ids: fd.getAll("coach_ids").map(String).filter(Boolean),
@@ -72,7 +86,9 @@ export async function addOneOff(_: R | null, fd: FormData): Promise<R> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || times.length !== 1 || !program) return { error: "Pick a program, a date and one start time." };
   const start = zonedTime(date, times[0], tz);
   const dur = num(fd.get("duration_min"), 60);
-  const { error } = await supabase.from("class_sessions").insert({
+  const ag = ages(fd);
+  if ("error" in ag) return ag;
+  const { error } = await supabase.from("class_sessions").insert({ ...ag,
     gym_id: ctx.gymId, local_date: date, program_key: program,
     name: String(fd.get("name") || "").trim() || ctx.settings.programs.find((p) => p.key === program)?.name || "Class",
     starts_at: start.toISOString(), ends_at: new Date(start.getTime() + dur * 60000).toISOString(),

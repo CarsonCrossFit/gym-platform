@@ -764,7 +764,7 @@ returns jsonb language sql stable security definer set search_path = public as $
   select jsonb_build_object(
     'gym', jsonb_build_object('name', coalesce(s.brand ->> 'name', g.name), 'slug', g.slug, 'accent', s.brand ->> 'accent_color', 'logo', s.brand ->> 'logo_url',
                               'phone', s.contact ->> 'phone', 'address', s.contact ->> 'address', 'city', s.contact ->> 'city'),
-    'programs', coalesce((select jsonb_agg(e) from jsonb_array_elements(s.programs) e where coalesce((e ->> 'enabled')::boolean, true)), '[]'::jsonb),
+    'programs', coalesce((select jsonb_agg(e) from jsonb_array_elements(s.programs) e where coalesce((e ->> 'enabled')::boolean, true) or coalesce((e ->> 'coming_soon')::boolean, false)), '[]'::jsonb),
     'plans', coalesce((select jsonb_agg(jsonb_build_object('name', pl.name, 'kind', pl.kind, 'price_cents', pl.price_cents, 'interval', pl.interval,
                         'sessions_per_week', pl.sessions_per_week, 'pack_size', pl.pack_size, 'description', pl.description,
                         'signup_fee_cents', pl.signup_fee_cents, 'contract_months', pl.contract_months, 'programs', pl.allowed_programs) order by pl.sort_order, pl.price_cents)
@@ -1031,6 +1031,37 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
+-- Member profile: birthday (only when missing; staff fix mistakes), shout-outs, roster photo
+-- ---------------------------------------------------------------------
+create or replace function public.update_my_profile(p_person uuid, p_patch jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if p_person not in (select app.my_person_ids()) then raise exception 'Not allowed'; end if;
+  update public.people set
+    preferred_name     = coalesce(p_patch->>'preferred_name', preferred_name),
+    phone              = coalesce(p_patch->>'phone', phone),
+    address_line1      = coalesce(p_patch->>'address_line1', address_line1),
+    city               = coalesce(p_patch->>'city', city),
+    state              = coalesce(p_patch->>'state', state),
+    postal_code        = coalesce(p_patch->>'postal_code', postal_code),
+    emergency_name     = coalesce(p_patch->>'emergency_name', emergency_name),
+    emergency_phone    = coalesce(p_patch->>'emergency_phone', emergency_phone),
+    emergency_relation = coalesce(p_patch->>'emergency_relation', emergency_relation),
+    email_opt_in       = coalesce((p_patch->>'email_opt_in')::boolean, email_opt_in),
+    email_opt_in_at    = case when p_patch ? 'email_opt_in' then now() else email_opt_in_at end,
+    email_opt_in_source= case when p_patch ? 'email_opt_in' then 'member_app' else email_opt_in_source end,
+    sms_opt_in         = coalesce((p_patch->>'sms_opt_in')::boolean, sms_opt_in),
+    sms_opt_in_at      = case when p_patch ? 'sms_opt_in' then now() else sms_opt_in_at end,
+    sms_opt_in_source  = case when p_patch ? 'sms_opt_in' then 'member_app' else sms_opt_in_source end,
+    birthday           = case when birthday is null and nullif(p_patch->>'birthday', '') is not null
+                              and (p_patch->>'birthday')::date between date '1900-01-01' and current_date
+                              then (p_patch->>'birthday')::date else birthday end,
+    shoutouts_opt_in   = coalesce((p_patch->>'shoutouts_opt_in')::boolean, shoutouts_opt_in),
+    roster_photo       = coalesce((p_patch->>'roster_photo')::boolean, roster_photo)
+  where id = p_person;
+end $$;
+
+-- ---------------------------------------------------------------------
 -- Grants
 -- ---------------------------------------------------------------------
 grant select, insert, update, delete on all tables in schema public to authenticated, service_role;
@@ -1043,7 +1074,7 @@ begin
     'store_checkout(uuid, uuid, jsonb, text, text, text)', 'store_cancel_order(uuid, boolean, text)', 'store_pickup(uuid, text)',
     'store_adjust_stock(uuid, int, text, text)', 'bill_store_tabs(uuid, date)', 'athlete_report_link(uuid, boolean)',
     'log_lift(uuid, text, int, numeric, date, text)', 'log_score(uuid, int, uuid, numeric, text, text, text)',
-    'workout_leaderboard(uuid, int, uuid)', 'member_shoutouts(uuid)', 'seed_sample_phase7(uuid)', 'book_class(uuid, uuid, text, boolean)', 'wipe_sample_data(uuid)'] loop
+    'workout_leaderboard(uuid, int, uuid)', 'update_my_profile(uuid, jsonb)', 'member_shoutouts(uuid)', 'seed_sample_phase7(uuid)', 'book_class(uuid, uuid, text, boolean)', 'wipe_sample_data(uuid)'] loop
     execute format('revoke execute on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated, service_role', f);
   end loop;

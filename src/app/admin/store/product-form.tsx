@@ -39,7 +39,7 @@ export function ProductForm({ product }: { product: Product | null }) {
         <Toggle name="tab_ok" defaultChecked={product?.tab_ok ?? false} label="Can be charged to their account" hint="For drinks and snacks. Billed monthly." />
         <label className="flex items-start gap-3 rounded-xl border border-line p-3 cursor-pointer">
           <input type="checkbox" name="preorder" className="h-5 w-5 mt-0.5 accent-[var(--brand)]" checked={preorder} onChange={(e) => setPreorder(e.target.checked)} />
-          <span><span className="font-medium text-sm">Pre-order</span><span className="block text-xs text-muted">Sell before it arrives; it's picked up later.</span></span>
+          <span><span className="font-medium text-sm">Pre-order</span><span className="block text-xs text-muted">Sell before it arrives; it&apos;s picked up later.</span></span>
         </label>
       </div>
       {preorder && <Field label="Pre-order note" hint="Shown to members."><Input name="preorder_note" defaultValue={product?.preorder_note ?? ""} placeholder="Ships the week of Jan 12" /></Field>}
@@ -51,7 +51,7 @@ export function ProductForm({ product }: { product: Product | null }) {
 
 /** Per-size stock with a quick "+ add" (restock) and "set count" control. */
 export function StockControls({ product }: { product: Product }) {
-  if (!product.track_stock) return <p className="text-sm text-muted mt-1">Stock isn't counted.</p>;
+  if (!product.track_stock) return <p className="text-sm text-muted mt-1">Stock isn&apos;t counted.</p>;
   return (
     <div className="mt-2 flex flex-wrap gap-2">
       {product.product_variants.map((v) => <VariantStock key={v.id} v={v} low={product.low_stock_at} preorder={product.preorder} />)}

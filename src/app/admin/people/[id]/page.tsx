@@ -19,6 +19,10 @@ import { getStripe, stripeMode } from "@/lib/stripe";
 import { Mail, Phone, MessageSquareText, Cake, ShieldAlert, FileSignature, CreditCard, Download } from "lucide-react";
 import { SetCrumb } from "@/components/breadcrumbs";
 import { LIFECYCLE } from "@/lib/crm-text";
+import { testsFor } from "@/lib/youth";
+import { localDate } from "@/lib/time";
+import { AthleteReport, type TestRow } from "@/components/youth/athlete-report";
+import { TestEntry, ShareReport } from "@/components/youth/test-entry";
 
 export default async function PersonPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; created?: string }> }) {
   const ctx = await requireContext(DESK);
@@ -66,6 +70,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
     { key: "messages", label: "Messages" },
     { key: "notes", label: "Notes & tasks", count: openTasks || undefined },
     { key: "household", label: "Household" },
+    ...(age !== null && age < 19 ? [{ key: "tests", label: "Athlete tests" }] : []),
     { key: "edit", label: "Edit" },
   ];
 
@@ -229,6 +234,8 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
 
       {tab === "notes" && <NotesPanel personId={person.id} activities={activities.data ?? []} me={ctx.userId} />}
 
+      {tab === "tests" && <TestsPanel personId={person.id} name={name} age={age} rules={ctx.settings.rules} tz={ctx.settings.contact.timezone || "America/Los_Angeles"} />}
+
       {tab === "household" && <HouseholdPanel person={person} household={hh} />}
 
       {tab === "edit" && (
@@ -245,6 +252,18 @@ function Item({ label, value }: { label: string; value: string | null | undefine
     <div>
       <dt className="text-xs text-muted">{label}</dt>
       <dd className="mt-0.5 font-medium break-words">{value || <span className="text-muted font-normal">Not set</span>}</dd>
+    </div>
+  );
+}
+
+async function TestsPanel({ personId, name, age, rules, tz }: { personId: string; name: string; age: number | null; rules: Record<string, unknown>; tz: string }) {
+  const supabase = await supabaseServer();
+  const { data } = await supabase.from("athlete_tests").select("tested_on, block, results, notes").eq("person_id", personId).order("tested_on");
+  const tests = testsFor(rules);
+  return (
+    <div className="mt-5 grid gap-4 lg:grid-cols-2 items-start">
+      <Card className="p-5"><h2 className="font-semibold mb-3">Enter test results</h2><TestEntry personId={personId} tests={tests} today={localDate(new Date(), tz)} /></Card>
+      <Card className="p-5 space-y-4"><AthleteReport name={name} age={age} tests={tests} rows={(data ?? []) as TestRow[]} compact /><ShareReport personId={personId} label="Share report with parents" /></Card>
     </div>
   );
 }

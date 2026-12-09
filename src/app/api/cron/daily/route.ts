@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { runDailyBilling } from "@/lib/billing";
+import { runDailyBilling, chargeStoreTabs } from "@/lib/billing";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { deliverPending } from "@/lib/notify";
 import { crmTick } from "@/lib/crm";
@@ -10,12 +10,22 @@ export async function GET(req: Request) {
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return new NextResponse("Unauthorized", { status: 401 });
   const billing = await runDailyBilling();
   const admin = supabaseAdmin();
-  const { data: gyms } = await admin.from("gyms").select("id");
+  const { data: gyms } = await admin.from("gyms").select("id, gym_settings(contact, rules)");
+  let tabs = 0;
   for (const g of gyms ?? []) {
     await admin.rpc("generate_sessions", { p_gym: g.id });
     await admin.rpc("refresh_member_stats", { p_gym: g.id });   // also marks no-shows
+    // Store tabs (drinks/snacks "on my account") are billed on the 1st for everything up to the end of last month.
+    const st = (g.gym_settings as unknown as { contact: { timezone?: string } | null; rules: Record<string, unknown> | null } | null);
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: st?.contact?.timezone || "America/Los_Angeles" });
+    if (today.endsWith("-01") && st?.rules?.store_tab_enabled !== false) {
+      const last = new Date(`${today}T12:00:00Z`); last.setUTCDate(0);
+      const { data } = await admin.rpc("bill_store_tabs", { p_gym: g.id, p_through: last.toISOString().slice(0, 10) });
+      tabs += Number(data) || 0;
+    }
   }
+  const storeTabs = await chargeStoreTabs();
   const crm = await crmTick();
   const notified = await deliverPending();
-  return NextResponse.json({ ok: true, billing, crm, notified });
+  return NextResponse.json({ ok: true, billing, crm, notified, tabs, storeTabs });
 }

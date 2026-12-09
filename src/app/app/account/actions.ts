@@ -20,3 +20,17 @@ export async function saveMyProfile(personId: string, _: unknown, fd: FormData) 
   revalidatePath("/app/account");
   return { ok: "Saved" };
 }
+
+/** Shout-outs opt-in, photo on class rosters, and a missing birthday (members can add it once; staff fix mistakes). */
+export async function saveCommunity(personId: string, _: unknown, fd: FormData) {
+  await requireContext();
+  const supabase = await supabaseServer();
+  const patch: Record<string, unknown> = {};
+  if (fd.has("community")) { patch.shoutouts_opt_in = fd.get("shoutouts_opt_in") === "on"; patch.roster_photo = fd.get("roster_photo") === "on"; }
+  const b = String(fd.get("birthday") ?? "");
+  if (b) patch.birthday = b;
+  const { error } = await supabase.rpc("update_my_profile", { p_person: personId, p_patch: patch });
+  if (error) return { error: "Couldn't save. Try again." };
+  revalidatePath("/app/account"); revalidatePath("/app");
+  return { ok: "Saved" };
+}

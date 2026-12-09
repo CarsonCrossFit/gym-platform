@@ -89,6 +89,7 @@ function AddWeekly({ programs, coaches, today }: { programs: Program[]; coaches:
         <Field label="Class size"><Input name="capacity" type="number" inputMode="numeric" defaultValue={16} min={1} /></Field>
         <Field label="Room"><Input name="room" placeholder="Main floor" /></Field>
       </div>
+      <AgeFields />
       <Field label="Coach"><CoachPicker coaches={coaches} /></Field>
       <Field label="Starts on"><Input name="starts_on" type="date" defaultValue={today} /></Field>
       <div className="flex items-center gap-3"><SubmitButton>Add classes</SubmitButton><Result state={state} /></div>
@@ -112,6 +113,7 @@ function OneOff({ programs, coaches, today }: { programs: Program[]; coaches: Co
         <Field label="Class size"><Input name="capacity" type="number" defaultValue={16} /></Field>
         <Field label="Room"><Input name="room" /></Field>
       </div>
+      <AgeFields />
       <Field label="Coach"><CoachPicker coaches={coaches} /></Field>
       <Field label="Note for members (optional)"><Input name="note" placeholder="Bring a friend!" /></Field>
       <div className="flex items-center gap-3"><SubmitButton>Add class</SubmitButton><Result state={state} /></div>
@@ -156,7 +158,26 @@ export function RemoveClosure({ day }: { day: string }) {
 }
 
 /* ---------------- Weekly class row ---------------- */
-type T = { id: string; name: string; program_key: string; start_time: string; start_label: string; duration_min: number; capacity: number; room: string | null; coach_ids: string[] };
+type T = { id: string; name: string; program_key: string; start_time: string; start_label: string; duration_min: number; capacity: number; room: string | null; coach_ids: string[]; min_age?: number | null; max_age?: number | null };
+
+/** Optional ages for youth classes. Booking checks the athlete's age on the class date. */
+function AgeFields({ min, max }: { min?: number | null; max?: number | null }) {
+  const [lo, setLo] = useState(min != null ? String(min) : "");
+  const [hi, setHi] = useState(max != null ? String(max) : "");
+  return (
+    <Field label="Ages (optional)" hint="Only for youth classes. Leave empty for all ages.">
+      <div className="flex flex-wrap items-center gap-2">
+        <Input name="min_age" value={lo} onChange={(e) => setLo(e.target.value)} inputMode="numeric" className="w-20" aria-label="Youngest age" placeholder="from" />
+        <span className="text-muted">to</span>
+        <Input name="max_age" value={hi} onChange={(e) => setHi(e.target.value)} inputMode="numeric" className="w-20" aria-label="Oldest age" placeholder="to" />
+        {[[7, 11], [12, 14], [15, 18]].map(([a, b]) => (
+          <button key={a} type="button" onClick={() => { setLo(String(a)); setHi(String(b)); }} className="h-9 px-3 rounded-full border border-line text-sm hover:bg-bg">{a}–{b}</button>
+        ))}
+        {(lo || hi) && <button type="button" onClick={() => { setLo(""); setHi(""); }} className="text-sm text-muted hover:underline">Any age</button>}
+      </div>
+    </Field>
+  );
+}
 export function TemplateRow({ t, color, program, coachLabel, coaches, isAdmin }: { t: T; color: string; program: string; coachLabel: string; coaches: Coach[]; isAdmin: boolean }) {
   const [open, setOpen] = useState(false);
   const [state, action] = useActionState(updateTemplate.bind(null, t.id), null);
@@ -168,7 +189,7 @@ export function TemplateRow({ t, color, program, coachLabel, coaches, isAdmin }:
       <span className="w-20 tabular-nums text-sm font-semibold">{t.start_label}</span>
       <span className="flex-1 min-w-0">
         <span className="block text-sm font-medium">{t.name} <span className="text-muted font-normal">· {t.duration_min} min</span></span>
-        <span className="block text-xs text-muted truncate">{program} · {coachLabel} · {t.capacity} spots{t.room ? ` · ${t.room}` : ""}</span>
+        <span className="block text-xs text-muted truncate">{program}{t.min_age != null || t.max_age != null ? ` · ages ${t.min_age ?? "?"}–${t.max_age ?? "+"}` : ""} · {coachLabel} · {t.capacity} spots{t.room ? ` · ${t.room}` : ""}</span>
       </span>
       {isAdmin && <Button size="sm" variant="ghost" onClick={() => setOpen(true)} aria-label="Edit"><Pencil size={14} />Edit</Button>}
       <Dialog open={open} onClose={() => setOpen(false)} title={`Edit ${t.name} · ${t.start_label}`}>
@@ -180,6 +201,7 @@ export function TemplateRow({ t, color, program, coachLabel, coaches, isAdmin }:
             <Field label="Class size"><Input name="capacity" type="number" defaultValue={t.capacity} /></Field>
           </div>
           <Field label="Room"><Input name="room" defaultValue={t.room ?? ""} /></Field>
+          <AgeFields min={t.min_age} max={t.max_age} />
           <Field label="Coach"><CoachPicker coaches={coaches} selected={t.coach_ids} /></Field>
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <SubmitButton>Save</SubmitButton>

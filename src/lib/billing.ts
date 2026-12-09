@@ -85,23 +85,9 @@ export async function createMembershipCheckout(o: {
   const price = await priceFor(plan.id);
   const recurring = isRecurring(plan.interval);
 
-  // Sibling discount: another child in the household already on a plan with a sibling discount.
-  let coupon: string | undefined;
-  if (plan.sibling_discount_pct > 0) {
-    const { data: me } = await admin.from("people").select("household_id").eq("id", o.personId).single();
-    if (me?.household_id) {
-      const { data: sibs } = await admin.from("people").select("id").eq("household_id", me.household_id).neq("id", o.personId);
-      const ids = (sibs ?? []).map((s) => s.id);
-      if (ids.length) {
-        const { count } = await admin.from("memberships").select("id", { count: "exact", head: true })
-          .in("person_id", ids).in("status", ["active", "frozen"]).eq("plan_id", plan.id);
-        if (count) {
-          const c = await stripe.coupons.create({ percent_off: plan.sibling_discount_pct, duration: "forever", name: `Sibling discount ${plan.sibling_discount_pct}%`, metadata: { gym_id: plan.gym_id } }, gymOpts(plan.gym_id));
-          coupon = c.id;
-        }
-      }
-    }
-  }
+  // Sibling discount: another child in the household already on this plan.
+  const sib = await siblingPct(admin, o.personId, plan);
+  const coupon = sib ? await siblingCoupon(plan.gym_id, sib) : undefined;
 
   const { data: m, error } = await admin.from("memberships").insert({
     gym_id: plan.gym_id, person_id: o.personId, plan_id: plan.id, status: "pending", billing: "stripe",
@@ -624,6 +610,24 @@ export async function chargeOneOff(payerId: string, cents: number, description: 
   return pi;
 }
 
+/** Sibling discount %: the plan has one and a brother or sister in the household is already on it. */
+export async function siblingPct(admin: Admin, personId: string, plan: { id: string; sibling_discount_pct: number | null }) {
+  if (!plan.sibling_discount_pct || plan.sibling_discount_pct <= 0) return 0;
+  const { data: me } = await admin.from("people").select("household_id").eq("id", personId).single();
+  if (!me?.household_id) return 0;
+  const { data: sibs } = await admin.from("people").select("id").eq("household_id", me.household_id).neq("id", personId);
+  const ids = (sibs ?? []).map((x) => x.id);
+  if (!ids.length) return 0;
+  const { count } = await admin.from("memberships").select("id", { count: "exact", head: true }).in("person_id", ids).in("status", ["active", "frozen", "past_due"]).eq("plan_id", plan.id);
+  return count ? plan.sibling_discount_pct : 0;
+}
+async function siblingCoupon(gymId: string, pct: number) {
+  const stripe = requireStripe();
+  const c = await stripe.coupons.create({ percent_off: pct, duration: "forever", name: `Sibling discount ${pct}%`, metadata: { gym_id: gymId } }, gymOpts(gymId));
+  return c.id;
+}
+const discounted = (cents: number, pct: number) => Math.round(cents * (100 - pct) / 100);
+
 export type SaleMethod = "card_on_file" | "new_card" | "cash" | "check" | "comp";
 
 export async function sellPlan(o: { personId: string; planId: string; method: SaleMethod; actor: string | null; returnPath: string }) {
@@ -633,6 +637,8 @@ export async function sellPlan(o: { personId: string; planId: string; method: Sa
   const recurring = isRecurring(plan.interval);
   const credits = plan.pack_size ?? (["drop_in", "intro", "trial"].includes(plan.kind) ? 1 : null);
   const payerId = await defaultPayer(admin, o.personId);
+  const sib = o.method === "comp" ? 0 : await siblingPct(admin, o.personId, plan);
+  const price = discounted(plan.price_cents, sib);
 
   if (o.method === "new_card") {
     const r = await createMembershipCheckout({ personId: o.personId, planId: plan.id, source: "front_desk", successPath: o.returnPath, cancelPath: o.returnPath, actor: o.actor });
@@ -645,7 +651,7 @@ export async function sellPlan(o: { personId: string; planId: string; method: Sa
     const pm = await defaultPaymentMethod(customerId);
     if (!pm) throw new BillingError("No card on file. Use \"New card\" instead.");
     const { data: m } = await admin.from("memberships").insert({
-      gym_id: plan.gym_id, person_id: o.personId, plan_id: plan.id, status: "pending", billing: "stripe", price_cents: plan.price_cents,
+      gym_id: plan.gym_id, person_id: o.personId, plan_id: plan.id, status: "pending", billing: "stripe", price_cents: price,
       payer_person_id: payerId === o.personId ? null : payerId, source: "front_desk",
     }).select("id").single();
     const meta = { gym_id: plan.gym_id, person_id: o.personId, plan_id: plan.id, membership_id: m!.id, kind: "membership" };
@@ -654,13 +660,14 @@ export async function sellPlan(o: { personId: string; planId: string; method: Sa
         const sub = await stripe.subscriptions.create({
           customer: customerId, items: [{ price: await priceFor(plan.id) }], default_payment_method: pm,
           payment_behavior: "error_if_incomplete", metadata: meta,
+          ...(sib ? { discounts: [{ coupon: await siblingCoupon(plan.gym_id, sib) }] } : {}),
           ...(plan.signup_fee_cents > 0 ? { add_invoice_items: [{ price_data: { currency: "usd", unit_amount: plan.signup_fee_cents, product: (await stripe.prices.retrieve(await priceFor(plan.id))).product as string } }] } : {}),
         }, gymOpts(plan.gym_id));
         await admin.from("memberships").update({
           stripe_subscription_id: sub.id, status: "active", start_date: today(), next_bill_date: isoDate(unix(sub.items.data[0]?.current_period_end)),
         }).eq("id", m!.id);
       } else {
-        await chargeOneOff(payerId, plan.price_cents + (plan.signup_fee_cents || 0), plan.name, m!.id, o.actor);
+        await chargeOneOff(payerId, price + (plan.signup_fee_cents || 0), plan.name, m!.id, o.actor);
         await admin.from("memberships").update({
           status: "active", start_date: today(), classes_remaining: credits,
           end_date: plan.pack_expires_days ? addDays(today(), plan.pack_expires_days) : null,
@@ -678,15 +685,15 @@ export async function sellPlan(o: { personId: string; planId: string; method: Sa
   // Cash, check or comp: recorded here only, nothing in Stripe.
   const { data: m, error } = await admin.from("memberships").insert({
     gym_id: plan.gym_id, person_id: o.personId, plan_id: plan.id, status: "active", billing: o.method === "comp" ? "comp" : "cash",
-    price_cents: o.method === "comp" ? 0 : plan.price_cents, payer_person_id: payerId === o.personId ? null : payerId, source: "front_desk",
+    price_cents: o.method === "comp" ? 0 : price, payer_person_id: payerId === o.personId ? null : payerId, source: "front_desk",
     start_date: today(), next_bill_date: o.method === "comp" ? null : nextBillDate(today(), plan.interval), classes_remaining: credits,
     end_date: plan.pack_expires_days ? addDays(today(), plan.pack_expires_days) : null,
   }).select("id").single();
   if (error) throw new BillingError(error.message);
   if (o.method !== "comp") {
     await admin.from("payments").insert({
-      gym_id: plan.gym_id, person_id: payerId, membership_id: m!.id, amount_cents: plan.price_cents + (plan.signup_fee_cents || 0),
-      status: "succeeded", method: o.method, description: plan.name, recorded_by: o.actor,
+      gym_id: plan.gym_id, person_id: payerId, membership_id: m!.id, amount_cents: price + (plan.signup_fee_cents || 0),
+      status: "succeeded", method: o.method, description: sib ? `${plan.name} (${sib}% sibling discount)` : plan.name, recorded_by: o.actor,
     });
   }
   await logBillingEvent(admin, { gym_id: plan.gym_id, person_id: o.personId, membership_id: m!.id, kind: "joined", detail: { plan: plan.name, method: o.method }, actor: o.actor });
@@ -772,4 +779,28 @@ export async function runDailyBilling() {
   const { data: dunning } = await admin.from("memberships").select("id").eq("status", "past_due").not("dunning_started_at", "is", null);
   for (const m of dunning ?? []) { if ((await runDunning(m.id)).length) out.dunning++; }
   return out;
+}
+
+/**
+ * Store tabs billed on the 1st sit as pending "Store tab" payments. When Stripe is connected, charge each one to the
+ * payer's card on file; the Stripe payment replaces the placeholder. No card or a decline leaves it pending for the desk.
+ */
+export async function chargeStoreTabs() {
+  if (!getStripe()) return { charged: 0, failed: 0 };
+  const admin = supabaseAdmin();
+  const { data: rows } = await admin.from("payments").select("id, person_id, amount_cents, description").eq("status", "pending").eq("method", "card")
+    .is("stripe_payment_intent_id", null).like("description", "Store tab%").limit(200);
+  let charged = 0, failed = 0;
+  for (const p of rows ?? []) {
+    try {
+      const pi = await chargeOneOff(p.person_id, p.amount_cents, p.description ?? "Store tab", null, null);
+      const { data: real } = await admin.from("payments").select("id").eq("stripe_payment_intent_id", pi.id).single();
+      if (real) { await admin.from("orders").update({ payment_id: real.id }).eq("payment_id", p.id); await admin.from("payments").delete().eq("id", p.id); }
+      charged++;
+    } catch (e) {
+      failed++;
+      await admin.from("payments").update({ failure_message: e instanceof Error ? e.message.slice(0, 300) : "Card charge failed" }).eq("id", p.id);
+    }
+  }
+  return { charged, failed };
 }

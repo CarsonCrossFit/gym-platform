@@ -150,11 +150,11 @@ function PersonPicker({ who, setWho }: { who: Who; setWho: (w: Who) => void }) {
   const [q, setQ] = useState("");
   const [res, setRes] = useState<{ id: string; first_name: string; last_name: string; photo_url: string | null }[]>([]);
   useEffect(() => {
-    if (q.trim().length < 2) { setRes([]); return; }
+    if (q.trim().length < 2) return;
     const t = setTimeout(async () => setRes(await searchPeople(q)), 200);
     return () => clearTimeout(t);
   }, [q]);
-  const list = useMemo(() => res.slice(0, 6), [res]);
+  const list = useMemo(() => (q.trim().length < 2 ? [] : res.slice(0, 6)), [res, q]);
   if (who) {
     return (
       <div className="flex items-center gap-2 rounded-xl border border-line px-3 py-2">

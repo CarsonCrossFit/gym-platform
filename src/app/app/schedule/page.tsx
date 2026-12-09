@@ -47,6 +47,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
       room: s.room, note: s.note, capacity: s.capacity, booked: s.booked_count, waiting: s.waitlist_count, cancelled: s.status === "cancelled", cancel_reason: s.cancel_reason,
       booking: b && ["booked", "waitlisted", "attended"].includes(b.status) ? { id: b.id, status: b.status, position: positions.get(b.id) ?? null } : null,
       lateAt: new Date(new Date(s.starts_at).getTime() - cutoffH * 3600000).toISOString(),
+      ...ageInfo(s.min_age ?? null, s.max_age ?? null, who, s.local_date),
     };
   });
   const q = (o: Record<string, string | null | undefined>) => {
@@ -110,4 +111,16 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
       )}
     </div>
   );
+}
+
+/** "Ages 7–11" label, and why this person can't book (their age on the class day), if they can't. */
+function ageInfo(min: number | null, max: number | null, who: { first_name: string; birthday: string | null; isMe: boolean } | null, day: string) {
+  if (min == null && max == null) return { ages: null, ageBlock: null };
+  const ages = min != null && max != null ? `Ages ${min}–${max}` : min != null ? `Ages ${min}+` : `Up to age ${max}`;
+  if (!who) return { ages, ageBlock: null };
+  if (!who.birthday) return { ages, ageBlock: null };   // booking explains and links to Account to add the birthday
+  const [by, bm, bd] = who.birthday.split("-").map(Number), [y, m, d] = day.split("-").map(Number);
+  const age = y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
+  if ((min != null && age < min) || (max != null && age > max)) return { ages, ageBlock: `${who.isMe ? "You're" : `${who.first_name} is`} ${age}. This class is for ${ages.toLowerCase()}.` };
+  return { ages, ageBlock: null };
 }

@@ -32,11 +32,11 @@ export function ScoreLogger({ workoutId, section, score, personId, mine, canLog,
     return (
       <div className="space-y-2">
         {party && <PrBanner display={party.display} previous={party.previous} who={who} />}
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-muted">{who ? `${who}'s score` : "Your score"}</span>
-          <span className="font-bold text-lg">{mine.display}</span>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-sm text-muted whitespace-nowrap">{who ? `${who}'s score` : "Your score"}</span>
+          <span className="font-bold text-lg whitespace-nowrap">{mine.display}</span>
           <span className="text-xs uppercase font-semibold text-muted">{DIVISIONS.find((d) => d.key === mine.division)?.label}</span>
-          {mine.is_pr && !party && <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700"><Trophy size={14} />PR{mine.prev_display ? ` (was ${mine.prev_display})` : ""}</span>}
+          {mine.is_pr && !party && <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 whitespace-nowrap"><Trophy size={14} />PR{mine.prev_display ? ` (was ${mine.prev_display})` : ""}</span>}
           <Button size="sm" variant="ghost" className="ml-auto" onClick={() => { setEditing(true); setParty(null); }}><Pencil size={14} />Change</Button>
         </div>
       </div>

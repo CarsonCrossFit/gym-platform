@@ -40,7 +40,7 @@ export default async function IntroPage({ params, searchParams }: { params: Prom
   );
   if (embed) {
     return (
-      <div className="bg-transparent p-1">
+      <div className="bg-transparent p-1" data-embed-root>
         <ThemeStyle accent={d.brand.accent_color} />
         {form}
       </div>

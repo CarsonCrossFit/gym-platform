@@ -87,7 +87,7 @@ export async function loadSample(): Promise<R> {
   const supabase = await supabaseServer();
   const { error } = await supabase.rpc("seed_sample_data", { p_gym: ctx.gymId });
   if (!error) { await supabase.rpc("seed_sample_billing", { p_gym: ctx.gymId }); await supabase.rpc("seed_sample_schedule", { p_gym: ctx.gymId });
-    await supabase.rpc("seed_sample_leads", { p_gym: ctx.gymId }); await supabase.rpc("seed_sample_comms", { p_gym: ctx.gymId }); await supabase.rpc("seed_sample_staff", { p_gym: ctx.gymId }); }
+    await supabase.rpc("seed_sample_leads", { p_gym: ctx.gymId }); await supabase.rpc("seed_sample_comms", { p_gym: ctx.gymId }); await supabase.rpc("seed_sample_staff", { p_gym: ctx.gymId }); await supabase.rpc("seed_sample_phase7", { p_gym: ctx.gymId }); }
   revalidatePath("/admin", "layout");
   return error ? { error: error.message } : { ok: "Sample data loaded." };
 }

@@ -4,7 +4,10 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { myFamily } from "@/lib/member";
 import { Card, Badge } from "@/components/ui";
 import { fmtDate } from "@/lib/utils";
-import { FileSignature, CalendarPlus, Dumbbell, Flame, ChevronRight, Sparkles, QrCode, Bell, Gift } from "lucide-react";
+import { FileSignature, CalendarPlus, Dumbbell, Flame, ChevronRight, Sparkles, QrCode, Bell, Gift, ShoppingBag, Cake, PartyPopper, Salad } from "lucide-react";
+import { Avatar } from "@/components/ui";
+import { localDate } from "@/lib/time";
+import { sectionLabel, workoutPrograms, type Section } from "@/lib/workouts";
 import { tzOf } from "@/lib/schedule";
 import { fmtDay, fmtTime } from "@/lib/time";
 import { DismissNotes } from "./dismiss-notes";
@@ -23,6 +26,17 @@ export default async function MemberHome() {
   const isMember = me && !["lead", "former", "cancelled"].includes(me.status);
   const { data: pastDue } = me ? await supabase.from("memberships").select("id, booking_locked").eq("person_id", me.id).eq("status", "past_due").limit(1).maybeSingle() : { data: null };
   const tz = tzOf(ctx);
+  const today = localDate(new Date(), tz);
+  const wPrograms = workoutPrograms(ctx.settings.programs).map((p) => p.key);
+  const [{ data: todays }, { data: shout }] = await Promise.all([
+    supabase.from("workouts").select("id, program_key, title, sections, benchmark").eq("gym_id", ctx.gymId).eq("day", today),
+    supabase.rpc("member_shoutouts", { p_gym: ctx.gymId }),
+  ]);
+  const wod = (todays ?? []).sort((a, b) => wPrograms.indexOf(a.program_key) - wPrograms.indexOf(b.program_key))[0];
+  const wodPart = wod ? ((wod.sections as Section[]).find((x) => x.kind === "wod") ?? (wod.sections as Section[])[0]) : null;
+  const shouts = ((shout ?? []) as { kind: string; name: string; photo: string | null; text: string }[]).slice(0, 5);
+  const storeOn = ctx.settings.rules.store_app_enabled !== false;
+  const nutrition = ctx.settings.programs.find((p) => p.key === "nutrition");
   const famIds = family.map((f) => f.id);
   const [{ data: nextUp }, { data: notes }] = famIds.length ? await Promise.all([
     supabase.from("bookings").select("id, status, person_id, class_sessions!inner(name, starts_at, ends_at, status)").in("person_id", famIds).in("status", ["booked", "waitlisted"])
@@ -121,6 +135,34 @@ export default async function MemberHome() {
         </div>
       </Link>
 
+      <Link href="/app/workout" className="block">
+        <Card className="p-4">
+          <div className="flex items-center gap-3">
+            <div className="grid h-11 w-11 place-items-center rounded-xl bg-ink text-white"><Dumbbell size={20} /></div>
+            <div className="flex-1 min-w-0">
+              <p className="font-semibold">Today&apos;s workout{wod?.benchmark ? ` · ${wod.benchmark}` : ""}</p>
+              <p className="text-sm text-muted truncate">{wodPart ? `${sectionLabel(wodPart)}: ${wodPart.body.split("\n").slice(0, 2).join(" · ")}` : "Not posted yet. Log scores and see your PRs here."}</p>
+            </div>
+            <ChevronRight className="text-muted" />
+          </div>
+        </Card>
+      </Link>
+
+      {shouts.length > 0 && (
+        <section>
+          <h2 className="font-semibold mb-2">Shout-outs</h2>
+          <Card><ul className="divide-y divide-line">
+            {shouts.map((x, i) => (
+              <li key={i} className="flex items-center gap-3 px-4 py-3">
+                <Avatar name={x.name} src={x.photo} size={32} />
+                <span className="flex-1 text-sm font-medium">{x.text}</span>
+                {x.kind === "birthday" ? <Cake size={18} className="text-pink-500" /> : <PartyPopper size={18} className="text-amber-500" />}
+              </li>
+            ))}
+          </ul></Card>
+        </section>
+      )}
+
       {lift && (
         <a href={lift} target="_blank" rel="noreferrer" className="block">
           <Card className="p-4 flex items-center gap-3">
@@ -129,6 +171,24 @@ export default async function MemberHome() {
             <ChevronRight className="text-muted" />
           </Card>
         </a>
+      )}
+
+      {isMember && storeOn && (
+        <Link href="/app/store" className="block">
+          <Card className="p-4 flex items-center gap-3">
+            <div className="grid h-11 w-11 place-items-center rounded-xl bg-brand-soft text-brand-strong"><ShoppingBag size={20} /></div>
+            <div className="flex-1"><p className="font-semibold">Store</p><p className="text-sm text-muted">Shirts, drinks and gear. Pay at pickup or put it on your account.</p></div>
+            <ChevronRight className="text-muted" />
+          </Card>
+        </Link>
+      )}
+
+      {nutrition?.coming_soon && (
+        <Card className="p-4 flex items-center gap-3">
+          <div className="grid h-11 w-11 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><Salad size={20} /></div>
+          <div className="flex-1"><p className="font-semibold">Nutrition coaching</p><p className="text-sm text-muted">A new nutrition program is on the way.</p></div>
+          <Badge tone="violet">Coming soon</Badge>
+        </Card>
       )}
 
       {isMember && me && (

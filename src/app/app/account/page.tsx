@@ -4,7 +4,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { myFamily } from "@/lib/member";
 import { Card, Badge } from "@/components/ui";
 import { ageFrom } from "@/lib/utils";
-import { ProfileForm, SignOut } from "./client";
+import { ProfileForm, SignOut, CommunityForm, BirthdayForm } from "./client";
 import { PushToggle } from "@/components/push-toggle";
 import { ChevronRight, QrCode } from "lucide-react";
 
@@ -55,6 +55,21 @@ export default async function Account() {
           </ul>
         </Card>
       </section>
+      {family.some((f) => !f.birthday) && (
+        <section>
+          <h2 className="font-semibold mb-2">Birthdays</h2>
+          <Card className="p-4 space-y-4">
+            <p className="text-sm text-muted">Some classes are for certain ages (like youth classes), so we need a birthday to book them.</p>
+            {family.filter((f) => !f.birthday).map((f) => <BirthdayForm key={f.id} personId={f.id} name={f.isMe ? null : f.first_name} />)}
+          </Card>
+        </section>
+      )}
+      {me && (
+        <section>
+          <h2 className="font-semibold mb-2">Community</h2>
+          <Card className="p-4"><CommunityForm personId={me.id} shoutouts={!!me.shoutouts_opt_in} rosterPhoto={me.roster_photo !== false} /></Card>
+        </section>
+      )}
       {me && (
         <section>
           <h2 className="font-semibold mb-2">Your details</h2>

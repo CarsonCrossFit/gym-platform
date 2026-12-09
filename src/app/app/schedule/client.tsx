@@ -13,6 +13,7 @@ export type ClassItem = {
   id: string; name: string; starts_at: string; ends_at: string; color: string; coach: string; room: string | null; note: string | null;
   capacity: number; booked: number; waiting: number; cancelled: boolean; cancel_reason: string | null;
   booking: { id: string; status: string; position?: number | null } | null; lateAt: string;
+  ages?: string | null; ageBlock?: string | null;
 };
 
 /** Member class list: one big button per class. Blocked bookings explain why and offer the one-tap fix. */
@@ -61,7 +62,7 @@ export function ClassList({ items, personId, personName, tz }: { items: ClassIte
             <div className="flex items-start gap-3">
               <div className="flex-1 min-w-0">
                 <p className="text-lg font-bold tabular-nums leading-tight">{fmtTime(c.starts_at, tz)}</p>
-                <p className={cn("font-semibold", c.cancelled && "line-through")}>{c.name}</p>
+                <p className={cn("font-semibold", c.cancelled && "line-through")}>{c.name}{c.ages && <span className="ml-2 align-middle text-xs font-semibold rounded-full bg-violet-50 text-violet-700 px-2 py-0.5">{c.ages}</span>}</p>
                 <p className="text-sm text-muted truncate">{[c.coach, c.room].filter(Boolean).join(" · ") || " "}</p>
                 {c.note && <p className="text-sm mt-1">{c.note}</p>}
               </div>
@@ -79,7 +80,9 @@ export function ClassList({ items, personId, personName, tz }: { items: ClassIte
                 </> : st === "waitlisted" ? <>
                   <div className="flex-1 h-12 rounded-xl bg-amber-50 text-amber-900 font-semibold flex items-center justify-center gap-2"><Clock size={18} />#{c.booking!.position ?? "?"} on waitlist</div>
                   <Button variant="outline" size="lg" disabled={busy === c.id} onClick={() => cancel(c)}>Leave</Button>
-                </> : (
+                </> : c.ageBlock ? (
+                  <div className="flex-1 min-h-12 rounded-xl bg-bg text-muted text-sm font-medium flex items-center justify-center text-center px-3" data-age-block>{c.ageBlock}</div>
+                ) : (
                   <Button size="lg" variant={full ? "outline" : "primary"} className="flex-1" disabled={busy === c.id} onClick={() => book(c)}>
                     {busy === c.id && <Loader2 size={18} className="animate-spin" />}
                     {full ? "Join waitlist" : personName ? `Book for ${personName}` : "Book"}

@@ -22,7 +22,7 @@ export default async function LiftsPage({ searchParams }: { searchParams: Promis
   const today = localDate(new Date(), tz);
   const { family } = await myFamily(ctx);
   const who = family.find((f) => f.id === sp.who) ?? family[0];
-  if (!who) return <Card className="p-6 text-center text-muted">Your login isn't linked to a member profile yet. Ask the front desk.</Card>;
+  if (!who) return <Card className="p-6 text-center text-muted">Your login isn&apos;t linked to a member profile yet. Ask the front desk.</Card>;
   const [{ data: logs }, { data: bench }] = await Promise.all([
     supabase.from("lift_logs").select("id, lift, reps, weight_lb, on_date, is_pr, score_id").eq("person_id", who.id).order("on_date", { ascending: false }).limit(500),
     supabase.from("workout_scores").select("display, division, is_pr, workouts!inner(day, benchmark)").eq("person_id", who.id).not("workouts.benchmark", "is", null),
@@ -82,7 +82,7 @@ export default async function LiftsPage({ searchParams }: { searchParams: Promis
                     <span className="font-semibold flex-1">{name}</span>
                     {due && <Badge tone="yellow"><RotateCcw size={12} />Retest due</Badge>}
                   </div>
-                  {due && <p className="text-sm text-muted mt-1">It's been 90+ days since your last try. Ask a coach to retest it in your next class.</p>}
+                  {due && <p className="text-sm text-muted mt-1">It&apos;s been 90+ days since your last try. Ask a coach to retest it in your next class.</p>}
                   <ul className="mt-2 space-y-1 text-sm">
                     {sorted.map((r, i) => (
                       <li key={i} className="flex items-center gap-2">

@@ -21,13 +21,11 @@ export async function Leaderboard({ workoutId, section, sessionId, big }: { work
 
 export function BoardList({ rows, big }: { rows: Board; big?: boolean }) {
   if (!rows.length) return <p className={cn("text-muted", big ? "text-2xl" : "text-sm")}>No scores yet.</p>;
-  let rank = 0, lastDiv = "";
+  const ranked = rows.map((r, i) => ({ r, header: i === 0 || rows[i - 1].division !== r.division }))
+    .map((x, i, all) => ({ ...x, rank: x.header ? 1 : all.slice(0, i).reverse().findIndex((y) => y.header) + 2 }));
   return (
     <ol className={cn("divide-y divide-line", big && "text-2xl")} aria-label="Leaderboard">
-      {rows.map((r) => {
-        rank = r.division === lastDiv ? rank + 1 : 1;
-        const header = r.division !== lastDiv;
-        lastDiv = r.division;
+      {ranked.map(({ r, header, rank }) => {
         return (
           <li key={r.person_id} className={cn(header && "pt-1")}>
             {header && <div className={cn("text-xs font-bold uppercase tracking-wide text-muted pt-2 pb-1", big && "text-base")}>{DIV[r.division] ?? r.division}</div>}

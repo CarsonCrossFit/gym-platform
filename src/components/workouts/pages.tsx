@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { WorkoutView } from "./workout-view";
 import { WorkoutEditor } from "./workout-editor";
 import { Leaderboard } from "./leaderboard";
+import { ImportCard, PublishWeekButton } from "./import-card";
 import { ChevronLeft, ChevronRight, Plus, Tv } from "lucide-react";
 
 const ymd = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null);
@@ -35,11 +36,13 @@ export async function WorkoutWeek({ ctx, base, sp }: { ctx: GymContext; base: st
         ))}
         <ButtonLink href={`/tv?program=${program}`} target="_blank" variant="ghost" size="sm" className="ml-auto h-9"><Tv size={16} />TV mode</ButtonLink>
       </div>
+      <ImportCard programs={programs} program={program} nextMonday={addDays(weekStart(today), 7)} keyReady={!!process.env.ANTHROPIC_API_KEY} />
       <div className="flex items-center gap-2">
         <ButtonLink href={q({ week: addDays(start, -7) })} variant="outline" size="sm" aria-label="Last week"><ChevronLeft size={16} /></ButtonLink>
         <span className="font-semibold">{fmtYmd(days[0], { month: "short", day: "numeric" })} – {fmtYmd(days[6], { month: "short", day: "numeric" })}</span>
         <ButtonLink href={q({ week: addDays(start, 7) })} variant="outline" size="sm" aria-label="Next week"><ChevronRight size={16} /></ButtonLink>
         {start !== weekStart(today) && <Link href={q({ week: weekStart(today) })} className="text-sm text-muted hover:underline">This week</Link>}
+        <span className="ml-auto"><PublishWeekButton program={program} weekStart={start} drafts={(data ?? []).filter((w) => !w.is_published).length} /></span>
       </div>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {days.map((d, i) => {
@@ -102,7 +105,7 @@ export async function WorkoutDay({ ctx, base, day, sp }: { ctx: GymContext; base
       <SetCrumb id={day} label={label} />
       <div className="flex flex-wrap items-center gap-2 mb-4">
         <h1 className="text-xl font-bold mr-auto">{w.title || label}</h1>
-        {!w.is_published && <Badge tone="yellow">Draft: members can't see it</Badge>}
+        {!w.is_published && <Badge tone="yellow">Draft: members can&apos;t see it</Badge>}
         <ButtonLink href={`${base}/${day}?program=${program.key}&edit=1`}>Edit</ButtonLink>
       </div>
       <div className="grid gap-4 lg:grid-cols-[1fr_340px] items-start">

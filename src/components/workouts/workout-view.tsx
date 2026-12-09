@@ -24,7 +24,7 @@ export function WorkoutView({ sections, notes, big, className, children }: {
       ))}
       {notes ? (
         <section className="rounded-2xl border border-amber-300 bg-amber-50 p-4">
-          <div className="text-xs font-bold uppercase tracking-wide text-amber-800">Coach notes (members don't see these)</div>
+          <div className="text-xs font-bold uppercase tracking-wide text-amber-800">Coach notes (members don&apos;t see these)</div>
           <p className="whitespace-pre-line mt-1 text-sm">{notes}</p>
         </section>
       ) : null}

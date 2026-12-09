@@ -9,11 +9,10 @@ export async function generateMetadata() {
 
 export default async function MemberLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireContext();
-  const lift = ctx.settings.contact.lift_check_url;
   const tabs: Tab[] = [
     { href: "/app", label: "Home", icon: "home" },
     { href: "/app/schedule", label: "Schedule", icon: "calendar" },
-    ...(lift ? [{ href: lift, label: "Lift Check", icon: "lift" as const, external: true }] : []),
+    { href: "/app/workout", label: "Workout", icon: "lift" },
     { href: "/app/messages", label: "Messages", icon: "chat" },
     { href: "/app/account", label: "Account", icon: "user" },
   ];

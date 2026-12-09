@@ -7,8 +7,9 @@ export type Session = {
   id: string; gym_id: string; template_id: string | null; local_date: string; program_key: string; name: string;
   starts_at: string; ends_at: string; capacity: number; room: string | null; coach_ids: string[]; status: "scheduled" | "cancelled";
   cancel_reason: string | null; note: string | null; booked_count: number; waitlist_count: number; attended_count: number; is_modified: boolean;
+  min_age?: number | null; max_age?: number | null;
 };
-export const SESSION_COLS = "id, gym_id, template_id, local_date, program_key, name, starts_at, ends_at, capacity, room, coach_ids, status, cancel_reason, note, booked_count, waitlist_count, attended_count, is_modified";
+export const SESSION_COLS = "id, gym_id, template_id, local_date, program_key, name, starts_at, ends_at, capacity, room, coach_ids, status, cancel_reason, note, booked_count, waitlist_count, attended_count, is_modified, min_age, max_age";
 
 export const tzOf = (ctx: GymContext) => ctx.settings.contact.timezone || "America/Los_Angeles";
 export const todayFor = (ctx: GymContext) => localDate(new Date(), tzOf(ctx));

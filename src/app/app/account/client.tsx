@@ -3,7 +3,7 @@ import { useActionState } from "react";
 import { useRouter } from "next/navigation";
 import { Field, Input, Toggle, Button } from "@/components/ui";
 import { SubmitButton, Result } from "@/components/form-bits";
-import { saveMyProfile } from "./actions";
+import { saveMyProfile, saveCommunity } from "./actions";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Person } from "@/lib/types";
 
@@ -36,4 +36,28 @@ export function ProfileForm({ person: p }: { person: Person }) {
 export function SignOut() {
   const router = useRouter();
   return <Button variant="outline" size="lg" className="w-full" onClick={async () => { await supabaseBrowser().auth.signOut(); router.replace("/login"); }}>Sign out</Button>;
+}
+
+export function CommunityForm({ personId, shoutouts, rosterPhoto }: { personId: string; shoutouts: boolean; rosterPhoto: boolean }) {
+  const [state, action] = useActionState(saveCommunity.bind(null, personId), null);
+  return (
+    <form action={action} className="space-y-3">
+      <input type="hidden" name="community" value="1" />
+      <Toggle name="shoutouts_opt_in" defaultChecked={shoutouts} label="Celebrate me" hint="Show my birthday and class milestones (like my 100th class) on the gym's home screen." />
+      <Toggle name="roster_photo" defaultChecked={rosterPhoto} label="Show my photo on class lists" hint="Coaches always see it; this is for the leaderboard and class lists." />
+      <Result state={state} />
+      <SubmitButton>Save</SubmitButton>
+    </form>
+  );
+}
+
+export function BirthdayForm({ personId, name }: { personId: string; name: string | null }) {
+  const [state, action] = useActionState(saveCommunity.bind(null, personId), null);
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-2">
+      <label className="flex-1 min-w-40 text-sm"><span className="block font-medium mb-1">{name ? `${name}'s birthday` : "Your birthday"}</span><Input type="date" name="birthday" required /></label>
+      <SubmitButton>Add</SubmitButton>
+      <div className="w-full"><Result state={state} /></div>
+    </form>
+  );
 }
