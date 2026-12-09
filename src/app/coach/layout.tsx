@@ -10,6 +10,7 @@ export default async function CoachLayout({ children }: { children: React.ReactN
   const lift = ctx.settings.contact.lift_check_url;
   const tabs: Tab[] = [
     { href: "/coach", label: "Today", icon: "calendar" },
+    { href: "/coach/workouts", label: "Workouts", icon: "board" },
     { href: "/coach/members", label: "Members", icon: "users" },
     { href: "/coach/hours", label: "My hours", icon: "clock" },
     ...(lift ? [{ href: lift, label: "Lift Check", icon: "lift" as const, external: true }] : []),

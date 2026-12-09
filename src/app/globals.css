@@ -38,3 +38,5 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 .pt-safe { padding-top: max(env(safe-area-inset-top), 0px); }
 
 dialog::backdrop { background: rgb(10 10 12 / 0.45); backdrop-filter: blur(2px); }
+
+@keyframes pop { 0% { transform: scale(.8); opacity: 0 } 60% { transform: scale(1.04); opacity: 1 } 100% { transform: scale(1) } }

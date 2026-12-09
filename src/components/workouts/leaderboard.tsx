@@ -1,0 +1,46 @@
+import { supabaseServer } from "@/lib/supabase/server";
+import { Avatar, Badge } from "@/components/ui";
+import { cn } from "@/lib/utils";
+import { Trophy } from "lucide-react";
+
+export type Board = { person_id: string; name: string; photo: string | null; display: string; division: string; is_pr: boolean; note: string | null; me: boolean }[];
+
+export async function getBoard(workoutId: string, section: number, sessionId?: string | null) {
+  const supabase = await supabaseServer();
+  const { data } = await supabase.rpc("workout_leaderboard", { p_workout: workoutId, p_section: section, p_session: sessionId ?? null });
+  return (data ?? []) as Board;
+}
+
+const DIV: Record<string, string> = { rx: "Rx", scaled: "Scaled", foundations: "Foundations" };
+
+/** Ranked scores, Rx first, then scaled, then foundations. First name + last initial only. */
+export async function Leaderboard({ workoutId, section, sessionId, big }: { workoutId: string; section: number; sessionId?: string | null; big?: boolean }) {
+  const rows = await getBoard(workoutId, section, sessionId);
+  return <BoardList rows={rows} big={big} />;
+}
+
+export function BoardList({ rows, big }: { rows: Board; big?: boolean }) {
+  if (!rows.length) return <p className={cn("text-muted", big ? "text-2xl" : "text-sm")}>No scores yet.</p>;
+  let rank = 0, lastDiv = "";
+  return (
+    <ol className={cn("divide-y divide-line", big && "text-2xl")} aria-label="Leaderboard">
+      {rows.map((r) => {
+        rank = r.division === lastDiv ? rank + 1 : 1;
+        const header = r.division !== lastDiv;
+        lastDiv = r.division;
+        return (
+          <li key={r.person_id} className={cn(header && "pt-1")}>
+            {header && <div className={cn("text-xs font-bold uppercase tracking-wide text-muted pt-2 pb-1", big && "text-base")}>{DIV[r.division] ?? r.division}</div>}
+            <div className={cn("flex items-center gap-3 py-2", r.me && "bg-brand-soft -mx-2 px-2 rounded-lg")}>
+              <span className={cn("w-6 text-right tabular-nums font-semibold", rank === 1 && "text-amber-600")}>{rank}</span>
+              <Avatar name={r.name} src={r.photo} size={big ? 44 : 28} />
+              <span className="flex-1 min-w-0 truncate">{r.name}{r.me && <span className="text-muted text-sm"> (you)</span>}</span>
+              {r.is_pr && <Badge tone="yellow" className={big ? "text-lg" : ""}><Trophy size={big ? 18 : 12} />PR</Badge>}
+              <span className="font-semibold tabular-nums">{r.display}</span>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

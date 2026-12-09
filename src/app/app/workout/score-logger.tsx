@@ -1,0 +1,74 @@
+"use client";
+import { useState, useTransition } from "react";
+import { Button, Input } from "@/components/ui";
+import { logScore, deleteScore } from "@/lib/workout-actions";
+import { DIVISIONS, scoreHint, type ScoreType } from "@/lib/workouts";
+import { cn } from "@/lib/utils";
+import { Loader2, Trophy, Pencil, PartyPopper } from "lucide-react";
+
+export type Mine = { id: string; section: number; display: string; division: string; note: string | null; is_pr: boolean; prev_display: string | null };
+
+/** Log (or change) a score for one part of the workout. A PR gets a celebration. */
+export function ScoreLogger({ workoutId, section, score, personId, mine, canLog, who }: {
+  workoutId: string; section: number; score: ScoreType; personId: string; mine: Mine | null; canLog: boolean; who: string | null;
+}) {
+  const [editing, setEditing] = useState(!mine);
+  const [raw, setRaw] = useState(mine?.display.replace(/ lb$| reps$| rounds$/, "").replace(" + ", "+") ?? "");
+  const [division, setDivision] = useState(mine?.division ?? "rx");
+  const [note, setNote] = useState(mine?.note ?? "");
+  const [msg, setMsg] = useState<{ error?: string } | null>(null);
+  const [party, setParty] = useState<{ display: string; previous: string | null } | null>(null);
+  const [pending, start] = useTransition();
+  if (!canLog) return <p className="text-sm text-muted">You can log your score on the day.</p>;
+
+  const save = () => start(async () => {
+    const r = await logScore(workoutId, section, personId, score, raw, division, note);
+    if (r.error) { setMsg(r); return; }
+    setMsg(null); setEditing(false);
+    if (r.pr) setParty({ display: r.display!, previous: r.previous ?? null });
+  });
+
+  if (!editing && mine) {
+    return (
+      <div className="space-y-2">
+        {party && <PrBanner display={party.display} previous={party.previous} who={who} />}
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted">{who ? `${who}'s score` : "Your score"}</span>
+          <span className="font-bold text-lg">{mine.display}</span>
+          <span className="text-xs uppercase font-semibold text-muted">{DIVISIONS.find((d) => d.key === mine.division)?.label}</span>
+          {mine.is_pr && !party && <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700"><Trophy size={14} />PR{mine.prev_display ? ` (was ${mine.prev_display})` : ""}</span>}
+          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => { setEditing(true); setParty(null); }}><Pencil size={14} />Change</Button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2" data-logger={section}>
+      <div className="flex gap-2">
+        <Input value={raw} onChange={(e) => setRaw(e.target.value)} placeholder={scoreHint({ score } as never)} aria-label="Score" inputMode={score === "time" ? "text" : "decimal"} className="flex-1" onKeyDown={(e) => e.key === "Enter" && save()} />
+        <Button onClick={save} disabled={pending || !raw.trim()}>{pending && <Loader2 size={16} className="animate-spin" />}{mine ? "Save" : "Log score"}</Button>
+      </div>
+      <div className="flex gap-1" role="radiogroup" aria-label="Division">
+        {DIVISIONS.map((d) => (
+          <button key={d.key} type="button" role="radio" aria-checked={division === d.key} onClick={() => setDivision(d.key)}
+            className={cn("h-8 px-3 rounded-full text-xs font-semibold border", division === d.key ? "bg-ink text-white border-ink" : "border-line bg-surface")}>{d.label}</button>
+        ))}
+      </div>
+      <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional): weights used, scaling…" className="h-9 text-sm" aria-label="Note" />
+      {msg?.error && <p className="text-sm text-red-600" role="alert">{msg.error}</p>}
+      {mine && <div className="flex gap-3"><button className="text-sm text-muted hover:underline" onClick={() => setEditing(false)}>Keep {mine.display}</button><button className="text-sm text-red-700 hover:underline" onClick={() => start(async () => { await deleteScore(mine.id); })}>Remove score</button></div>}
+    </div>
+  );
+}
+
+export function PrBanner({ display, previous, who }: { display: string; previous: string | null; who?: string | null }) {
+  return (
+    <div className="rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-white p-4 flex items-center gap-3 animate-[pop_.5s_ease-out]" role="status" data-testid="pr-banner">
+      <PartyPopper size={32} />
+      <div>
+        <p className="text-xl font-black">New PR{who ? ` for ${who}` : ""}! {display}</p>
+        {previous && <p className="text-sm opacity-90">Your old best was {previous}. Nice work.</p>}
+      </div>
+    </div>
+  );
+}

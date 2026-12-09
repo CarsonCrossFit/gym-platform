@@ -19,6 +19,7 @@ const NAV: { href: string; label: string; icon: typeof Users; roles: Role[] }[] 
   { href: "/admin/people", label: "People", icon: Users, roles: ["owner", "manager", "front_desk"] },
   { href: "/admin/leads", label: "Leads", icon: Target, roles: ["owner", "manager", "front_desk"] },
   { href: "/admin/schedule", label: "Schedule", icon: CalendarDays, roles: ["owner", "manager", "front_desk"] },
+  { href: "/admin/workouts", label: "Workouts", icon: Dumbbell, roles: ["owner", "manager", "front_desk"] },
   { href: "/admin/billing", label: "Billing", icon: CreditCard, roles: ["owner", "manager", "front_desk"] },
   { href: "/admin/messages", label: "Messages", icon: MessageSquare, roles: ["owner", "manager", "front_desk"] },
   { href: "/admin/marketing", label: "Marketing", icon: Megaphone, roles: ["owner", "manager"] },
