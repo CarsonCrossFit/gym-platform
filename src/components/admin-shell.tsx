@@ -4,8 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard, Users, Target, CalendarDays, CreditCard, MessageSquare, Megaphone, ShoppingBag,
-  IdCard, BarChart3, Settings, Menu, X, Search, LogOut, Smartphone, Dumbbell, ScanLine, ListChecks,
-} from "lucide-react";
+  IdCard, BarChart3, Settings, Menu, X, Search, LogOut, Smartphone, Dumbbell, ScanLine, ListChecks, LifeBuoy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "./theme";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -27,6 +26,7 @@ const NAV: { href: string; label: string; icon: typeof Users; roles: Role[] }[] 
   { href: "/admin/staff", label: "Staff", icon: IdCard, roles: ["owner", "manager"] },
   { href: "/admin/reports", label: "Reports", icon: BarChart3, roles: ["owner", "manager", "front_desk"] },
   { href: "/admin/settings", label: "Settings", icon: Settings, roles: ["owner", "manager"] },
+  { href: "/admin/help", label: "Help", icon: LifeBuoy, roles: ["owner", "manager", "front_desk"] },
 ];
 
 type Props = { gymName: string; logo?: string | null; role: Role; userName: string; children: React.ReactNode };

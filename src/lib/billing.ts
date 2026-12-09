@@ -128,6 +128,12 @@ export async function completeCheckout(sessionId: string) {
     await finishUpdateCard(session);
     return { done: true as const, kind: "update_card" as const };
   }
+  if (session.metadata?.kind === "switch" || session.metadata?.kind === "golive_test") {
+    const sw = await import("@/lib/billing-switch");
+    if (session.metadata.kind === "switch") await sw.finishSwitchCheckout(session);
+    else await sw.finishTestCharge(session);
+    return { done: true as const, kind: session.metadata.kind as "switch" | "golive_test" };
+  }
   const membershipId = session.metadata?.membership_id;
   if (!membershipId) return { done: false as const };
   const admin = supabaseAdmin();

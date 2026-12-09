@@ -19,7 +19,7 @@ export default async function CoachLayout({ children }: { children: React.ReactN
     <>
       <ThemeStyle accent={ctx.settings.brand.accent_color} />
       <MobileShell gymName={ctx.gymName} logo={ctx.settings.brand.logo_url} tabs={tabs}
-        right={ctx.role !== "coach" ? <Link href="/admin" className="text-sm font-medium text-muted">Admin</Link> : undefined}>
+        right={<span className="flex items-center gap-4"><Link href="/coach/help" className="text-sm font-medium text-muted">Help</Link>{ctx.role !== "coach" && <Link href="/admin" className="text-sm font-medium text-muted">Admin</Link>}</span>}>
         {children}
       </MobileShell>
     </>

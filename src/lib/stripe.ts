@@ -9,7 +9,14 @@ let client: Stripe | null = null;
 export function getStripe(): Stripe | null {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) return null;
-  if (!client) client = new Stripe(key, { appInfo: { name: process.env.NEXT_PUBLIC_PLATFORM_NAME || "GymOS" } });
+  if (!client) {
+    // Local tests only: point a test key at a fake Stripe (tests/fake-stripe.mjs). Ignored for live keys.
+    const fake = key.startsWith("sk_test_") && process.env.STRIPE_API_BASE ? new URL(process.env.STRIPE_API_BASE) : null;
+    client = new Stripe(key, {
+      appInfo: { name: process.env.NEXT_PUBLIC_PLATFORM_NAME || "GymOS" },
+      ...(fake ? { host: fake.hostname, port: fake.port, protocol: fake.protocol.replace(":", "") as "http" | "https", telemetry: false } : {}),
+    });
+  }
   return client;
 }
 

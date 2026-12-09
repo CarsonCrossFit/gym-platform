@@ -2,13 +2,15 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { crmTick } from "@/lib/crm";
+import { runJob } from "@/lib/monitor";
 
 // Called every 5 minutes by the database (pg_cron + pg_net) with the key it keeps in app_keys,
 // or by Vercel Cron with CRON_SECRET. Sends due intro reminders, marks intro no-shows,
 // applies referral rewards and delivers notifications.
 export async function POST(req: Request) {
   if (!(await allowed(req))) return new NextResponse("Unauthorized", { status: 401 });
-  return NextResponse.json({ ok: true, ...(await crmTick()) });
+  const out = await runJob("tick", crmTick);
+  return NextResponse.json({ ok: !("error" in (out as object)), ...(out as object) });
 }
 export const GET = POST;
 

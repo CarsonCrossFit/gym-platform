@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireContext, ADMIN } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
-import { type ImportKind, parseDate, parseDateTime, yes, mapStatus } from "@/lib/import-fields";
+import { type ImportKind, parseDate, parseDateTime, yes, mapStatus, membershipStatus, sourceCounts } from "@/lib/import-fields";
 import { normPhone } from "@/lib/utils";
 
 type Row = Record<string, string>;
@@ -118,24 +118,26 @@ export async function runImport(kind: ImportKind, fileName: string, mapping: Rec
         if (error) { out.problems.push({ row: i, issue: error.message }); out.skipped++; continue; }
         planId = np.id; planByName.set(planName.toLowerCase(), np.id);
       }
-      const st = mapStatus(r.status);
-      const status = st === "past_due" ? "past_due" : st === "frozen" ? "frozen" : st === "cancelled" ? "cancelled" : st === "former" ? "expired" : "active";
+      const status = membershipStatus(r.status);
       const rec = {
         gym_id: g, person_id: p.id, plan_id: planId, status,
         start_date: parseDate(r.start_date), end_date: parseDate(r.end_date), next_bill_date: parseDate(r.next_bill_date),
         classes_remaining: r.classes_remaining ? Number(r.classes_remaining) || null : null,
-        kilo_id: r.membership_id?.trim() || null,
+        kilo_id: r.membership_id?.trim() || null, source: "kilo",
       };
       let existingId: string | null = null;
+      let billedHere = false;
       if (rec.kilo_id) {
-        const { data } = await supabase.from("memberships").select("id").eq("gym_id", g).eq("kilo_id", rec.kilo_id).maybeSingle();
-        existingId = data?.id ?? null;
+        const { data } = await supabase.from("memberships").select("id, billing").eq("gym_id", g).eq("kilo_id", rec.kilo_id).maybeSingle();
+        existingId = data?.id ?? null; billedHere = data?.billing === "stripe";
       } else {
-        let q = supabase.from("memberships").select("id").eq("person_id", p.id).eq("plan_id", planId);
+        let q = supabase.from("memberships").select("id, billing").eq("person_id", p.id).eq("plan_id", planId);
         q = rec.start_date ? q.eq("start_date", rec.start_date) : q.is("start_date", null);
         const { data } = await q.maybeSingle();
-        existingId = data?.id ?? null;
+        existingId = data?.id ?? null; billedHere = data?.billing === "stripe";
       }
+      // Already moved to card billing here: this app is now the source of truth, so Kilo's copy is ignored.
+      if (billedHere) { out.updated++; continue; }
       const { error } = existingId ? await supabase.from("memberships").update(rec).eq("id", existingId) : await supabase.from("memberships").insert(rec);
       if (error) { out.problems.push({ row: i, issue: error.message }); out.skipped++; continue; }
       if (existingId) out.updated++; else out.created++;
@@ -194,6 +196,7 @@ export async function runImport(kind: ImportKind, fileName: string, mapping: Rec
   const { data: job } = await supabase.from("import_jobs").insert({
     gym_id: g, kind, file_name: fileName, row_count: rows.length, created_count: out.created, updated_count: out.updated,
     skipped_count: out.skipped, problems: out.problems.slice(0, 500), mapping, created_by: ctx.userId,
+    source_counts: sourceCounts(kind, rows),
   }).select("id").single();
   out.jobId = job?.id;
   revalidatePath("/admin", "layout");

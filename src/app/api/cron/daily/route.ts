@@ -4,6 +4,9 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { deliverPending } from "@/lib/notify";
 import { crmTick } from "@/lib/crm";
 import { syncAllXero } from "@/lib/xero";
+import { runJob } from "@/lib/monitor";
+import { switchReminders } from "@/lib/billing-switch";
+import { weeklyHealth } from "@/lib/health";
 
 export const maxDuration = 300;
 
@@ -11,6 +14,11 @@ export const maxDuration = 300;
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return new NextResponse("Unauthorized", { status: 401 });
+  const out = await runJob("daily", daily);
+  return NextResponse.json({ ok: !("error" in (out as object)), ...(out as object) });
+}
+
+async function daily() {
   const billing = await runDailyBilling();
   const admin = supabaseAdmin();
   const { data: gyms } = await admin.from("gyms").select("id, gym_settings(contact, rules)");
@@ -32,5 +40,8 @@ export async function GET(req: Request) {
   const notified = await deliverPending();
   // Yesterday's money to Xero (and any recent day that changed since it was sent).
   const xero = await syncAllXero().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
-  return NextResponse.json({ ok: true, billing, crm, notified, tabs, storeTabs, xero });
+  // Moving from Kilo: "add your card" reminders, then the Monday health email.
+  const switching = await switchReminders();
+  const health = await weeklyHealth();
+  return { billing, crm, notified, tabs, storeTabs, xero, switching, health };
 }

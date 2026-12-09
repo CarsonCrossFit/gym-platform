@@ -121,3 +121,28 @@ export function mapStatus(v: string | undefined | null): string | null {
   if (/active|current|paid/.test(s)) return "active";
   return null;
 }
+
+/** How a Kilo membership status lands here (same rule the import uses). */
+export function membershipStatus(v: string | undefined | null): "active" | "past_due" | "frozen" | "cancelled" | "expired" {
+  const st = mapStatus(v);
+  return st === "past_due" ? "past_due" : st === "frozen" ? "frozen" : st === "cancelled" ? "cancelled" : st === "former" ? "expired" : "active";
+}
+
+/** What a Kilo file holds, counted the way the import will store it, for the go-live reconciliation. */
+export function sourceCounts(kind: ImportKind, rows: Record<string, string>[]) {
+  const tally = new Map<string, { plan?: string; status: string; n: number }>();
+  const add = (status: string, plan?: string) => {
+    const k = `${(plan ?? "").toLowerCase()}|${status}`;
+    const cur = tally.get(k) ?? { ...(plan !== undefined ? { plan } : {}), status, n: 0 };
+    cur.n++; tally.set(k, cur);
+  };
+  if (kind === "memberships") {
+    for (const r of rows) { const plan = r.plan_name?.trim(); if (plan) add(membershipStatus(r.status), plan); }
+    return { rows: rows.length, memberships: [...tally.values()] };
+  }
+  if (kind === "members") {
+    for (const r of rows) add(mapStatus(r.status) ?? "active");
+    return { rows: rows.length, people: [...tally.values()] };
+  }
+  return { rows: rows.length };
+}

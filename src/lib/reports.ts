@@ -29,7 +29,7 @@ export const REPORTS: ReportDef[] = [
   { key: "classes", group: "Attendance", title: "Class fill, no-shows & late cancels", blurb: "Fill rate per class time, plus who no-shows or cancels late." },
   { key: "leads", group: "Leads", title: "Lead sources & conversion", blurb: "Leads to intros to members, by source." },
   { key: "hours", group: "Staff", title: "Coach hours", blurb: "Classes, PT, intros and other hours per staff member.", adminOnly: true },
-  { key: "retail", group: "Staff", title: "Retail sales", blurb: "Store sales by product and staff member.", money: true, soon: "The store arrives in the next phase." },
+  { key: "retail", group: "Staff", title: "Retail sales", blurb: "Store sales by product and staff member.", money: true },
 ];
 
 export function canSee(def: ReportDef, role: Role) {

@@ -101,3 +101,23 @@ export function isRecurring(interval: string | null | undefined) {
 export function intervalLabel(interval: string | null | undefined) {
   return interval === "week" ? "/wk" : interval === "month" ? "/mo" : interval === "year" ? "/yr" : "";
 }
+
+/** Adds k billing periods, keeping the original day where the month allows (Jan 31 -> Feb 28 -> Mar 31). */
+export function addPeriods(iso: string, interval: string, k: number) {
+  if (interval === "week") return addDays(iso, 7 * k);
+  const [y, m, d] = iso.split("-").map(Number);
+  const total = m - 1 + (interval === "year" ? 12 * k : k);
+  const ny = y + Math.floor(total / 12), nm = ((total % 12) + 12) % 12;
+  const last = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate();
+  return `${ny}-${String(nm + 1).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+}
+
+/** First charge here for a member moving from Kilo: their Kilo bill date, rolled forward whole
+ *  periods until it's on or after `earliest` (the switch date, and never today or earlier), so no
+ *  period is billed twice and none is skipped. With no Kilo date, billing starts on `earliest`. */
+export function firstChargeDate(kiloNext: string | null, interval: string | null, earliest: string) {
+  if (!kiloNext || !isRecurring(interval)) return earliest;
+  let k = 0, d = kiloNext;
+  while (d < earliest && k < 1200) { k++; d = addPeriods(kiloNext, interval!, k); }
+  return d;
+}
