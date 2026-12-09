@@ -30,6 +30,8 @@ export async function createGym(_: unknown, fd: FormData) {
     await admin.rpc("seed_sample_data", { p_gym: gymId });
     await admin.rpc("seed_sample_billing", { p_gym: gymId });
     await admin.rpc("seed_sample_schedule", { p_gym: gymId });
+    await admin.rpc("seed_sample_leads", { p_gym: gymId });
+    await admin.rpc("seed_sample_comms", { p_gym: gymId });
   }
 
   const supabase = await supabaseServer();

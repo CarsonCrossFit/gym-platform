@@ -5,9 +5,14 @@ import { Card, Badge } from "@/components/ui";
 import { introLink } from "@/lib/crm";
 import { money } from "@/lib/utils";
 import { ShareLink } from "./share";
-import { Gift } from "lucide-react";
+import { Gift, CalendarHeart } from "lucide-react";
+import { siteUrl } from "@/lib/site";
+import { fmtYmd } from "@/lib/time";
 
 export const metadata = { title: "Bring a friend" };
+
+type MemberEvent = { id: string; name: string; description: string | null; starts_on: string; ends_on: string; guest_passes: number; page_slug: string | null; used: number;
+  guests: { first_name: string; waiver: boolean; came: boolean }[]; referral_code: string | null };
 
 /** The member's personal referral link + QR. Friends who come in through it are credited to them. */
 export default async function Refer() {
@@ -25,8 +30,38 @@ export default async function Refer() {
     .eq("gym_id", ctx.gymId).eq("referrer_person_id", ctx.personId).order("created_at", { ascending: false }).limit(50);
   const { data: rewards } = await supabase.from("referral_rewards").select("amount_cents, status").eq("referrer_id", ctx.personId);
   const earned = (rewards ?? []).filter((x) => x.status === "applied").reduce((a, x) => a + x.amount_cents, 0);
+  const { data: evRows } = await supabase.rpc("member_events");
+  const events = ((evRows ?? []) as MemberEvent[]).filter((e) => e.page_slug);
   return (
     <div className="space-y-5">
+      {events.map((e) => {
+        const left = Math.max(0, e.guest_passes - e.used);
+        const evLink = `${siteUrl()}/p/${ctx.gymSlug}/${e.page_slug}?ref=${encodeURIComponent(e.referral_code ?? "")}`;
+        return (
+          <Card key={e.id} className="p-5 border-brand/40 bg-brand-soft/40">
+            <div className="flex items-start gap-3">
+              <CalendarHeart className="text-brand shrink-0 mt-0.5" size={24} />
+              <div className="min-w-0">
+                <h2 className="font-bold text-lg leading-tight">{e.name}</h2>
+                <p className="text-sm text-muted">{fmtYmd(e.starts_on)} to {fmtYmd(e.ends_on)}</p>
+                {e.description && <p className="text-sm mt-1">{e.description}</p>}
+                <p className="text-sm mt-2 font-medium">{left > 0 ? `You have ${left} guest pass${left === 1 ? "" : "es"} left.` : "You've used all your guest passes. Thanks for sharing!"}</p>
+              </div>
+            </div>
+            {left > 0 && <ShareLink link={evLink} text={`Come work out with me at ${ctx.gymName} during ${e.name}. It's free!`} />}
+            {e.guests.length > 0 && (
+              <ul className="mt-3 space-y-1.5">
+                {e.guests.map((g, i) => (
+                  <li key={i} className="flex items-center justify-between rounded-xl bg-surface border border-line px-3 py-2 text-sm">
+                    <span className="font-medium">{g.first_name}</span>
+                    {g.came ? <Badge tone="green">Came 🎉</Badge> : g.waiver ? <Badge tone="blue">Ready to go</Badge> : <Badge tone="gray">Signed up</Badge>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        );
+      })}
       <div className="text-center">
         <Gift size={36} className="mx-auto text-brand" />
         <h1 className="text-2xl font-bold tracking-tight mt-2">Bring a friend</h1>

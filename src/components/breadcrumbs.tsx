@@ -44,6 +44,16 @@ const LABELS: Record<string, string | null> = {
   "/app/membership": "Membership",
   "/app/account": "Account",
   "/app/refer": "Bring a friend",
+  "/app/messages": "Messages",
+  "/admin/marketing/campaigns": "Campaigns",
+  "/admin/marketing/campaigns/new": "New campaign",
+  "/admin/marketing/automations": "Automations",
+  "/admin/marketing/segments": "Segments",
+  "/admin/marketing/segments/new": "New segment",
+  "/admin/marketing/pages": "Pages & events",
+  "/admin/marketing/pages/new": "New page",
+  "/admin/marketing/events": "Events",
+  "/admin/marketing/events/new": "New event",
 };
 
 type Ctx = { labels: Record<string, string>; set: (id: string, label: string) => void };
@@ -53,6 +63,20 @@ export function CrumbProvider({ children }: { children: React.ReactNode }) {
   const [labels, setLabels] = useState<Record<string, string>>({});
   const set = (id: string, label: string) => setLabels((l) => (l[id] === label ? l : { ...l, [id]: label }));
   return <CrumbContext.Provider value={{ labels, set }}>{children}</CrumbContext.Provider>;
+}
+
+/**
+ * Adds one more crumb after the current page, for screens that open a detail with a
+ * query string (e.g. a conversation in Messages). The crumb before it links back to the list.
+ */
+export function SetTail({ label }: { label: string }) {
+  const ctx = useContext(CrumbContext);
+  const path = usePathname();
+  useEffect(() => {
+    ctx?.set("__tail", `${path}\u0000${label}`);
+    return () => ctx?.set("__tail", "");
+  }, [ctx, path, label]);
+  return null;
 }
 
 /** Names the current page's id segment in the breadcrumbs (e.g. a person's name). */
@@ -82,6 +106,8 @@ export function Breadcrumbs({ hideOn = [], className }: { hideOn?: string[]; cla
   const ctx = useContext(CrumbContext);
   if (hideOn.includes(path)) return null;
   const items = crumbsFor(path, ctx?.labels ?? {});
+  const [tailPath, tailLabel] = (ctx?.labels.__tail ?? "").split("\u0000");
+  if (tailLabel && tailPath === path) items.push({ href: `${path}#tail`, label: tailLabel });
   if (items.length < 2) return null;
   return (
     <nav aria-label="Breadcrumb" className={cn("text-sm overflow-x-auto scrollbar-none", className)}>

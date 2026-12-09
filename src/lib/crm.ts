@@ -5,6 +5,7 @@ import { sendEmail } from "./email";
 import { sendPush } from "./push";
 import { siteUrl } from "./site";
 import { deliverPending } from "./notify";
+import { deliverQueued } from "./messaging";
 import { renderTemplate, emailHtml } from "./crm-text";
 import { fmtDay, fmtTime } from "./time";
 import { money } from "./utils";
@@ -33,6 +34,8 @@ export function introLink(slug: string, ref?: string | null) {
 
 /** First name of a login (lead owner) for {staff_name}. */
 async function staffFirstName(admin: Admin, gymId: string, userId: string | null) {
+  // No lead owner yet: sign as the gym owner rather than "<gym> from <gym>".
+  if (!userId) userId = (await admin.from("gym_users").select("user_id").eq("gym_id", gymId).eq("role", "owner").order("created_at").limit(1).maybeSingle()).data?.user_id ?? null;
   if (!userId) return null;
   const { data } = await admin.from("gym_users").select("person_id, email, people(first_name, preferred_name)").eq("gym_id", gymId).eq("user_id", userId).maybeSingle();
   const p = data?.people as unknown as { first_name: string; preferred_name: string | null } | null;
@@ -168,12 +171,15 @@ export async function afterNewLead(r: { lead_id?: string; person_id?: string; cr
 export async function crmTick() {
   const admin = supabaseAdmin();
   const { data: gyms } = await admin.from("gyms").select("id");
-  const out = { gyms: 0, messages: 0, rewards: 0, notifications: 0 };
+  const out = { gyms: 0, messages: 0, outbox: 0, rewards: 0, notifications: 0 };
+  // anything stuck mid-send for 10+ minutes (a crash) goes back in the queue
+  await admin.from("activities").update({ status: "queued" }).eq("status", "sending").lt("send_at", new Date(Date.now() - 600000).toISOString());
   for (const g of gyms ?? []) {
     await admin.rpc("crm_tick", { p_gym: g.id });
     out.gyms++;
   }
   out.messages = await deliverScheduled();
+  out.outbox = await deliverQueued({ limit: 500 });
   out.rewards = await applyPendingRewards();
   out.notifications = await deliverPending();
   return out;

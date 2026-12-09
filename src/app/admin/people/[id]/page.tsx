@@ -8,6 +8,7 @@ import { fmtDate, fmtDateTime, relDays, ageFrom, prettyPhone, money } from "@/li
 import { PersonForm } from "../person-form";
 import { updatePerson } from "../actions";
 import { NotesPanel } from "./notes-panel";
+import { MessagesPanel } from "./messages-panel";
 import { HouseholdPanel } from "./household-panel";
 import { ProfileActions } from "./profile-actions";
 import { BillingPanel } from "./billing-panel";
@@ -15,7 +16,7 @@ import { AttendancePanel } from "./attendance-panel";
 import { MembershipActions, SellPlan, type PlanLite } from "./membership-actions";
 import { cardOnFile } from "@/lib/billing";
 import { getStripe, stripeMode } from "@/lib/stripe";
-import { Mail, Phone, MessageSquareText, Cake, ShieldAlert, FileSignature, CalendarCheck2, CreditCard, MessageSquare, Download } from "lucide-react";
+import { Mail, Phone, MessageSquareText, Cake, ShieldAlert, FileSignature, CreditCard, Download } from "lucide-react";
 import { SetCrumb } from "@/components/breadcrumbs";
 import { LIFECYCLE } from "@/lib/crm-text";
 
@@ -86,6 +87,8 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
               {life && person.status !== "lead" && <Badge tone={life.tone}>{life.label}</Badge>}
               {leadRow && <a href={`/admin/leads/${leadRow.id}`} className="text-xs font-medium underline text-muted">{person.status === "lead" ? "Open in pipeline" : "Lead history"}</a>}
               {login.data && <Badge tone="violet">{login.data.role === "member" ? "Has app login" : `Staff: ${login.data.role.replace("_", " ")}`}</Badge>}
+              {(person as Person & { sms_opted_out_at?: string | null }).sms_opted_out_at && <Badge tone="red">Texts off (replied STOP)</Badge>}
+              {(person as Person & { email_unsubscribed_at?: string | null }).email_unsubscribed_at && <Badge tone="yellow">Unsubscribed from emails</Badge>}
               {person.tags.map((t) => <Badge key={t}>{t}</Badge>)}
             </div>
             <p className="text-sm text-muted mt-1 flex flex-wrap gap-x-4 gap-y-1">
@@ -198,7 +201,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
       {tab === "billing" && <BillingPanel personId={person.id} isAdmin={isAdmin} />}
 
       {tab === "messages" && (
-        <Card><Empty icon={<MessageSquare size={20} />} title="Messages arrive in Phase 5" body="Every text and email with this person will live here in one conversation." /></Card>
+        <MessagesPanel ctx={ctx} personId={person.id} />
       )}
 
       {tab === "waivers" && (

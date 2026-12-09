@@ -5,7 +5,14 @@ import { Button, Input, Field } from "@/components/ui";
 import { signWaiver } from "./actions";
 import { Loader2, Eraser, CheckCircle2 } from "lucide-react";
 
-export function SignForm({ personId, templateId, minor, defaultName, guardianDefault, back }: { personId: string; templateId: string; minor: boolean; defaultName: string; guardianDefault: boolean; back: string }) {
+type SignInput = Parameters<typeof signWaiver>[0];
+type SignResult = { error?: string; ok?: boolean; id?: string };
+
+/** Waiver signature pad. `submit` swaps in another save action (the public guest waiver uses one keyed by its link). */
+export function SignForm({ personId, templateId, minor, defaultName, guardianDefault, back, submit, guest }: {
+  personId: string; templateId: string; minor: boolean; defaultName: string; guardianDefault: boolean; back: string;
+  submit?: (input: SignInput) => Promise<SignResult>; guest?: boolean;
+}) {
   const router = useRouter();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [drawn, setDrawn] = useState(false);
@@ -46,11 +53,11 @@ export function SignForm({ personId, templateId, minor, defaultName, guardianDef
       <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center space-y-3">
         <CheckCircle2 className="mx-auto text-emerald-600" size={40} />
         <p className="text-lg font-semibold">Signed. Thank you!</p>
-        <p className="text-sm text-emerald-900">A copy is saved to the profile.</p>
-        <div className="flex justify-center gap-2">
+        <p className="text-sm text-emerald-900">{guest ? "You're all set. Just come in and say hi at the front desk." : "A copy is saved to the profile."}</p>
+        {!guest && <div className="flex justify-center gap-2">
           <a href={`/api/waivers/${done}/pdf`} target="_blank" className="h-11 inline-flex items-center rounded-xl border border-line bg-white px-4 text-sm font-semibold">View PDF</a>
           <Button size="lg" onClick={() => { router.replace(back); router.refresh(); }}>Done</Button>
-        </div>
+        </div>}
       </div>
     );
   }
@@ -80,9 +87,9 @@ export function SignForm({ personId, templateId, minor, defaultName, guardianDef
       <div className="sticky bottom-0 -mx-4 px-4 py-3 bg-bg/90 backdrop-blur pb-safe">
         <Button size="lg" className="w-full" disabled={!agree || !drawn || !name.trim() || busy} onClick={async () => {
           setBusy(true); setErr("");
-          const r = await signWaiver({ personId, templateId, signerName: name, relation: guardian || minor ? "guardian" : "self", png: canvas.current!.toDataURL("image/png") });
+          const r: SignResult = await (submit ?? signWaiver)({ personId, templateId, signerName: name, relation: guardian || minor ? "guardian" : "self", png: canvas.current!.toDataURL("image/png") });
           setBusy(false);
-          if ("error" in r && r.error) setErr(r.error); else if ("id" in r) setDone(r.id as string);
+          if (r.error) setErr(r.error); else if (r.id) setDone(r.id);
         }}>{busy && <Loader2 size={18} className="animate-spin" />}Agree and sign</Button>
       </div>
     </div>

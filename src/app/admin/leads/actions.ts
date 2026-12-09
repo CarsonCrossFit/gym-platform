@@ -2,11 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { requireContext, ADMIN, DESK, STAFF } from "@/lib/context";
-import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
+import { supabaseServer } from "@/lib/supabase/server";
 import { afterNewLead, deliverScheduled, applyPendingRewards } from "@/lib/crm";
-import { sendSms } from "@/lib/sms";
-import { sendEmail } from "@/lib/email";
-import { emailHtml } from "@/lib/crm-text";
 import { leadKey } from "@/lib/lead-key";
 import { addDays, localDate } from "@/lib/time";
 
@@ -94,27 +91,10 @@ export async function logContact(personId: string, kind: "call" | "text" | "emai
 
 /** Sends a text (Twilio) or email (Resend) now, and logs it. */
 export async function sendMessage(personId: string, channel: "sms" | "email", body: string, subject?: string): Promise<R> {
-  const ctx = await requireContext(DESK);
-  const admin = supabaseAdmin();
-  const { data: p } = await admin.from("people").select("gym_id, phone, email, sms_opt_in").eq("id", personId).single();
-  if (!p || p.gym_id !== ctx.gymId) return { error: "Person not found." };
-  if (!body.trim()) return { error: "Write a message first." };
-  let sent = false;
-  if (channel === "sms") {
-    if (!p.phone) return { error: "No phone number on file." };
-    if (!p.sms_opt_in) return { error: "They haven't agreed to texts. Call them, or ask them to text the gym first." };
-    if (!process.env.TWILIO_ACCOUNT_SID) return { error: "Texting from the app turns on in Phase 5. For now, use \"Text from my phone\"." };
-    sent = await sendSms(p.phone, body, true);
-  } else {
-    if (!p.email) return { error: "No email on file." };
-    if (!process.env.RESEND_API_KEY) return { error: "Email isn't connected yet (Settings > Connections). Use \"Email from my phone\" for now." };
-    sent = await sendEmail(p.email, subject || ctx.gymName, emailHtml(body));
-  }
-  if (!sent) return { error: "It didn't send. Check the number or email and try again." };
-  const supabase = await supabaseServer();
-  await supabase.rpc("log_contact", { p_person: personId, p_kind: channel === "sms" ? "text" : "email", p_body: subject ? `${subject}\n\n${body}` : body, p_outcome: "sent", p_direction: "out" });
+  const { sendTo } = await import("../messages/actions");
+  const r = await sendTo(personId, channel, body, subject);
   refresh();
-  return { ok: "Sent." };
+  return r.error ? { error: r.error } : { ok: r.ok };
 }
 
 export async function setFollowUp(personId: string, due: string | null, note?: string): Promise<R> {

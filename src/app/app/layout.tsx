@@ -14,6 +14,7 @@ export default async function MemberLayout({ children }: { children: React.React
     { href: "/app", label: "Home", icon: "home" },
     { href: "/app/schedule", label: "Schedule", icon: "calendar" },
     ...(lift ? [{ href: lift, label: "Lift Check", icon: "lift" as const, external: true }] : []),
+    { href: "/app/messages", label: "Messages", icon: "chat" },
     { href: "/app/account", label: "Account", icon: "user" },
   ];
   return (

@@ -39,6 +39,7 @@ export type Contact = {
   timezone?: string;
   lift_check_url?: string;
   google_review_url?: string;
+  sms_number?: string;
 };
 
 export type Rules = Record<string, number | boolean | string>;
