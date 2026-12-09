@@ -5,7 +5,8 @@ import { myFamily } from "@/lib/member";
 import { Card, Badge } from "@/components/ui";
 import { ageFrom } from "@/lib/utils";
 import { ProfileForm, SignOut } from "./client";
-import { ChevronRight } from "lucide-react";
+import { PushToggle } from "@/components/push-toggle";
+import { ChevronRight, QrCode } from "lucide-react";
 
 export default async function Account() {
   const ctx = await requireContext();
@@ -26,6 +27,12 @@ export default async function Account() {
           <ChevronRight size={18} className="text-muted" />
         </div>
       </Link>
+      <Link href="/app/checkin" className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 active:bg-bg">
+        <div className="grid h-10 w-10 place-items-center rounded-xl bg-ink text-white"><QrCode size={18} /></div>
+        <div className="flex-1"><p className="font-medium">My check-in code</p><p className="text-xs text-muted">Scan it at the front desk tablet</p></div>
+        <ChevronRight size={18} className="text-muted" />
+      </Link>
+      <Card className="p-4"><PushToggle /></Card>
       <section>
         <h2 className="font-semibold mb-2">{family.length > 1 ? "Your family" : "Waiver"}</h2>
         <Card>

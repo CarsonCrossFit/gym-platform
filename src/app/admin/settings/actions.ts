@@ -86,6 +86,7 @@ export async function loadSample(): Promise<R> {
   const ctx = await requireContext(["owner"]);
   const supabase = await supabaseServer();
   const { error } = await supabase.rpc("seed_sample_data", { p_gym: ctx.gymId });
+  if (!error) { await supabase.rpc("seed_sample_billing", { p_gym: ctx.gymId }); await supabase.rpc("seed_sample_schedule", { p_gym: ctx.gymId }); }
   revalidatePath("/admin", "layout");
   return error ? { error: error.message } : { ok: "Sample data loaded." };
 }

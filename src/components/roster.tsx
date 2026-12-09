@@ -1,0 +1,144 @@
+"use client";
+import { useState, useTransition, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Avatar, Badge, Button, Input } from "@/components/ui";
+import { Sheet } from "@/components/sheet";
+import { checkIn, undoCheckIn, cancelBooking, bookClass, searchPeople, type BookResult } from "@/lib/booking-actions";
+import { cn } from "@/lib/utils";
+import { Check, UserPlus, Loader2, MoreHorizontal, Search } from "lucide-react";
+import type { RosterRow } from "@/lib/roster";
+
+const STATUS: Record<string, { label: string; tone: "green" | "gray" | "red" | "yellow" | "blue" }> = {
+  attended: { label: "Checked in", tone: "green" }, booked: { label: "Booked", tone: "blue" }, waitlisted: { label: "Waitlist", tone: "yellow" },
+  no_show: { label: "No-show", tone: "red" }, late_cancelled: { label: "Late cancel", tone: "yellow" }, cancelled: { label: "Cancelled", tone: "gray" },
+};
+
+/**
+ * Class roster for coaches (phone) and the front desk. Tap the circle to check someone in (tap again to undo).
+ * Walk-ins are added from search; staff overrides skip the class size and plan limits but never the waiver.
+ */
+export function Roster({ sessionId, rows, profileBase, canWaive, started }: { sessionId: string; rows: RosterRow[]; profileBase: string; canWaive: boolean; started: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<BookResult | null>(null);
+  const [menu, setMenu] = useState<RosterRow | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [, start] = useTransition();
+  const active = rows.filter((r) => ["booked", "attended", "no_show"].includes(r.status));
+  const waiting = rows.filter((r) => r.status === "waitlisted");
+  const gone = rows.filter((r) => ["cancelled", "late_cancelled"].includes(r.status));
+
+  const toggle = (r: RosterRow) => {
+    setBusy(r.booking_id); setMsg(null);
+    start(async () => {
+      const res = r.status === "attended" ? await undoCheckIn(r.booking_id) : await checkIn(r.person_id, sessionId, "coach");
+      if (!res.ok) setMsg(res);
+      setBusy(null); router.refresh();
+    });
+  };
+
+  const Row = ({ r }: { r: RosterRow }) => (
+    <li className="flex items-center gap-3 px-4 py-2.5">
+      <Link href={`${profileBase}/${r.person_id}`} className="shrink-0"><Avatar name={r.name} src={r.photo} size={44} /></Link>
+      <div className="flex-1 min-w-0">
+        <Link href={`${profileBase}/${r.person_id}`} className="font-medium leading-tight block truncate">{r.name}</Link>
+        <div className="mt-1 flex flex-wrap gap-1">
+          {r.status !== "booked" && r.status !== "attended" && <Badge tone={STATUS[r.status]?.tone}>{r.position ? `#${r.position} on waitlist` : STATUS[r.status]?.label}</Badge>}
+          {r.flags.slice(0, 4).map((f) => <Badge key={f.label} tone={f.tone}>{f.label}</Badge>)}
+        </div>
+      </div>
+      <button onClick={() => setMenu(r)} className="h-10 w-8 grid place-items-center text-muted" aria-label={`More for ${r.name}`}><MoreHorizontal size={18} /></button>
+      {["booked", "attended", "no_show"].includes(r.status) && (
+        <button onClick={() => toggle(r)} disabled={busy === r.booking_id} aria-pressed={r.status === "attended"}
+          aria-label={r.status === "attended" ? `Undo check-in for ${r.name}` : `Check in ${r.name}`}
+          className={cn("h-12 w-12 shrink-0 rounded-full border-2 grid place-items-center transition active:scale-95",
+            r.status === "attended" ? "bg-emerald-500 border-emerald-500 text-white" : "border-zinc-300 text-transparent hover:border-emerald-400")}>
+          {busy === r.booking_id ? <Loader2 size={20} className="animate-spin text-muted" /> : <Check size={22} strokeWidth={3} />}
+        </button>
+      )}
+    </li>
+  );
+
+  return (
+    <div className="space-y-4">
+      {msg && !msg.ok && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">{msg.message}</div>}
+      <div className="rounded-[var(--radius-card)] border border-line bg-surface">
+        <div className="px-4 pt-3 pb-1 flex items-center justify-between">
+          <p className="font-semibold">In class <span className="text-muted font-normal">· {active.filter((r) => r.status === "attended").length} of {active.length} checked in</span></p>
+          <Button size="sm" variant="outline" onClick={() => setAdding(true)}><UserPlus size={14} />Add</Button>
+        </div>
+        {active.length === 0 ? <p className="px-4 py-4 text-sm text-muted">Nobody booked yet.</p> : <ul className="divide-y divide-line">{active.map((r) => <Row key={r.booking_id} r={r} />)}</ul>}
+      </div>
+      {waiting.length > 0 && (
+        <div className="rounded-[var(--radius-card)] border border-line bg-surface">
+          <p className="px-4 pt-3 pb-1 font-semibold">Waitlist <span className="text-muted font-normal">· moves up automatically{started ? "" : " until 1 hour before"}</span></p>
+          <ul className="divide-y divide-line">{waiting.map((r) => <Row key={r.booking_id} r={r} />)}</ul>
+        </div>
+      )}
+      {gone.length > 0 && (
+        <details className="rounded-[var(--radius-card)] border border-line bg-surface">
+          <summary className="px-4 py-3 text-sm font-medium cursor-pointer">Cancelled ({gone.length})</summary>
+          <ul className="divide-y divide-line border-t border-line">{gone.map((r) => <Row key={r.booking_id} r={r} />)}</ul>
+        </details>
+      )}
+
+      <Sheet open={!!menu} onClose={() => setMenu(null)} title={menu?.name ?? ""}>
+        {menu && <RowMenu r={menu} canWaive={canWaive} profile={`${profileBase}/${menu.person_id}`} onDone={(m) => { setMenu(null); setMsg(m); router.refresh(); }} sessionId={sessionId} />}
+      </Sheet>
+      <Sheet open={adding} onClose={() => setAdding(false)} title="Add someone to this class">
+        <AddPerson sessionId={sessionId} onDone={(m) => { setAdding(false); setMsg(m); router.refresh(); }} />
+      </Sheet>
+    </div>
+  );
+}
+
+function RowMenu({ r, canWaive, profile, onDone, sessionId }: { r: RosterRow; canWaive: boolean; profile: string; onDone: (m: BookResult | null) => void; sessionId: string }) {
+  const [pending, start] = useTransition();
+  const [waive, setWaive] = useState(false);
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1 mb-2">{r.flags.map((f) => <Badge key={f.label} tone={f.tone}>{f.label}</Badge>)}</div>
+      <Link href={profile} className="flex h-12 items-center rounded-xl border border-line px-4 font-medium">Open profile &amp; notes</Link>
+      {["booked", "waitlisted"].includes(r.status) && <>
+        {canWaive && r.status === "booked" && <label className="flex items-center gap-2 text-sm py-1"><input type="checkbox" checked={waive} onChange={(e) => setWaive(e.target.checked)} />Don&apos;t count it as a late cancel</label>}
+        <Button variant="outline" size="lg" className="w-full text-red-700" disabled={pending} onClick={() => start(async () => onDone(await cancelBooking(r.booking_id, waive)))}>
+          {r.status === "waitlisted" ? "Take off the waitlist" : "Cancel booking"}
+        </Button>
+      </>}
+      {r.status === "waitlisted" && <Button size="lg" className="w-full" disabled={pending} onClick={() => start(async () => onDone(await bookClass(sessionId, r.person_id, true)))}>Move into class now</Button>}
+      {["cancelled", "late_cancelled"].includes(r.status) && <Button size="lg" className="w-full" disabled={pending} onClick={() => start(async () => onDone(await bookClass(sessionId, r.person_id, true)))}>Book again</Button>}
+    </div>
+  );
+}
+
+export function AddPerson({ sessionId, onDone }: { sessionId: string; onDone: (m: BookResult | null) => void }) {
+  const [q, setQ] = useState("");
+  const [list, setList] = useState<{ id: string; first_name: string; last_name: string; photo_url: string | null; status: string }[]>([]);
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<BookResult | null>(null);
+  const t = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (t.current) clearTimeout(t.current);
+    t.current = setTimeout(async () => setList(q.trim().length >= 2 ? await searchPeople(q) : []), 200);
+  }, [q]);
+  return (
+    <div className="space-y-3">
+      <div className="relative"><Search size={16} className="absolute left-3 top-3.5 text-muted" /><Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, email or last 4 of phone" className="pl-9" /></div>
+      {err && !err.ok && <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-900">{err.message}{err.fix_href && <> <Link className="underline font-medium" href={err.fix_href}>{err.fix_label}</Link></>}</div>}
+      <ul className="divide-y divide-line">
+        {list.map((p) => (
+          <li key={p.id}>
+            <button disabled={pending} onClick={() => start(async () => { const r = await bookClass(sessionId, p.id, true); if (r.ok) onDone(null); else setErr(r); })}
+              className="w-full flex items-center gap-3 py-2.5 text-left">
+              <Avatar name={`${p.first_name} ${p.last_name}`} src={p.photo_url} size={36} />
+              <span className="flex-1 font-medium">{p.first_name} {p.last_name}</span>
+              <Badge tone={p.status === "lead" ? "blue" : "gray"}>{p.status.replace("_", " ")}</Badge>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-muted">Staff can add people even when the class is full or their plan is used up. A signed waiver is still required.</p>
+    </div>
+  );
+}

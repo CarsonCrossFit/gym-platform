@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { runDailyBilling } from "@/lib/billing";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { deliverPending } from "@/lib/notify";
 
 // Vercel Cron calls this once a day (see vercel.json). Protected by CRON_SECRET.
 export async function GET(req: Request) {
@@ -9,6 +10,10 @@ export async function GET(req: Request) {
   const billing = await runDailyBilling();
   const admin = supabaseAdmin();
   const { data: gyms } = await admin.from("gyms").select("id");
-  for (const g of gyms ?? []) await admin.rpc("refresh_member_stats", { p_gym: g.id });
-  return NextResponse.json({ ok: true, billing });
+  for (const g of gyms ?? []) {
+    await admin.rpc("generate_sessions", { p_gym: g.id });
+    await admin.rpc("refresh_member_stats", { p_gym: g.id });   // also marks no-shows
+  }
+  const notified = await deliverPending();
+  return NextResponse.json({ ok: true, billing, notified });
 }

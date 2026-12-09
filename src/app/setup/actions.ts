@@ -26,7 +26,11 @@ export async function createGym(_: unknown, fd: FormData) {
     await admin.auth.admin.deleteUser(created.user.id);
     return { error: gErr.message };
   }
-  if (fd.get("sample") === "on") await admin.rpc("seed_sample_data", { p_gym: gymId });
+  if (fd.get("sample") === "on") {
+    await admin.rpc("seed_sample_data", { p_gym: gymId });
+    await admin.rpc("seed_sample_billing", { p_gym: gymId });
+    await admin.rpc("seed_sample_schedule", { p_gym: gymId });
+  }
 
   const supabase = await supabaseServer();
   await supabase.auth.signInWithPassword({ email, password });

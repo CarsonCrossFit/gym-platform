@@ -92,5 +92,7 @@ export type Person = {
   is_sample: boolean;
   archived_at: string | null;
   merged_into: string | null;
+  foundations_status?: "not_required" | "required" | "complete" | "exempt";
+  checkin_code?: string | null;
   created_at: string;
 };

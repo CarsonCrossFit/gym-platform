@@ -4,6 +4,8 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { Card, CardHeader, Avatar, RiskDot, ButtonLink, Empty } from "@/components/ui";
 import { StatCard, type SparkPoint } from "@/components/stat-card";
 import { relDays, prettyPhone, fmtDate, money } from "@/lib/utils";
+import { localDate, fmtTime } from "@/lib/time";
+import { programColor } from "@/lib/schedule";
 import { Phone, MessageSquareText, CheckCircle2, Circle, PartyPopper, FileSignature, CreditCard, ChevronRight } from "lucide-react";
 
 type Series = { start: string; n: number }[] | null;
@@ -38,6 +40,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     supabase.rpc("dashboard_series", { p_gym: g }),
     supabase.from("memberships").select("id", { count: "exact", head: true }).eq("gym_id", g).eq("status", "past_due"),
   ]);
+  const tz = ctx.settings.contact.timezone || "America/Los_Angeles";
+  await supabase.rpc("generate_sessions", { p_gym: g });
+  const { data: todays } = await supabase.from("class_sessions").select("id, name, starts_at, ends_at, capacity, booked_count, waitlist_count, attended_count, program_key")
+    .eq("gym_id", g).eq("status", "scheduled").eq("local_date", localDate(new Date(), tz)).order("starts_at");
   const ser = (series.data ?? {}) as Record<string, Series>;
   const revenue = ser.revenue_monthly;
   const revThis = revenue?.at(-1)?.n ?? 0, revPrev = revenue?.at(-2)?.n ?? 0;
@@ -139,6 +145,28 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
         <div className="space-y-6">
           <Card>
+            <CardHeader title="Today's classes" subtitle={(todays ?? []).length ? `${(todays ?? []).reduce((a, s) => a + s.booked_count, 0)} booked · ${(todays ?? []).reduce((a, s) => a + s.attended_count, 0)} checked in` : undefined}
+              action={<Link href="/admin/schedule" className="text-sm font-medium text-brand">Schedule</Link>} />
+            {(todays ?? []).length === 0 ? <p className="px-5 pb-5 text-sm text-muted">No classes today.</p> : (
+              <ul className="px-3 pb-3 space-y-1">
+                {todays!.map((c) => {
+                  const done = new Date(c.ends_at) < new Date();
+                  return (
+                    <li key={c.id}>
+                      <Link href={`/admin/schedule/session/${c.id}`} className={`group flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-bg ${done ? "opacity-60" : ""}`}>
+                        <span className="h-7 w-1 rounded-full" style={{ background: programColor(c.program_key) }} />
+                        <span className="w-[4.5rem] text-sm tabular-nums font-medium whitespace-nowrap">{fmtTime(c.starts_at, tz)}</span>
+                        <span className="flex-1 text-sm truncate">{c.name}</span>
+                        <span className="text-xs tabular-nums text-muted">{done ? `${c.attended_count} came` : `${c.booked_count}/${c.capacity}`}{c.waitlist_count ? ` +${c.waitlist_count}` : ""}</span>
+                        <ChevronRight size={14} className="text-muted opacity-0 group-hover:opacity-100" />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+          <Card>
             <CardHeader title="My tasks" subtitle="Due today or overdue" />
             {(tasks.data ?? []).length === 0 ? (
               <p className="px-5 pb-5 text-sm text-muted">Nothing due. Nice.</p>
@@ -163,7 +191,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-700"><FileSignature size={18} /></div>
             <div className="flex-1">
               <p className="font-semibold">{waiverRows.length} need a waiver</p>
-              <p className="text-sm text-muted">Members whose waiver is missing or out of date can&apos;t book once class booking goes live.</p>
+              <p className="text-sm text-muted">Members whose waiver is missing or out of date can&apos;t book classes until they sign.</p>
             </div>
             <ChevronRight size={18} className="text-muted mt-2.5 transition group-hover:translate-x-0.5" />
           </Link>

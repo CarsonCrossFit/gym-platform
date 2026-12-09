@@ -4,7 +4,10 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { myFamily } from "@/lib/member";
 import { Card, Badge } from "@/components/ui";
 import { fmtDate } from "@/lib/utils";
-import { FileSignature, CalendarPlus, Dumbbell, Flame, ChevronRight, Sparkles } from "lucide-react";
+import { FileSignature, CalendarPlus, Dumbbell, Flame, ChevronRight, Sparkles, QrCode, Bell } from "lucide-react";
+import { tzOf } from "@/lib/schedule";
+import { fmtDay, fmtTime } from "@/lib/time";
+import { DismissNotes } from "./dismiss-notes";
 import { InstallHint } from "./install-hint";
 
 export default async function MemberHome() {
@@ -19,13 +22,56 @@ export default async function MemberHome() {
   const lift = ctx.settings.contact.lift_check_url;
   const isMember = me && !["lead", "former", "cancelled"].includes(me.status);
   const { data: pastDue } = me ? await supabase.from("memberships").select("id, booking_locked").eq("person_id", me.id).eq("status", "past_due").limit(1).maybeSingle() : { data: null };
+  const tz = tzOf(ctx);
+  const famIds = family.map((f) => f.id);
+  const [{ data: nextUp }, { data: notes }] = famIds.length ? await Promise.all([
+    supabase.from("bookings").select("id, status, person_id, class_sessions!inner(name, starts_at, ends_at, status)").in("person_id", famIds).in("status", ["booked", "waitlisted"])
+      .gte("class_sessions.ends_at", new Date().toISOString()).limit(40),
+    supabase.from("notifications").select("id, title, body, url, created_at").in("person_id", famIds).is("read_at", null).gte("created_at", new Date(Date.now() - 3 * 86400000).toISOString()).order("created_at", { ascending: false }).limit(3),
+  ]) : [{ data: [] }, { data: [] }];
+  const upcoming = (nextUp ?? []).map((b) => ({ ...b, s: b.class_sessions as unknown as { name: string; starts_at: string; status: string } }))
+    .filter((b) => b.s.status === "scheduled").sort((a, b) => a.s.starts_at.localeCompare(b.s.starts_at)).slice(0, 3);
 
   return (
     <div className="space-y-5">
       <div>
         <p className="text-sm text-muted">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: ctx.settings.contact.timezone || "America/Los_Angeles" })}</p>
-        <h1 className="text-[28px] leading-tight font-black tracking-tight">Hi {me?.preferred_name || me?.first_name || "there"}!</h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-[28px] leading-tight font-black tracking-tight">Hi {me?.preferred_name || me?.first_name || "there"}!</h1>
+          {me && <Link href="/app/checkin" className="h-10 px-3 rounded-xl border border-line bg-surface text-sm font-semibold inline-flex items-center gap-1.5"><QrCode size={16} />Check in</Link>}
+        </div>
       </div>
+
+      {(notes?.length ?? 0) > 0 && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 space-y-2">
+          {notes!.map((n) => (
+            <Link key={n.id} href={n.url || "/app/schedule"} className="flex gap-3">
+              <Bell size={18} className="text-emerald-700 shrink-0 mt-0.5" />
+              <span><span className="block font-semibold text-emerald-950">{n.title}</span><span className="block text-sm text-emerald-900/85">{n.body}</span></span>
+            </Link>
+          ))}
+          <DismissNotes />
+        </div>
+      )}
+
+      {upcoming.length > 0 && (
+        <section>
+          <h2 className="font-semibold mb-2">Coming up</h2>
+          <Card><ul className="divide-y divide-line">
+            {upcoming.map((b) => (
+              <li key={b.id}>
+                <Link href="/app/schedule" className="flex items-center gap-3 px-4 py-3">
+                  <div className="flex-1">
+                    <p className="font-semibold">{b.s.name}{family.length > 1 ? <span className="font-normal text-muted"> · {family.find((f) => f.id === b.person_id)?.first_name}</span> : null}</p>
+                    <p className="text-sm text-muted">{fmtDay(b.s.starts_at, tz)} · {fmtTime(b.s.starts_at, tz)}</p>
+                  </div>
+                  {b.status === "waitlisted" ? <Badge tone="yellow">Waitlist</Badge> : <Badge tone="green">Booked</Badge>}
+                </Link>
+              </li>
+            ))}
+          </ul></Card>
+        </section>
+      )}
 
       {pastDue && (
         <Link href="/app/membership" className="block rounded-2xl border border-red-200 bg-red-50 p-4 active:scale-[.99] transition">
@@ -64,7 +110,7 @@ export default async function MemberHome() {
         </Card>
       </div>
 
-      <Link href="/app/schedule" className="block">
+      <Link href={isMember ? "/app/schedule" : "/app/book"} className="block">
         <div className="rounded-2xl bg-brand text-brand-fg p-5 flex items-center gap-4 shadow-sm active:scale-[.99] transition">
           <CalendarPlus size={28} />
           <div className="flex-1">

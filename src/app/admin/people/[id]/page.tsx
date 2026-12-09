@@ -11,6 +11,7 @@ import { NotesPanel } from "./notes-panel";
 import { HouseholdPanel } from "./household-panel";
 import { ProfileActions } from "./profile-actions";
 import { BillingPanel } from "./billing-panel";
+import { AttendancePanel } from "./attendance-panel";
 import { MembershipActions, SellPlan, type PlanLite } from "./membership-actions";
 import { cardOnFile } from "@/lib/billing";
 import { getStripe, stripeMode } from "@/lib/stripe";
@@ -106,6 +107,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
           </Notice>
         )}
         {minor && !guardian && <Notice tone="red" title="Minor without a guardian">Add a parent or guardian on the Household tab so they can sign and pay.</Notice>}
+        {person.foundations_status === "required" && <Notice tone="blue" title="Foundations in progress" action={<ButtonLink size="sm" variant="outline" href="?tab=attendance">See progress</ButtonLink>}>They can book Foundations sessions; regular CrossFit classes unlock after 4.</Notice>}
         {person.injury_note && <Notice tone="blue" title="Injury / health note"><span className="inline-flex items-center gap-1"><ShieldAlert size={14} />{person.injury_note}</span></Notice>}
       </div>
 
@@ -185,21 +187,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         </Card>
       )}
 
-      {tab === "attendance" && (
-        <Card>
-          <CardHeader title={`${checkinCount.count ?? 0} visits`} subtitle="Bookings, late cancels and no-shows arrive with scheduling (Phase 3)." />
-          {(checkins.data ?? []).length === 0 ? <Empty icon={<CalendarCheck2 size={20} />} title="No visits yet" /> : (
-            <ul className="divide-y divide-line text-sm">
-              {checkins.data!.map((c) => (
-                <li key={c.id} className="px-5 py-2.5 flex justify-between gap-2">
-                  <span>{c.class_name ?? "Visit"}</span>
-                  <span className="text-muted">{fmtDateTime(c.checked_in_at)} · {c.method.replace("_", " ")}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      )}
+      {tab === "attendance" && <AttendancePanel personId={person.id} gymId={ctx.gymId} tz={ctx.settings.contact.timezone || "America/Los_Angeles"} foundations={person.foundations_status ?? "not_required"} isStaff />}
 
       {tab === "billing" && <BillingPanel personId={person.id} isAdmin={isAdmin} />}
 

@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard, Users, Target, CalendarDays, CreditCard, MessageSquare, Megaphone, ShoppingBag,
-  IdCard, BarChart3, Settings, Menu, X, Search, LogOut, Smartphone, Dumbbell,
+  IdCard, BarChart3, Settings, Menu, X, Search, LogOut, Smartphone, Dumbbell, ScanLine,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "./theme";
@@ -57,6 +57,11 @@ export function AdminShell({ gymName, logo, role, userName, children }: Props) {
       <Link href="/app" className="flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-white/65 hover:text-white hover:bg-white/5">
         <Smartphone size={18} /> Member app
       </Link>
+      {role !== "coach" && (
+        <Link href="/kiosk" className="flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-white/65 hover:text-white hover:bg-white/5">
+          <ScanLine size={18} /> Check-in kiosk
+        </Link>
+      )}
     </nav>
   );
 
