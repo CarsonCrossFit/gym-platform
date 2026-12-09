@@ -7,6 +7,7 @@ import { tzOf, todayFor } from "@/lib/schedule";
 import { addDays, fmtYmd } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { SlotPicker } from "./slots";
+import { SetCrumb } from "@/components/breadcrumbs";
 
 export default async function BookResource({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ d?: string; for?: string }> }) {
   const ctx = await requireContext();
@@ -25,7 +26,7 @@ export default async function BookResource({ params, searchParams }: { params: P
   const q = (o: Record<string, string>) => `/app/book/${id}?${new URLSearchParams({ d: day, ...(who && family.length > 1 ? { for: who.id } : {}), ...o })}`;
   return (
     <div className="space-y-4">
-      <Link href="/app/book" className="text-sm text-muted">← Back</Link>
+      <SetCrumb id={id} label={r.name} />
       <div><h1 className="text-2xl font-bold tracking-tight">{r.name}</h1>{r.description && <p className="text-sm text-muted">{r.description}</p>}</div>
       {family.length > 1 && (
         <div className="flex gap-2 overflow-x-auto">

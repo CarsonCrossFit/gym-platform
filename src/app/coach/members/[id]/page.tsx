@@ -7,6 +7,7 @@ import { relDays, fmtDate, ageFrom } from "@/lib/utils";
 import { memberFlags } from "@/lib/flags";
 import { CoachNote } from "./note";
 import { MessageSquareText, Phone } from "lucide-react";
+import { SetCrumb } from "@/components/breadcrumbs";
 
 export default async function CoachMember({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireContext(STAFF);
@@ -23,7 +24,7 @@ export default async function CoachMember({ params }: { params: Promise<{ id: st
   const age = ageFrom(p.birthday);
   return (
     <div className="space-y-5">
-      <Link href="/coach/members" className="text-sm text-muted">← Members</Link>
+      <SetCrumb id={id} label={`${p.preferred_name || p.first_name} ${p.last_name}`.trim()} />
       <div className="flex items-center gap-4">
         <Avatar name={`${p.first_name} ${p.last_name}`} src={p.photo_url} size={64} />
         <div className="min-w-0">

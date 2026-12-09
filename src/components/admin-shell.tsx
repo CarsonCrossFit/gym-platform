@@ -4,16 +4,18 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard, Users, Target, CalendarDays, CreditCard, MessageSquare, Megaphone, ShoppingBag,
-  IdCard, BarChart3, Settings, Menu, X, Search, LogOut, Smartphone, Dumbbell, ScanLine,
+  IdCard, BarChart3, Settings, Menu, X, Search, LogOut, Smartphone, Dumbbell, ScanLine, ListChecks,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "./theme";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Role } from "@/lib/types";
 import { ROLE_LABEL } from "@/lib/types";
+import { Breadcrumbs, CrumbProvider } from "./breadcrumbs";
 
 const NAV: { href: string; label: string; icon: typeof Users; roles: Role[] }[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, roles: ["owner", "manager", "front_desk"] },
+  { href: "/admin/tasks", label: "My tasks", icon: ListChecks, roles: ["owner", "manager", "front_desk"] },
   { href: "/admin/people", label: "People", icon: Users, roles: ["owner", "manager", "front_desk"] },
   { href: "/admin/leads", label: "Leads", icon: Target, roles: ["owner", "manager", "front_desk"] },
   { href: "/admin/schedule", label: "Schedule", icon: CalendarDays, roles: ["owner", "manager", "front_desk"] },
@@ -101,7 +103,7 @@ export function AdminShell({ gymName, logo, role, userName, children }: Props) {
           <GlobalSearch />
         </div>
       </header>
-      <main className="px-4 lg:px-8 py-6 lg:py-8 max-w-[1400px]">{children}</main>
+      <main className="px-4 lg:px-8 py-5 lg:py-7 max-w-[1400px]"><CrumbProvider><Breadcrumbs className="mb-3" />{children}</CrumbProvider></main>
     </div>
   );
 }

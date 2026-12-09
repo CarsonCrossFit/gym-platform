@@ -184,10 +184,10 @@ export function ChangePlan({ membershipId, plans, onDone, preview = previewChang
   );
 }
 
-export function SellPlan({ personId, plans, hasCard, stripeOn }: { personId: string; plans: PlanLite[]; hasCard: string | null; stripeOn: boolean }) {
+export function SellPlan({ personId, plans, hasCard, stripeOn, label = "Sell a plan", defaultPlanId = "", size }: { personId: string; plans: PlanLite[]; hasCard: string | null; stripeOn: boolean; label?: string; defaultPlanId?: string; size?: "md" | "lg" }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [planId, setPlanId] = useState("");
+  const [planId, setPlanId] = useState(defaultPlanId);
   const [method, setMethod] = useState<"card_on_file" | "new_card" | "cash" | "check" | "comp">(hasCard ? "card_on_file" : stripeOn ? "new_card" : "cash");
   const [res, setRes] = useState<R & { checkoutUrl?: string } | null>(null);
   const [pending, start] = useTransition();
@@ -199,8 +199,8 @@ export function SellPlan({ personId, plans, hasCard, stripeOn }: { personId: str
   ] as const;
   return (
     <>
-      <Button onClick={() => { setRes(null); setOpen(true); }}><Plus size={16} />Sell a plan</Button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Sell a plan">
+      <Button size={size} onClick={() => { setRes(null); setOpen(true); }}><Plus size={16} />{label}</Button>
+      <Dialog open={open} onClose={() => setOpen(false)} title={label}>
         <div className="space-y-3">
           <Field label="Plan"><Select value={planId} onChange={(e) => setPlanId(e.target.value)}><option value="">Pick a plan</option>{plans.map((p) => <option key={p.id} value={p.id}>{p.name} · {money(p.price_cents)}{p.interval && p.interval !== "once" ? `/${p.interval}` : ""}</option>)}</Select></Field>
           <div>

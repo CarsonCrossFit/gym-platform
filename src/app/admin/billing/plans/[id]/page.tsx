@@ -5,6 +5,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { Notice } from "@/components/ui";
 import { PlanForm } from "../plan-form";
 import { siteUrl } from "@/lib/site";
+import { SetCrumb } from "@/components/breadcrumbs";
 
 export const metadata = { title: "Edit plan" };
 
@@ -17,7 +18,7 @@ export default async function EditPlan({ params, searchParams }: { params: Promi
   const joinUrl = `${siteUrl()}/join/${ctx.gymSlug}/${plan.id}`;
   return (
     <div className="space-y-4">
-      <Link href="/admin/billing/plans" className="text-sm text-muted hover:text-ink">← All plans</Link>
+      <SetCrumb id={id} label={plan.name} />
       <h2 className="text-lg font-bold">{plan.name}</h2>
       {sp.saved && <Notice tone="green" title="Plan created">{plan.stripe_price_id ? "It's in Stripe and ready to sell." : "Ready to sell at the desk."}</Notice>}
       {plan.visible_online && plan.is_active && (

@@ -24,7 +24,6 @@ export default async function Book() {
   const list = (resources ?? []).filter((r) => isMember ? r.kind !== "intro" : r.kind === "intro");
   return (
     <div className="space-y-5">
-      <Link href="/app/schedule" className="text-sm text-muted">← Schedule</Link>
       <h1 className="text-2xl font-bold tracking-tight">{isMember ? "Recovery Room & appointments" : "Book an intro"}</h1>
       {(upcoming?.length ?? 0) > 0 && (
         <section>

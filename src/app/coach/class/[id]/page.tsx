@@ -8,6 +8,7 @@ import { fmtTime, fmtDay } from "@/lib/time";
 import { Roster } from "@/components/roster";
 import { SubRequest } from "./sub-request";
 import { Dumbbell } from "lucide-react";
+import { SetCrumb } from "@/components/breadcrumbs";
 
 export const metadata = { title: "Class roster" };
 
@@ -25,7 +26,7 @@ export default async function CoachClass({ params }: { params: Promise<{ id: str
   const lift = ctx.settings.contact.lift_check_url;
   return (
     <div className="space-y-4">
-      <Link href="/coach" className="text-sm text-muted">← Today</Link>
+      <SetCrumb id={id} label={`${s.name} · ${fmtTime(s.starts_at, tz)}`} />
       <div className="flex items-start gap-3">
         <span className="mt-2 h-3 w-3 rounded-full shrink-0" style={{ background: programColor(s.program_key) }} />
         <div className="flex-1">

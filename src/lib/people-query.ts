@@ -11,6 +11,7 @@ export type PeopleFilters = {
   sort?: string;     // name | last_visit | joined | created
   archived?: string; // "1"
   joined?: string;   // "month" = joined since the 1st of this month
+  life?: string;     // lifecycle stage (onboarding, active, at_risk, frozen, cancelled, former)
   page?: string;
 };
 
@@ -35,8 +36,9 @@ export async function queryPeople(supabase: SupabaseClient, gymId: string, f: Pe
 
   q = f.archived === "1" ? q.not("archived_at", "is", null) : q.is("archived_at", null);
   if (f.status) q = q.in("status", f.status.split(","));
-  else q = q.neq("status", "lead");
+  else if (!f.life?.includes("lead")) q = q.neq("status", "lead");
   if (f.risk) q = q.in("risk", f.risk.split(","));
+  if (f.life) q = q.in("lifecycle", f.life.split(","));
   if (f.joined === "month") {
     const d = new Date(); d.setDate(1);
     q = q.gte("joined_on", d.toISOString().slice(0, 10));

@@ -167,7 +167,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             )}
           </Card>
           <Card>
-            <CardHeader title="My tasks" subtitle="Due today or overdue" />
+            <CardHeader title="My tasks" subtitle="Due today or overdue" action={<Link href="/admin/tasks" className="text-sm font-medium text-brand-strong">See all</Link>} />
             {(tasks.data ?? []).length === 0 ? (
               <p className="px-5 pb-5 text-sm text-muted">Nothing due. Nice.</p>
             ) : (

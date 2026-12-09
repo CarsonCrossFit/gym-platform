@@ -4,7 +4,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { myFamily } from "@/lib/member";
 import { Card, Badge } from "@/components/ui";
 import { fmtDate } from "@/lib/utils";
-import { FileSignature, CalendarPlus, Dumbbell, Flame, ChevronRight, Sparkles, QrCode, Bell } from "lucide-react";
+import { FileSignature, CalendarPlus, Dumbbell, Flame, ChevronRight, Sparkles, QrCode, Bell, Gift } from "lucide-react";
 import { tzOf } from "@/lib/schedule";
 import { fmtDay, fmtTime } from "@/lib/time";
 import { DismissNotes } from "./dismiss-notes";
@@ -129,6 +129,16 @@ export default async function MemberHome() {
             <ChevronRight className="text-muted" />
           </Card>
         </a>
+      )}
+
+      {isMember && me && (
+        <Link href="/app/refer" className="block">
+          <Card className="p-4 flex items-center gap-3">
+            <div className="grid h-11 w-11 place-items-center rounded-xl bg-brand-soft text-brand-strong"><Gift size={20} /></div>
+            <div className="flex-1"><p className="font-semibold">Bring a friend</p><p className="text-sm text-muted">Share your link. You both win when they join.</p></div>
+            <ChevronRight className="text-muted" />
+          </Card>
+        </Link>
       )}
 
       <section>

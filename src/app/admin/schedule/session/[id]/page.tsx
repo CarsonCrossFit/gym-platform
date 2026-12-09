@@ -6,6 +6,7 @@ import { fmtDay, fmtTime, localDate } from "@/lib/time";
 import { PageHeader, Card, Badge } from "@/components/ui";
 import { Roster } from "@/components/roster";
 import { SessionEditor } from "./editor";
+import { SetCrumb } from "@/components/breadcrumbs";
 
 export const metadata = { title: "Class" };
 
@@ -21,7 +22,8 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   const mins = Math.round((new Date(s.ends_at).getTime() - new Date(s.starts_at).getTime()) / 60000);
   return (
     <div className="max-w-5xl">
-      <PageHeader back={{ href: `/admin/schedule?w=${s.local_date}`, label: "Schedule" }}
+      <SetCrumb id={id} label={`${s.name} · ${fmtDay(s.starts_at, tz)} ${fmtTime(s.starts_at, tz)}`} />
+      <PageHeader
         title={<span className="flex items-center gap-2"><span className="h-3 w-3 rounded-full" style={{ background: programColor(s.program_key) }} />{s.name}</span>}
         subtitle={`${fmtDay(s.starts_at, tz)} · ${fmtTime(s.starts_at, tz)}–${fmtTime(s.ends_at, tz)} · ${coachNames(s.coach_ids, coaches, false) || "No coach"}`} />
       {s.status === "cancelled" && <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"><b>Cancelled.</b> {s.cancel_reason}</div>}

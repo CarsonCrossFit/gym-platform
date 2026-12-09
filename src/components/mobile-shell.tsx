@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Logo } from "./theme";
+import { Breadcrumbs, CrumbProvider } from "./breadcrumbs";
 import { Home, CalendarDays, User, Users, Dumbbell, LayoutDashboard, ScanLine } from "lucide-react";
 
 const ICONS = { home: Home, calendar: CalendarDays, user: User, users: Users, lift: Dumbbell, admin: LayoutDashboard, scan: ScanLine };
@@ -19,7 +20,7 @@ export function MobileShell({ gymName, logo, tabs, children, right }: { gymName:
           <div className="ml-auto">{right}</div>
         </div>
       </header>
-      <main className="max-w-xl mx-auto px-4 pt-5 pb-28">{children}</main>
+      <main className="max-w-xl mx-auto px-4 pt-4 pb-28"><CrumbProvider><Breadcrumbs hideOn={tabs.map((t) => t.href)} className="mb-3" />{children}</CrumbProvider></main>
       <nav className="fixed bottom-0 inset-x-0 z-20 bg-surface/95 backdrop-blur border-t border-line pb-safe">
         <div className="max-w-xl mx-auto grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
           {tabs.map((t) => {

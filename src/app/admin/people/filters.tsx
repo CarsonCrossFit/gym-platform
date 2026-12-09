@@ -31,7 +31,7 @@ export function PeopleFiltersBar({ plans, tags }: { plans: { id: string; name: s
 
   const status = sp.get("status") ?? "";
   const risk = sp.get("risk") ?? "";
-  const active = ["risk", "tag", "plan", "waiver", "archived", "q"].some((k) => sp.get(k));
+  const active = ["risk", "tag", "plan", "waiver", "archived", "q", "life"].some((k) => sp.get(k));
   const chip = "h-9 rounded-full px-3.5 text-sm font-medium border transition whitespace-nowrap";
 
   return (
@@ -46,6 +46,15 @@ export function PeopleFiltersBar({ plans, tags }: { plans: { id: string; name: s
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by name, email, phone" className="w-full h-10 rounded-xl border border-line bg-surface pl-9 pr-3 text-sm focus:outline-none focus:ring-4 ring-brand focus:border-brand" />
         </div>
+        <select aria-label="Lifecycle stage" value={sp.get("life") ?? ""} onChange={(e) => set("life", e.target.value || null)} className="h-10 rounded-xl border border-line bg-surface px-3 text-sm">
+          <option value="">Any stage</option>
+          <option value="onboarding">Onboarding (first 30 days)</option>
+          <option value="active">Active</option>
+          <option value="at_risk">At risk</option>
+          <option value="frozen">Frozen</option>
+          <option value="cancelled">Cancelled</option>
+          <option value="former">Former (win-back)</option>
+        </select>
         <select aria-label="Risk" value={risk} onChange={(e) => set("risk", e.target.value || null)} className="h-10 rounded-xl border border-line bg-surface px-3 text-sm">
           <option value="">Any risk</option>
           <option value="yellow,red">At risk (yellow or red)</option>

@@ -1,0 +1,102 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { createContext, useContext, useEffect, useState } from "react";
+import { ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+/**
+ * Breadcrumbs built from the URL. Static sections have names here; pages with an id
+ * in the URL (a person, a class, a lead) name themselves with <SetCrumb id label />.
+ */
+const LABELS: Record<string, string | null> = {
+  "/admin": "Dashboard",
+  "/admin/people": "People",
+  "/admin/people/new": "Add person",
+  "/admin/leads": "Leads",
+  "/admin/tasks": "My tasks",
+  "/admin/schedule": "Schedule",
+  "/admin/schedule/session": null,
+  "/admin/billing": "Billing",
+  "/admin/billing/plans": "Plans",
+  "/admin/billing/plans/new": "New plan",
+  "/admin/billing/promos": "Promo codes",
+  "/admin/messages": "Messages",
+  "/admin/marketing": "Marketing",
+  "/admin/store": "Store",
+  "/admin/staff": "Staff",
+  "/admin/reports": "Reports",
+  "/admin/settings": "Settings",
+  "/admin/settings/audit": "Change history",
+  "/admin/settings/connections": "Connections",
+  "/admin/settings/import": "Import from Kilo",
+  "/admin/settings/programs": "Programs",
+  "/admin/settings/rules": "Rules",
+  "/admin/settings/sample-data": "Sample data",
+  "/admin/settings/waivers": "Waivers",
+  "/coach": "Today",
+  "/coach/members": "Members",
+  "/coach/class": null,
+  "/app": "Home",
+  "/app/schedule": "Schedule",
+  "/app/book": "Recovery & appointments",
+  "/app/checkin": "Check-in code",
+  "/app/membership": "Membership",
+  "/app/account": "Account",
+  "/app/refer": "Bring a friend",
+};
+
+type Ctx = { labels: Record<string, string>; set: (id: string, label: string) => void };
+const CrumbContext = createContext<Ctx | null>(null);
+
+export function CrumbProvider({ children }: { children: React.ReactNode }) {
+  const [labels, setLabels] = useState<Record<string, string>>({});
+  const set = (id: string, label: string) => setLabels((l) => (l[id] === label ? l : { ...l, [id]: label }));
+  return <CrumbContext.Provider value={{ labels, set }}>{children}</CrumbContext.Provider>;
+}
+
+/** Names the current page's id segment in the breadcrumbs (e.g. a person's name). */
+export function SetCrumb({ id, label }: { id: string; label: string }) {
+  const ctx = useContext(CrumbContext);
+  useEffect(() => { ctx?.set(id, label); }, [ctx, id, label]);
+  return null;
+}
+
+export function crumbsFor(path: string, labels: Record<string, string>) {
+  const parts = path.split("/").filter(Boolean);
+  const out: { href: string; label: string }[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const href = "/" + parts.slice(0, i + 1).join("/");
+    if (href in LABELS) {
+      const l = LABELS[href];
+      if (l) out.push({ href, label: l });
+      continue;
+    }
+    out.push({ href, label: labels[parts[i]] ?? "Details" });
+  }
+  return out;
+}
+
+export function Breadcrumbs({ hideOn = [], className }: { hideOn?: string[]; className?: string }) {
+  const path = usePathname();
+  const ctx = useContext(CrumbContext);
+  if (hideOn.includes(path)) return null;
+  const items = crumbsFor(path, ctx?.labels ?? {});
+  if (items.length < 2) return null;
+  return (
+    <nav aria-label="Breadcrumb" className={cn("text-sm overflow-x-auto scrollbar-none", className)}>
+      <ol className="flex items-center gap-1 whitespace-nowrap text-muted">
+        {items.map((c, i) => {
+          const last = i === items.length - 1;
+          return (
+            <li key={c.href} className="flex items-center gap-1 min-w-0">
+              {i > 0 && <ChevronRight size={14} className="shrink-0 text-zinc-400" aria-hidden />}
+              {last ? <span aria-current="page" className="font-medium text-ink truncate max-w-[16rem]">{c.label}</span>
+                : <Link href={c.href} className="hover:text-ink hover:underline underline-offset-2 truncate max-w-[12rem] py-1">{c.label}</Link>}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}

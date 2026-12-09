@@ -83,11 +83,8 @@ export function CardHeader({ title, subtitle, action }: { title: ReactNode; subt
 export function PageHeader({ title, subtitle, actions, back }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; back?: { href: string; label: string } }) {
   return (
     <div className="mb-6">
-      {back && (
-        <Link href={back.href} className="text-sm text-muted hover:text-ink inline-flex items-center gap-1 mb-2">
-          ← {back.label}
-        </Link>
-      )}
+      {/* "back" links are covered by the breadcrumbs in the app shells now */}
+      {back && <span hidden data-back={back.href} />}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{title}</h1>

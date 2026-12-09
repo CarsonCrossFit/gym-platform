@@ -16,6 +16,8 @@ import { MembershipActions, SellPlan, type PlanLite } from "./membership-actions
 import { cardOnFile } from "@/lib/billing";
 import { getStripe, stripeMode } from "@/lib/stripe";
 import { Mail, Phone, MessageSquareText, Cake, ShieldAlert, FileSignature, CalendarCheck2, CreditCard, MessageSquare, Download } from "lucide-react";
+import { SetCrumb } from "@/components/breadcrumbs";
+import { LIFECYCLE } from "@/lib/crm-text";
 
 export default async function PersonPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; created?: string }> }) {
   const ctx = await requireContext(DESK);
@@ -24,6 +26,8 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   const supabase = await supabaseServer();
   const { data: person } = await supabase.from("people").select("*").eq("id", id).eq("gym_id", ctx.gymId).single<Person>();
   if (!person) notFound();
+  const { data: leadRow } = await supabase.from("leads").select("id, stage").eq("person_id", id).maybeSingle();
+  const life = LIFECYCLE[(person as unknown as { lifecycle?: string }).lifecycle ?? ""];
 
   const [waiverStatus, memberships, checkins, checkinCount, activities, sigs, household, login, plansRes] = await Promise.all([
     supabase.from("people_waiver_status").select("*").eq("person_id", id).single(),
@@ -66,7 +70,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
 
   return (
     <div className="space-y-5">
-      <Link href="/admin/people" className="text-sm text-muted hover:text-ink">← People</Link>
+      <SetCrumb id={id} label={name} />
       {person.archived_at && <Notice tone="red" title="This profile is archived">{person.merged_into ? <>It was merged into <Link className="underline" href={`/admin/people/${person.merged_into}`}>another profile</Link>.</> : "It's hidden from lists and search."}</Notice>}
       {sp.created && <Notice tone="green" title={`${person.first_name} was added`}>Add a family member, a note, or have them sign the waiver below.</Notice>}
 
@@ -79,6 +83,8 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
               <h1 className="text-2xl font-bold tracking-tight">{name}</h1>
               <Badge tone={statusTone[person.status]}>{STATUS_LABEL[person.status as PersonStatus]}</Badge>
               {["active", "past_due", "trial"].includes(person.status) && <span className="inline-flex items-center gap-1.5 text-xs text-muted"><RiskDot risk={person.risk} />{person.risk === "green" ? "On track" : person.risk === "yellow" ? "Watch" : "At risk"}</span>}
+              {life && person.status !== "lead" && <Badge tone={life.tone}>{life.label}</Badge>}
+              {leadRow && <a href={`/admin/leads/${leadRow.id}`} className="text-xs font-medium underline text-muted">{person.status === "lead" ? "Open in pipeline" : "Lead history"}</a>}
               {login.data && <Badge tone="violet">{login.data.role === "member" ? "Has app login" : `Staff: ${login.data.role.replace("_", " ")}`}</Badge>}
               {person.tags.map((t) => <Badge key={t}>{t}</Badge>)}
             </div>
