@@ -24,7 +24,7 @@ const NAV: { href: string; label: string; icon: typeof Users; roles: Role[] }[] 
   { href: "/admin/marketing", label: "Marketing", icon: Megaphone, roles: ["owner", "manager"] },
   { href: "/admin/store", label: "Store", icon: ShoppingBag, roles: ["owner", "manager", "front_desk"] },
   { href: "/admin/staff", label: "Staff", icon: IdCard, roles: ["owner", "manager"] },
-  { href: "/admin/reports", label: "Reports", icon: BarChart3, roles: ["owner", "manager"] },
+  { href: "/admin/reports", label: "Reports", icon: BarChart3, roles: ["owner", "manager", "front_desk"] },
   { href: "/admin/settings", label: "Settings", icon: Settings, roles: ["owner", "manager"] },
 ];
 

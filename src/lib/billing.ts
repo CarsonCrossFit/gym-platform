@@ -178,7 +178,7 @@ export async function completeCheckout(sessionId: string) {
 export async function recordPaymentIntent(piId: string, ctx: { membershipId?: string | null; invoiceId?: string | null; description?: string; recordedBy?: string | null } = {}) {
   const stripe = requireStripe();
   const admin = supabaseAdmin();
-  const pi = await stripe.paymentIntents.retrieve(piId, { expand: ["latest_charge"] });
+  const pi = await stripe.paymentIntents.retrieve(piId, { expand: ["latest_charge.balance_transaction"] });
   const charge = pi.latest_charge as Stripe.Charge | null;
   const meta = pi.metadata ?? {};
   const membershipId = ctx.membershipId ?? meta.membership_id ?? null;
@@ -204,6 +204,8 @@ export async function recordPaymentIntent(piId: string, ctx: { membershipId?: st
     receipt_url: charge?.receipt_url ?? null, stripe_payment_intent_id: pi.id, stripe_invoice_id: ctx.invoiceId ?? null,
     stripe_charge_id: charge?.id ?? null, recorded_by: ctx.recordedBy ?? null,
     failure_message: pi.last_payment_error?.message ?? null,
+    // Stripe's processing fee, for the accounting export (Reports > Accounting)
+    fee_cents: typeof charge?.balance_transaction === "object" && charge.balance_transaction ? charge.balance_transaction.fee : null,
   };
   const { data } = await admin.from("payments").upsert(row, { onConflict: "stripe_payment_intent_id" }).select("id").single();
   return data?.id ?? null;

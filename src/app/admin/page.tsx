@@ -3,6 +3,7 @@ import { requireContext, DESK } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Card, CardHeader, Avatar, RiskDot, ButtonLink, Empty } from "@/components/ui";
 import { StatCard, type SparkPoint } from "@/components/stat-card";
+import { Funnel } from "@/components/report-charts";
 import { relDays, prettyPhone, fmtDate, money } from "@/lib/utils";
 import { localDate, fmtTime } from "@/lib/time";
 import { programColor } from "@/lib/schedule";
@@ -15,6 +16,20 @@ function toSpark(s: Series, label: (d: string) => string, fmt: (n: number) => st
   return s?.map((p) => ({ label: label(p.start), value: Number(p.n), display: fmt(Number(p.n)) }));
 }
 
+type Metrics = {
+  paying: { now: number; d30: number; change: number; series: { start: string; n: number }[] };
+  joins_mtd: number; cancels_mtd: number; net_mtd: number;
+  churn: { month: string; start: number; cancelled: number; pct: number | null }[]; churn_avg6: number | null; lifetime_months: number | null;
+  funnel: { leads: number; booked: number; showed: number; joined: number; by_source: { source: string; leads: number; joined: number; pct: number | null }[] };
+  collected_mtd?: number; collected_last_same_point?: number; collected_last_month?: number; collected_series?: { start: string; n: number }[];
+  mrr?: number; failed_mtd?: { count: number; cents: number }; by_plan?: { name: string; cents: number }[]; arpm_cents?: number | null; ltv_cents?: number | null;
+};
+function vsLast(now: number, then: number, fmt: (n: number) => string) {
+  if (!then) return `${fmt(then)} at this point last month`;
+  const d = Math.round(((now - then) / then) * 100);
+  return `${d >= 0 ? "+" : ""}${d}% vs ${fmt(then)} at this point last month`;
+}
+
 export const metadata = { title: "Dashboard" };
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
@@ -22,13 +37,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const supabase = await supabaseServer();
   const g = ctx.gymId;
-  const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
   const d30 = new Date(Date.now() - 30 * 86400000).toISOString();
 
   const isAdmin = ctx.role === "owner" || ctx.role === "manager";
-  const [paying, newThisMonth, leads, atRisk, waivers, tasks, sample, staffCount, imports, visits30, series, pastDue] = await Promise.all([
-    supabase.from("people").select("id", { count: "exact", head: true }).eq("gym_id", g).in("status", ["active", "past_due"]).is("archived_at", null).not("tags", "cs", "{staff}"),
-    supabase.from("people").select("id", { count: "exact", head: true }).eq("gym_id", g).gte("joined_on", monthStart.toISOString().slice(0, 10)).is("archived_at", null),
+  const [metricsRes, leads, atRisk, waivers, tasks, sample, staffCount, imports, visits30, series, pastDue] = await Promise.all([
+    supabase.rpc("owner_metrics", { p_gym: g }),
     supabase.from("people").select("id", { count: "exact", head: true }).eq("gym_id", g).eq("status", "lead").is("archived_at", null),
     supabase.from("people").select("id, first_name, last_name, phone, risk, last_visit_at, photo_url, status").eq("gym_id", g).in("risk", ["yellow", "red"]).in("status", ["active", "past_due", "trial"]).is("archived_at", null).order("last_visit_at", { ascending: true }).limit(8),
     supabase.from("people_waiver_status").select("person_id, waiver_status, people!inner(status, archived_at, tags)").eq("gym_id", g).in("waiver_status", ["missing", "outdated"]).in("people.status", ["active", "trial", "past_due", "frozen"]).is("people.archived_at", null),
@@ -45,11 +58,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const { data: todays } = await supabase.from("class_sessions").select("id, name, starts_at, ends_at, capacity, booked_count, waitlist_count, attended_count, program_key")
     .eq("gym_id", g).eq("status", "scheduled").eq("local_date", localDate(new Date(), tz)).order("starts_at");
   const ser = (series.data ?? {}) as Record<string, Series>;
-  const revenue = ser.revenue_monthly;
-  const revThis = revenue?.at(-1)?.n ?? 0, revPrev = revenue?.at(-2)?.n ?? 0;
-
+  const m = (metricsRes.data ?? null) as Metrics | null;
   const goal = Number(ctx.settings.rules.paying_member_goal || 0);
-  const payingN = paying.count ?? 0;
+  const payingN = m?.paying.now ?? 0;
   const pct = goal ? Math.min(100, Math.round((payingN / goal) * 100)) : 0;
   const waiverRows = (waivers.data ?? []).filter((w) => !((w.people as unknown as { tags: string[] }).tags ?? []).includes("staff"));
   const red = (atRisk.data ?? []).filter((p) => p.risk === "red").length;
@@ -92,8 +103,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </Card>
       )}
 
-      <div className={`grid grid-cols-2 gap-4 ${isAdmin ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
-        <StatCard label="Paying members" value={payingN} href="/admin/people?status=active,past_due" cta="See members" className="col-span-2 lg:col-span-1">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <StatCard label="Paying members" value={payingN} href="/admin/reports/memberships" cta="Memberships report" className="col-span-2 lg:col-span-1"
+          hint={m ? `${m.paying.change > 0 ? "+" : ""}${m.paying.change} vs 30 days ago` : undefined} tone={m && m.paying.change > 0 ? "up" : m && m.paying.change < 0 ? "down" : undefined}
+          spark={toSpark(m?.paying.series ?? null, wk, (n) => `${n} paying`)} sparkLabel="Paying members by week">
           {goal > 0 && (
             <>
               <div className="mt-3 h-2 rounded-full bg-zinc-100 overflow-hidden" role="meter" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={payingN} aria-label="Progress to goal"><div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} /></div>
@@ -101,15 +114,67 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </>
           )}
         </StatCard>
-        <StatCard label="Joined this month" value={newThisMonth.count ?? 0} href="/admin/people?joined=month&sort=joined" spark={toSpark(ser.joins_monthly, mo, (n) => `${n} joined`)} sparkLabel="New members per month" />
-        <StatCard label="Open leads" value={leads.count ?? 0} href="/admin/people?status=lead&sort=created" spark={toSpark(ser.leads_weekly, wk, (n) => `${n} new`)} sparkLabel="New leads per week" />
-        <StatCard label="Visits, last 30 days" value={visits30.count ?? 0} href="/admin/people?sort=last_visit" spark={toSpark(ser.visits_weekly, wk, (n) => `${n} visits`)} sparkLabel="Visits per week" />
-        {isAdmin && (
-          <StatCard
-            label="Collected this month" value={money(revThis)} href="/admin/billing"
-            hint={revPrev ? `${money(revPrev)} last month` : undefined}
-            spark={toSpark(revenue, mo, (n) => money(n))} sparkLabel="Collected per month"
-          />
+        {isAdmin && m?.collected_mtd != null ? (
+          <StatCard label="Collected this month" value={money(m.collected_mtd)} href="/admin/reports/revenue?preset=12m" cta="Revenue report"
+            hint={vsLast(m.collected_mtd, m.collected_last_same_point ?? 0, money)} tone={m.collected_mtd >= (m.collected_last_same_point ?? 0) ? "up" : "down"}
+            spark={toSpark(m.collected_series ?? null, mo, (n) => money(n))} sparkLabel="Collected per month" />
+        ) : (
+          <StatCard label="Visits, last 30 days" value={visits30.count ?? 0} href="/admin/reports/attendance" spark={toSpark(ser.visits_weekly, wk, (n) => `${n} visits`)} sparkLabel="Visits per week" />
+        )}
+        {isAdmin && m?.mrr != null ? (
+          <StatCard label="Monthly recurring (MRR)" value={money(m.mrr)} href="/admin/reports/memberships" cta="By plan"
+            hint={m.failed_mtd && m.failed_mtd.count > 0 ? `${m.failed_mtd.count} failed this month (${money(m.failed_mtd.cents)})` : "No failed payments this month"} tone={m.failed_mtd && m.failed_mtd.count > 0 ? "down" : undefined} />
+        ) : (
+          <StatCard label="Open leads" value={leads.count ?? 0} href="/admin/leads" spark={toSpark(ser.leads_weekly, wk, (n) => `${n} new`)} sparkLabel="New leads per week" />
+        )}
+        <StatCard label="Net growth this month" value={m ? `${m.net_mtd > 0 ? "+" : ""}${m.net_mtd}` : "—"} href="/admin/reports/churn" cta="Joins and cancels"
+          hint={m ? `${m.joins_mtd} joined · ${m.cancels_mtd} cancelled` : undefined} tone={m && m.net_mtd > 0 ? "up" : m && m.net_mtd < 0 ? "down" : undefined}
+          spark={toSpark(ser.joins_monthly, mo, (n) => `${n} joined`)} sparkLabel="New members per month" />
+        <StatCard label="Monthly churn" value={m?.churn_avg6 != null ? `${m.churn_avg6}%` : "—"} href="/admin/reports/churn" cta="Churn report"
+          hint={m ? [m.lifetime_months ? `avg stay ${m.lifetime_months} mo` : null, isAdmin && m.ltv_cents ? `LTV ${money(m.ltv_cents)}` : null].filter(Boolean).join(" · ") || "Average of the last 6 months" : undefined}
+          spark={m?.churn?.map((c) => ({ label: mo(c.month), value: Number(c.pct ?? 0), display: `${c.pct ?? 0}% (${c.cancelled} of ${c.start})` }))} sparkLabel="Churn by month" />
+      </div>
+      <details className="text-xs text-muted -mt-2">
+        <summary className="cursor-pointer w-fit hover:text-ink">How these are calculated</summary>
+        <ul className="mt-2 space-y-1 max-w-3xl list-disc pl-5">
+          <li><b>Paying members</b>: people with a membership on a recurring plan that has started, hasn&apos;t ended and isn&apos;t frozen. Packs, drop-ins, trials and staff don&apos;t count.</li>
+          {isAdmin && <li><b>Collected</b>: payments that went through, less refunds, by the day they were paid. Compared with last month up to the same day.</li>}
+          {isAdmin && <li><b>MRR</b>: what today&apos;s paying members pay per month (weekly plans × 52 ÷ 12).</li>}
+          <li><b>Monthly churn</b>: members whose paid membership ended that month (without switching plans) ÷ paying members on the 1st, averaged over the last 6 full months. <b>Average stay</b> = 1 ÷ churn{isAdmin ? <>; <b>LTV</b> = average monthly payment per member × average stay</> : null}.</li>
+          <li><b>Lead conversion</b>: leads created in the last 30 days who became members ÷ all leads created in those 30 days.</li>
+        </ul>
+      </details>
+
+      <div className="grid lg:grid-cols-3 gap-6">
+        <Card className={isAdmin ? "" : "lg:col-span-3"}>
+          <CardHeader title="Leads, last 30 days" subtitle={m ? `${m.funnel.leads} leads · ${m.funnel.leads ? Math.round((100 * m.funnel.joined) / m.funnel.leads) : 0}% became members` : undefined}
+            action={<Link href="/admin/reports/leads" className="text-sm font-medium text-brand-strong">Report</Link>} />
+          {m && <Funnel steps={[{ label: "Leads", n: m.funnel.leads }, { label: "Booked an intro", n: m.funnel.booked }, { label: "Came to the intro", n: m.funnel.showed }, { label: "Joined", n: m.funnel.joined }]} />}
+          {m && m.funnel.by_source.length > 0 && (
+            <table className="w-full text-sm mb-3">
+              <thead><tr className="text-xs text-muted text-left border-t border-line"><th className="px-5 py-2 font-medium">Source</th><th className="px-2 py-2 font-medium text-right">Leads</th><th className="px-2 py-2 font-medium text-right">Joined</th><th className="px-5 py-2 font-medium text-right">Rate</th></tr></thead>
+              <tbody>{m.funnel.by_source.slice(0, 6).map((r) => <tr key={r.source}><td className="px-5 py-1">{r.source}</td><td className="px-2 py-1 text-right tabular-nums">{r.leads}</td><td className="px-2 py-1 text-right tabular-nums">{r.joined}</td><td className="px-5 py-1 text-right tabular-nums">{r.pct ?? 0}%</td></tr>)}</tbody>
+            </table>
+          )}
+        </Card>
+        {isAdmin && m?.by_plan && (
+          <Card className="lg:col-span-2">
+            <CardHeader title="Collected this month, by plan" subtitle={m.arpm_cents ? `Average member pays ${money(m.arpm_cents)} a month` : undefined}
+              action={<Link href="/admin/reports/revenue?preset=mtd" className="text-sm font-medium text-brand-strong">Report</Link>} />
+            {m.by_plan.length === 0 ? <p className="px-5 pb-5 text-sm text-muted">No payments yet this month.</p> : (
+              <ul className="px-5 pb-5 space-y-2.5">
+                {m.by_plan.slice(0, 8).map((p) => {
+                  const max = Math.max(...m.by_plan!.map((x) => x.cents), 1);
+                  return (
+                    <li key={p.name} title={`${p.name}: ${money(p.cents)}`}>
+                      <div className="flex justify-between text-sm"><span className="truncate">{p.name}</span><span className="tabular-nums font-medium">{money(p.cents)}</span></div>
+                      <div className="mt-1 h-2 rounded-full bg-zinc-100 overflow-hidden"><div className="h-full rounded-full bg-brand" style={{ width: `${Math.round((p.cents / max) * 100)}%` }} /></div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
         )}
       </div>
 

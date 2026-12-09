@@ -7,6 +7,7 @@ import { memberFlags } from "@/lib/flags";
 import { ensureSessions, sessionsBetween, todayFor, tzOf, programColor, getCoaches, coachNames, type Session } from "@/lib/schedule";
 import { addDays, fmtTime, fmtYmd, fmtDay } from "@/lib/time";
 import { CoverButton } from "./cover-button";
+import { StatCard } from "@/components/stat-card";
 import { ChevronRight, Users } from "lucide-react";
 
 export default async function CoachToday({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
@@ -24,6 +25,7 @@ export default async function CoachToday({ searchParams }: { searchParams: Promi
     supabase.from("people").select("id, first_name, last_name, photo_url, risk, last_visit_at, status, birthday, joined_on, injury_note").eq("gym_id", ctx.gymId).in("risk", ["yellow", "red"]).in("status", ["active", "trial", "past_due"]).is("archived_at", null).order("last_visit_at").limit(10),
     supabase.from("people").select("id, first_name, last_name, photo_url, risk, last_visit_at, status, birthday, joined_on, injury_note").eq("gym_id", ctx.gymId).gte("joined_on", addDays(today, -30)).is("archived_at", null).not("tags", "cs", "{staff}").limit(10),
   ]);
+  const { data: pulse } = await supabase.rpc("coach_metrics", { p_gym: ctx.gymId });
   const mine = (s: Session) => !!ctx.personId && s.coach_ids.includes(ctx.personId);
   const hasMine = week.some(mine);
   const showAll = sp.all === "1" || !hasMine;
@@ -76,6 +78,8 @@ export default async function CoachToday({ searchParams }: { searchParams: Promi
           <div className="space-y-2">{later.slice(0, 30).map((s) => <ClassCard key={s.id} s={s} tz={tz} coach={coachNames(s.coach_ids, coaches)} day />)}</div>
         </section>
       )}
+
+      {pulse && <Pulse m={pulse as CoachPulse} />}
 
       <PeopleSection title="Reach out to" subtitle="Members who've slipped. A quick text goes a long way." people={atRisk ?? []} />
       <PeopleSection title="New members (first 30 days)" subtitle="Say hi by name and check how they're settling in." people={newbies ?? []} />
@@ -132,6 +136,32 @@ function PeopleSection({ title, subtitle, people }: { title: string; subtitle: s
           </ul>
         )}
       </Card>
+    </section>
+  );
+}
+
+type CoachPulse = {
+  members: number; members_change: number; members_change_pct: number | null; visits_week: number; visits_last_week_same_point: number;
+  visits_series: { start: string; n: number }[]; fill_rate_14d: number | null; booked_rate_14d: number | null; yellow: number; red: number;
+  joins_30: number; cancels_30: number; churn_last_month: number | null;
+};
+
+/** How the gym is doing, in counts and percentages only (coaches never see dollar amounts). */
+function Pulse({ m }: { m: CoachPulse }) {
+  const wk = (d: string) => `Week of ${new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`;
+  const vDiff = m.visits_week - m.visits_last_week_same_point;
+  const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+  return (
+    <section>
+      <h2 className="font-semibold">How the gym is doing</h2>
+      <p className="text-sm text-muted mb-2">Counts and percentages only.</p>
+      <div className="grid grid-cols-2 gap-3">
+        <StatCard label="Members" value={m.members} hint={`${sign(m.members_change)} vs 30 days ago`} tone={m.members_change > 0 ? "up" : m.members_change < 0 ? "down" : undefined} />
+        <StatCard label="Visits this week" value={m.visits_week} hint={`${sign(vDiff)} vs this point last week`} tone={vDiff > 0 ? "up" : vDiff < 0 ? "down" : undefined}
+          spark={m.visits_series?.map((p) => ({ label: wk(p.start), value: Number(p.n), display: `${p.n} visits` }))} sparkLabel="Visits per week" />
+        <StatCard label="Classes full" value={m.fill_rate_14d == null ? "—" : `${Math.round(m.fill_rate_14d)}%`} hint="Spots used, last 14 days" />
+        <StatCard label="Joined / left" value={`${m.joins_30} / ${m.cancels_30}`} hint={`Last 30 days${m.churn_last_month != null ? ` · ${m.churn_last_month}% churn last month` : ""}`} />
+      </div>
     </section>
   );
 }

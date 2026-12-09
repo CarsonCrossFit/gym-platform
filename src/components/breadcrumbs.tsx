@@ -37,6 +37,8 @@ const LABELS: Record<string, string | null> = {
   "/coach": "Today",
   "/coach/members": "Members",
   "/coach/class": null,
+  "/coach/hours": "My hours",
+  "/admin/staff/payroll": null,
   "/app": "Home",
   "/app/schedule": "Schedule",
   "/app/book": "Recovery & appointments",

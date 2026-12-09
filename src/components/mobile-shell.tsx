@@ -4,9 +4,9 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Logo } from "./theme";
 import { Breadcrumbs, CrumbProvider } from "./breadcrumbs";
-import { Home, CalendarDays, User, Users, Dumbbell, LayoutDashboard, ScanLine, MessageCircle } from "lucide-react";
+import { Home, CalendarDays, User, Users, Dumbbell, LayoutDashboard, ScanLine, MessageCircle, Clock } from "lucide-react";
 
-const ICONS = { home: Home, calendar: CalendarDays, user: User, users: Users, lift: Dumbbell, admin: LayoutDashboard, scan: ScanLine, chat: MessageCircle };
+const ICONS = { home: Home, calendar: CalendarDays, user: User, users: Users, lift: Dumbbell, admin: LayoutDashboard, scan: ScanLine, chat: MessageCircle, clock: Clock };
 export type Tab = { href: string; label: string; icon: keyof typeof ICONS; external?: boolean };
 
 export function MobileShell({ gymName, logo, tabs, children, right }: { gymName: string; logo?: string | null; tabs: Tab[]; children: React.ReactNode; right?: React.ReactNode }) {
