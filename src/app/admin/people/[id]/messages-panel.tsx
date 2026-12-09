@@ -18,7 +18,7 @@ export async function MessagesPanel({ ctx, personId }: { ctx: GymContext; person
           <p className="font-semibold">Conversation</p>
           <Link href={`/admin/messages?c=${personId}`} className="text-sm text-brand-strong inline-flex items-center gap-1 min-h-10">Open in inbox<ExternalLink size={14} /></Link>
         </div>
-        <MessageList messages={t.messages} tz={tz} className="max-h-[60dvh] min-h-48 bg-bg" />
+        <MessageList messages={t.messages} tz={tz} personId={t.threadPerson.id} className="max-h-[60dvh] min-h-48 bg-bg" />
         <Composer person={t.threadPerson} replies={t.replies} preview={t.preview} />
       </Card>
       <Card>

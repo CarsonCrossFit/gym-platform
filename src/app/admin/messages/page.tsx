@@ -147,7 +147,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
                 </div>
                 <ThreadHeaderActions personId={thread.person.id} assigned={thread.convo?.assigned_to ?? null} status={thread.convo?.status ?? "open"} staff={staff} />
               </header>
-              <MessageList messages={thread.messages} tz={tz} className="flex-1 min-h-[300px]" />
+              <MessageList messages={thread.messages} tz={tz} personId={thread.person.id} className="flex-1 min-h-[300px]" />
               <Composer key={thread.person.id} person={thread.threadPerson} replies={thread.replies} preview={thread.preview}
                 defaultChannel={thread.messages.findLast((m) => m.direction === "in")?.kind === "app" ? "app" : thread.messages.findLast((m) => m.direction === "in")?.kind === "email" ? "email" : undefined} />
             </>

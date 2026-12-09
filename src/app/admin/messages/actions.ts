@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { requireContext, ADMIN, DESK } from "@/lib/context";
-import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
+import { supabaseServer } from "@/lib/supabase/server";
 import { deliverQueued } from "@/lib/messaging";
 
 export type R = { error?: string; ok?: string };
@@ -10,10 +10,12 @@ const blockedMsg = (d: unknown) => (d && typeof d === "object" && (d as { ok?: b
 const refresh = () => { revalidatePath("/admin/messages"); revalidatePath("/admin/people", "layout"); revalidatePath("/admin/leads", "layout"); };
 
 /**
- * Sends a text / email / in-app message to one person right away (inbox, profile, lead page).
- * The database checks consent (STOP, unsubscribes) and records it on their timeline.
+ * Queues a text / email / in-app message to one person and returns right away, so staff can
+ * keep working. The actual send (Twilio / Resend / push) runs in the background after the
+ * response; anything it misses is picked up by the 5-minute job. The database checks consent
+ * (STOP, unsubscribes) before queuing and records it on their timeline.
  */
-export async function sendTo(personId: string, channel: "sms" | "email" | "app", body: string, subject?: string): Promise<R & { status?: string }> {
+export async function sendTo(personId: string, channel: "sms" | "email" | "app", body: string, subject?: string): Promise<R & { id?: string }> {
   await requireContext(DESK);
   const supabase = await supabaseServer();
   const { data, error } = await supabase.rpc("send_message", { p_person: personId, p_channel: channel, p_body: body, p_subject: subject ?? null });
@@ -21,12 +23,8 @@ export async function sendTo(personId: string, channel: "sms" | "email" | "app",
   const b = blockedMsg(data);
   if (b) return { error: b };
   const id = (data as { id: string }).id;
-  await deliverQueued({ ids: [id] });
-  const { data: row } = await supabaseAdmin().from("activities").select("status, error").eq("id", id).single();
-  refresh();
-  if (row?.status === "sent" || row?.status === "delivered") return { ok: "Sent.", status: row.status };
-  if (row?.status === "not_sent") return { ok: `Saved, but not sent: ${row.error}.`, status: "not_sent" };
-  return { error: `It didn't send: ${row?.error ?? "unknown error"}.`, status: row?.status };
+  after(async () => { try { await deliverQueued({ ids: [id] }); } catch (e) { console.error("deliver", e); } });
+  return { ok: "Queued.", id };
 }
 
 export async function markRead(personId: string) {

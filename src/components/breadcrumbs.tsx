@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -63,8 +63,12 @@ const CrumbContext = createContext<Ctx | null>(null);
 
 export function CrumbProvider({ children }: { children: React.ReactNode }) {
   const [labels, setLabels] = useState<Record<string, string>>({});
-  const set = (id: string, label: string) => setLabels((l) => (l[id] === label ? l : { ...l, [id]: label }));
-  return <CrumbContext.Provider value={{ labels, set }}>{children}</CrumbContext.Provider>;
+  // `set` and the context value must stay the same between renders: SetTail/SetCrumb run their
+  // effects whenever the context changes, and a new object each render made them loop forever
+  // (that froze the Messages screen while a conversation was open).
+  const set = useCallback((id: string, label: string) => setLabels((l) => (l[id] === label ? l : { ...l, [id]: label })), []);
+  const value = useMemo(() => ({ labels, set }), [labels, set]);
+  return <CrumbContext.Provider value={value}>{children}</CrumbContext.Provider>;
 }
 
 /**
@@ -72,19 +76,19 @@ export function CrumbProvider({ children }: { children: React.ReactNode }) {
  * query string (e.g. a conversation in Messages). The crumb before it links back to the list.
  */
 export function SetTail({ label }: { label: string }) {
-  const ctx = useContext(CrumbContext);
+  const set = useContext(CrumbContext)?.set;
   const path = usePathname();
   useEffect(() => {
-    ctx?.set("__tail", `${path}\u0000${label}`);
-    return () => ctx?.set("__tail", "");
-  }, [ctx, path, label]);
+    set?.("__tail", `${path}\u0000${label}`);
+    return () => set?.("__tail", "");
+  }, [set, path, label]);
   return null;
 }
 
 /** Names the current page's id segment in the breadcrumbs (e.g. a person's name). */
 export function SetCrumb({ id, label }: { id: string; label: string }) {
-  const ctx = useContext(CrumbContext);
-  useEffect(() => { ctx?.set(id, label); }, [ctx, id, label]);
+  const set = useContext(CrumbContext)?.set;
+  useEffect(() => { set?.(id, label); }, [set, id, label]);
   return null;
 }
 

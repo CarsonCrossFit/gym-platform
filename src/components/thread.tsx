@@ -1,12 +1,13 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MessageSquareText, Mail, Smartphone, Bell, Phone, StickyNote, Loader2, Send, AlertCircle, Bot, Megaphone, CheckCheck, Check, Clock, Braces } from "lucide-react";
+import { MessageSquareText, Mail, Smartphone, Bell, Phone, StickyNote, Send, AlertCircle, Bot, Megaphone, CheckCheck, Check, Clock, Braces } from "lucide-react";
 import { Button, Input, Textarea, Select } from "@/components/ui";
 import { sendTo } from "@/app/admin/messages/actions";
 import { renderTemplate, smsSegments } from "@/lib/crm-text";
 import { MERGE_FIELDS_ALL } from "@/lib/comms-text";
 import { cn } from "@/lib/utils";
+import { outbox, useOutbox } from "@/lib/outbox";
 
 export type Msg = {
   id: string; kind: string; direction: string | null; status: string | null; error: string | null; subject: string | null; body: string;
@@ -40,8 +41,16 @@ function StatusLine({ m }: { m: Msg }) {
 }
 
 /** Chat-style history: theirs on the left, ours on the right; calls and notes in the middle. */
-export function MessageList({ messages, tz, className }: { messages: Msg[]; tz: string; className?: string }) {
+export function MessageList({ messages: saved, tz, className, personId }: { messages: Msg[]; tz: string; className?: string; personId?: string }) {
   const end = useRef<HTMLDivElement>(null);
+  const pending = useOutbox(personId);
+  const ids = useMemo(() => new Set(saved.map((m) => m.id)), [saved]);
+  // once the real message is in the list, drop its placeholder
+  useEffect(() => { outbox.remove(pending.filter((p) => p.realId && ids.has(p.realId)).map((p) => p.tempId)); }, [ids, pending]);
+  const messages = useMemo(() => [...saved, ...pending.filter((p) => !(p.realId && ids.has(p.realId))).map((p): Msg => ({
+    id: p.tempId, kind: p.kind, direction: "out", status: p.error ? "failed" : "queued", error: p.error ?? null, subject: p.subject, body: p.body,
+    created_at: p.created_at, author: null, automation: null, campaign: false, test: false,
+  }))], [saved, pending, ids]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages.length]);
   if (!messages.length) return <div className={cn("grid place-items-center text-sm text-muted p-8 text-center", className)}>No messages yet. Say hi below.</div>;
   return (
@@ -99,7 +108,6 @@ export function Composer({ person, replies, defaultChannel, preview, autoFocus }
   const [subject, setSubject] = useState("");
   const [fields, setFields] = useState(false);
   const [res, setRes] = useState<{ error?: string; ok?: string } | null>(null);
-  const [pending, start] = useTransition();
   const box = useRef<HTMLTextAreaElement>(null);
   const rendered = useMemo(() => renderTemplate(body, preview), [body, preview]);
   const segs = smsSegments(rendered);
@@ -117,13 +125,29 @@ export function Composer({ person, replies, defaultChannel, preview, autoFocus }
     setBody(next);
     requestAnimationFrame(() => { el.focus(); el.setSelectionRange(s + t.length, s + t.length); });
   };
-  const send = () => start(async () => {
-    setRes(null);
-    const r = await sendTo(person.id, channel, body, channel === "email" ? subject : undefined);
-    setRes(r);
-    if (!r.error) { setBody(""); setSubject(""); }
-    router.refresh();
-  });
+  // Queue and move on: the box clears at once, the message shows as "Sending…" in the
+  // conversation, and you can open other conversations or pages while it goes out.
+  const send = () => {
+    const text = body, subj = subject, ch = channel;
+    if (!text.trim() || blocked) return;
+    const tempId = `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    outbox.add({ tempId, personId: person.id, kind: ch === "sms" ? "text" : ch, body: renderTemplate(text, preview), subject: ch === "email" ? subj || null : null, created_at: new Date().toISOString() });
+    setRes(null); setBody(""); setSubject("");
+    sendTo(person.id, ch, text, ch === "email" ? subj : undefined).then((r) => {
+      if (r.error) {
+        outbox.remove([tempId]);
+        setRes({ error: r.error });
+        setBody((b) => b || text); setSubject((x) => x || subj);
+        return;
+      }
+      outbox.update(tempId, { realId: r.id });
+      router.refresh();
+      setTimeout(() => router.refresh(), 4000);
+    }).catch(() => {
+      outbox.update(tempId, { error: "couldn't reach the server. Check your connection and send it again" });
+      setBody((b) => b || text);
+    });
+  };
 
   return (
     <div className="border-t border-line bg-surface p-3 space-y-2 pb-safe">
@@ -159,8 +183,8 @@ export function Composer({ person, replies, defaultChannel, preview, autoFocus }
         <Textarea ref={box} value={body} onChange={(e) => setBody(e.target.value)} rows={2} autoFocus={autoFocus}
           placeholder={`Message ${person.first_name}…`} aria-label="Message" className="min-h-11 max-h-48 resize-y"
           onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && body.trim() && !blocked) send(); }} />
-        <Button size="lg" aria-label="Send" disabled={!body.trim() || pending || blocked} onClick={send} className="shrink-0">
-          {pending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}<span className="hidden sm:inline">Send</span>
+        <Button size="lg" aria-label="Send" disabled={!body.trim() || blocked} onClick={send} className="shrink-0">
+          <Send size={18} /><span className="hidden sm:inline">Send</span>
         </Button>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted min-h-4">
@@ -169,7 +193,6 @@ export function Composer({ person, replies, defaultChannel, preview, autoFocus }
       </div>
       {body.includes("{") && rendered !== body && <p className="text-xs text-muted"><span className="font-medium">Preview:</span> {rendered}</p>}
       {res?.error && <p role="alert" className="text-sm text-red-600">{res.error}</p>}
-      {res?.ok && res.ok !== "Sent." && <p className="text-sm text-amber-700">{res.ok}</p>}
-    </div>
+          </div>
   );
 }
