@@ -124,6 +124,8 @@ export async function retrySwitch(membershipId: string): Promise<R> {
 export async function sendTestAlert(): Promise<R> {
   const ctx = await owner();
   const e = new Error(`Test alert from the Status page (${new Date().toISOString()}). Nothing is wrong.`);
+  // Start fresh so a second test inside the hour still sends (real errors keep their once-an-hour limit).
+  await supabaseAdmin().from("app_errors").delete().eq("kind", "test");
   const r = await reportError(e, { kind: "test", route: "status/test-alert" });
   await supabaseAdmin().from("golive_items").upsert({ gym_id: ctx.gymId, key: "alert_test", detail: { ok: r.emailed, at: new Date().toISOString() }, done_at: r.emailed ? new Date().toISOString() : null, updated_at: new Date().toISOString() });
   refresh();

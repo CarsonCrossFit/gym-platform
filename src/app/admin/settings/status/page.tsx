@@ -82,7 +82,7 @@ export default async function StatusPage() {
           <ul className="divide-y divide-line">
             {runs.map((r) => (
               <li key={r.job} className="px-5 py-3 text-sm flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium capitalize">{r.job === "daily" ? "Nightly: billing, card reminders, Xero, health email" : r.job === "tick" ? "Every 5 minutes: reminders and messages" : r.job}</span>
+                <span className="font-medium">{r.job === "daily" ? "Nightly: billing, card reminders, Xero, health email" : r.job === "tick" ? "Every 5 minutes: reminders and messages" : r.job}</span>
                 <span className="flex items-center gap-2 text-muted">
                   <Badge tone={r.ok === false ? "red" : r.ok ? "green" : "yellow"}>{r.ok === false ? "Failed" : r.ok ? "OK" : "Running"}</Badge>
                   {fmtDateTime(r.finished_at ?? r.started_at, tz)}

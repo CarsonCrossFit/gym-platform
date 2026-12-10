@@ -43,16 +43,20 @@ export async function reportError(e: unknown, where: { kind?: string; path?: str
       p_fp: fp, p_kind: where.kind ?? "request", p_msg: message, p_path: where.path ?? null, p_route: where.route ?? null, p_digest: digest,
     });
     if (error || !shouldEmail) return { logged: !error, emailed: false };
+    // log_app_error marked it as emailed; undo that if nothing actually goes out, so the next one tries again.
+    const unmark = () => admin.from("app_errors").update({ emailed_at: null }).eq("fingerprint", fp);
     const to = await alertRecipients(admin);
-    if (!to.length || !emailConfigured()) return { logged: true, emailed: false };
+    if (!to.length || !emailConfigured()) { await unmark(); return { logged: true, emailed: false }; }
     const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
     const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:15px;line-height:1.5;color:#18181b">
       <p><b>Something went wrong in your gym app.</b> Members or staff may have seen an error page.</p>
       <p style="background:#f4f4f5;border-radius:8px;padding:10px 12px;font-family:ui-monospace,monospace;font-size:13px">${esc(message.slice(0, 600))}</p>
       <p>Where: ${esc(where.path || where.route || where.kind || "server")}</p>
       <p>You won't get another email about this same error for an hour. Every error is listed on the <a href="${siteUrl()}/admin/settings/status">Status page</a>. If it keeps happening, send the text above to whoever looks after the app.</p></div>`;
-    for (const addr of to) await resendSend({ to: addr, subject: `App error: ${message.slice(0, 70)}`, html, fromName: "Gym app alerts" });
-    return { logged: true, emailed: true };
+    let sent = 0;
+    for (const addr of to) if ((await resendSend({ to: addr, subject: `App error: ${message.slice(0, 70)}`, html, fromName: "Gym app alerts" })).ok) sent++;
+    if (!sent) await unmark();
+    return { logged: true, emailed: sent > 0 };
   } catch {
     return { logged: false, emailed: false }; // never let error reporting cause another error
   }

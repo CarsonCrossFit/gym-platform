@@ -323,6 +323,8 @@ export async function matchCopiedCards(gymId: string, o: { limit?: number; notif
   };
   const byId = new Map(custs.map((c) => [c.id, c]));
   const byEmail = index((c) => c.email), byPhone = index((c) => c.phone), byName = index((c) => c.name);
+  const { data: linked } = await admin.from("people").select("id, stripe_customer_id").eq("gym_id", gymId).not("stripe_customer_id", "is", null);
+  const takenBy = new Map((linked ?? []).map((x) => [x.stripe_customer_id as string, x.id as string]));
 
   const limit = o.limit ?? 40;
   let scheduled = 0, matchedPayers = 0, failed = 0, handled = 0;
@@ -330,11 +332,15 @@ export async function matchCopiedCards(gymId: string, o: { limit?: number; notif
   for (const p of people ?? []) {
     if (handled >= limit) break;
     const name = `${p.first_name} ${p.last_name}`.trim();
+    // A card linked to someone else here is never used, and phone or name only count when exactly one
+    // Stripe customer has them (two "Chris Lee"s means we can't tell, so they get a link instead).
+    const free = (list: C[]) => list.filter((c) => !takenBy.has(c.id) || takenBy.get(c.id) === p.id);
+    const unique = (list: C[]) => (list.length === 1 ? free(list) : []);
     const candidates = [
-      p.stripe_customer_id ? [byId.get(p.stripe_customer_id)].filter(Boolean) as C[] : [],
-      p.email ? byEmail.get(p.email.toLowerCase()) ?? [] : [],
-      p.phone ? byPhone.get(p.phone.replace(/\D/g, "").slice(-10)) ?? [] : [],
-      byName.get(name.toLowerCase()) ?? [],
+      p.stripe_customer_id ? free([byId.get(p.stripe_customer_id)].filter(Boolean) as C[]) : [],
+      p.email ? free(byEmail.get(p.email.toLowerCase()) ?? []) : [],
+      p.phone ? unique(byPhone.get(p.phone.replace(/\D/g, "").slice(-10)) ?? []) : [],
+      unique(byName.get(name.toLowerCase()) ?? []),
     ];
     let pm: string | null = null, cust: C | null = null;
     for (const list of candidates) {
