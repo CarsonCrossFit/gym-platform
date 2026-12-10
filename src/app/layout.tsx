@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { PLATFORM_NAME } from "@/lib/brand";
 import { PhoneHelpers } from "@/components/phone-helpers";
+import { AppUpdater } from "@/components/app-updater";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
@@ -25,7 +26,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`h-full ${inter.variable}`}>
-      <body className="min-h-full">{children}<PhoneHelpers /></body>
+      <body className="min-h-full">{children}<PhoneHelpers /><AppUpdater /></body>
     </html>
   );
 }
