@@ -68,7 +68,7 @@ export function DisplaySettings({ theme, choices, picked, defaults, max, cookie,
           <p className="font-medium">Bottom tabs</p>
           <span className="text-sm text-muted">{tabs.length} of {max}</span>
         </div>
-        <p className="text-sm text-muted">{fixed} always stay. Pick up to {max} more.</p>
+        <p className="text-sm text-muted">{fixed} always {fixed.includes(" and ") ? "stay" : "stays"}. Pick up to {max} more.</p>
         <ul className="mt-2 divide-y divide-line rounded-xl border border-line">
           {choices.map((c) => {
             const on = tabs.includes(c.key);
