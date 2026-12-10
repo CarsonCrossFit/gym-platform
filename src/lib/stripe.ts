@@ -8,7 +8,8 @@ import { isRecurring } from "@/lib/billing-rules";
 // (Stripe Connect, direct charges); the platform owner's own gym keeps using the main keys.
 // Code that only has a Stripe id (webhooks, "back from checkout" pages) runs inside withStripeAccount /
 // withGymStripe, so getStripe() hands it a client for the right account.
-const scope = new AsyncLocalStorage<{ account: string | null }>();
+// `gym` (when known) is the one gym whose records that account may touch: see assertGym.
+const scope = new AsyncLocalStorage<{ account: string | null; gym?: string | null }>();
 const clients = new Map<string, Stripe>();
 
 function makeClient(key: string, account: string | null) {
@@ -68,10 +69,20 @@ export async function gymOpts(gymId: string): Promise<Stripe.RequestOptions> {
 /** Run code that only has Stripe ids against one gym's Stripe account. */
 export async function withGymStripe<T>(gymId: string, fn: () => Promise<T>): Promise<T> {
   const o = await gymOpts(gymId);
-  return scope.run({ account: o.stripeAccount ?? null }, fn);
+  return scope.run({ account: o.stripeAccount ?? null, gym: gymId }, fn);
 }
-export function withStripeAccount<T>(account: string | null, fn: () => Promise<T>): Promise<T> {
-  return scope.run({ account }, fn);
+export function withStripeAccount<T>(account: string | null, fn: () => Promise<T>, gym?: string | null): Promise<T> {
+  return scope.run({ account, gym }, fn);
+}
+
+/** A Stripe object pointed at a record of a different gym than the account it came from. */
+export class OtherGymError extends Error {}
+
+/** Stripe metadata is free text that a gym can set in its own Stripe account, so before a webhook or a
+ *  "back from checkout" page changes a record, check the record belongs to the gym that owns the account. */
+export function assertGym(gymId: string | null | undefined) {
+  const want = scope.getStore()?.gym;
+  if (want && gymId && gymId !== want) throw new OtherGymError("That Stripe record belongs to another gym.");
 }
 
 /** The platform's cut of a member payment, for gyms on their own Stripe account (0 unless set in the owner console). */

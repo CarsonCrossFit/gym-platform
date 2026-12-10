@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
-import { platformStripe, withStripeAccount } from "@/lib/stripe";
+import { platformStripe, withStripeAccount, OtherGymError } from "@/lib/stripe";
 import { onAccountEvent } from "@/lib/stripe-connect";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { completeCheckout, onInvoiceFailed, onInvoicePaid, onSubscriptionChanged, recordPaymentIntent, syncInvoice } from "@/lib/billing";
@@ -23,6 +23,7 @@ export async function POST(req: Request) {
 
   // A gym's own Stripe account: only accounts connected to a gym here, and handled inside that account.
   const account = event.account ?? null;
+  let gymId: string | null = null;   // the only gym this event may touch
   if (account) {
     if (event.type === "account.updated" || event.type === "account.application.deauthorized") {
       await onAccountEvent(account, event.type === "account.updated" ? "updated" : "deauthorized");
@@ -32,17 +33,23 @@ export async function POST(req: Request) {
     if (!gym) return NextResponse.json({ ok: true, ignored: "unknown account" });
     // a gym's Stripe account can only ever touch that gym's records
     if (metaGym(event) && metaGym(event) !== gym.gym_id) return NextResponse.json({ ok: true, ignored: "other gym" });
-  } else if (metaGym(event)) {
-    // the platform's own account only carries payments for the gym that uses it directly
-    const { data: a } = await admin.from("gym_accounts").select("uses_platform_stripe, stripe_connect_id").eq("gym_id", metaGym(event)!).maybeSingle();
-    if (a && (!a.uses_platform_stripe || a.stripe_connect_id)) return NextResponse.json({ ok: true, ignored: "gym has its own account" });
+    gymId = gym.gym_id;
+  } else {
+    if (metaGym(event)) {
+      // the platform's own account only carries payments for the gym that uses it directly
+      const { data: a } = await admin.from("gym_accounts").select("uses_platform_stripe, stripe_connect_id").eq("gym_id", metaGym(event)!).maybeSingle();
+      if (a && (!a.uses_platform_stripe || a.stripe_connect_id)) return NextResponse.json({ ok: true, ignored: "gym has its own account" });
+    }
+    const { data: direct } = await admin.from("gym_accounts").select("gym_id").eq("uses_platform_stripe", true).is("stripe_connect_id", null);
+    gymId = direct?.length === 1 ? direct[0].gym_id : null;
   }
-  return withStripeAccount(account, () => handle(event, admin));
+  return withStripeAccount(account, () => handle(event, admin), gymId);
 }
 
+type Meta = Record<string, string> | null | undefined;
 function metaGym(event: Stripe.Event): string | null {
-  const o = event.data.object as { metadata?: Record<string, string> | null; subscription_details?: { metadata?: Record<string, string> | null } | null };
-  return o.metadata?.gym_id || o.subscription_details?.metadata?.gym_id || null;
+  const o = event.data.object as { metadata?: Meta; subscription_details?: { metadata?: Meta } | null; parent?: { subscription_details?: { metadata?: Meta } | null } | null };
+  return o.metadata?.gym_id || o.parent?.subscription_details?.metadata?.gym_id || o.subscription_details?.metadata?.gym_id || null;
 }
 
 async function handle(event: Stripe.Event, admin: ReturnType<typeof supabaseAdmin>) {
@@ -102,6 +109,11 @@ async function handle(event: Stripe.Event, admin: ReturnType<typeof supabaseAdmi
     await admin.from("stripe_events").update({ processed_at: new Date().toISOString(), error: null }).eq("id", event.id);
     return NextResponse.json({ ok: true });
   } catch (e) {
+    if (e instanceof OtherGymError) {
+      // points at another gym's records: never retried, never applied
+      await admin.from("stripe_events").update({ processed_at: new Date().toISOString(), error: `ignored: ${e.message}` }).eq("id", event.id);
+      return NextResponse.json({ ok: true, ignored: "other gym" });
+    }
     await admin.from("stripe_events").update({ error: String((e as Error)?.message ?? e).slice(0, 500) }).eq("id", event.id);
     return new NextResponse("Handler error", { status: 500 }); // Stripe retries
   }

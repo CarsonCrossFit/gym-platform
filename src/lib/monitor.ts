@@ -112,7 +112,7 @@ export async function serviceChecks(gymId: string): Promise<Check[]> {
     try {
       await stripe.balance.retrieve();
       const { data: ev } = await admin.from("stripe_events").select("received_at, error").order("received_at", { ascending: false }).limit(1).maybeSingle();
-      const { count: evErr } = await admin.from("stripe_events").select("id", { count: "exact", head: true }).not("error", "is", null).gte("received_at", new Date(Date.now() - 86_400_000).toISOString());
+      const { count: evErr } = await admin.from("stripe_events").select("id", { count: "exact", head: true }).not("error", "is", null).not("error", "like", "ignored:%").gte("received_at", new Date(Date.now() - 86_400_000).toISOString());
       const mode = stripeMode();
       out.push({
         key: "stripe", label: "Card payments (Stripe)",

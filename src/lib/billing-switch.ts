@@ -4,7 +4,7 @@ import type Stripe from "stripe";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { siteUrl } from "@/lib/site";
 import { money } from "@/lib/utils";
-import { requireStripe, gymOpts, platformFeePercent, ensureCustomer, priceFor, BillingError, cardsReady } from "@/lib/stripe";
+import { requireStripe, gymOpts, platformFeePercent, ensureCustomer, priceFor, BillingError, cardsReady, assertGym } from "@/lib/stripe";
 import { addDays, firstChargeDate, addPeriods, isRecurring } from "@/lib/billing-rules";
 import { zonedTime } from "@/lib/time";
 import { logBillingEvent, defaultPayer } from "@/lib/billing";
@@ -125,6 +125,9 @@ export async function finishSwitchCheckout(session: Stripe.Checkout.Session) {
   const admin = supabaseAdmin();
   const payerId = session.metadata?.payer_id;
   if (!payerId || !session.setup_intent) return { scheduled: 0 };
+  const { data: payer } = await admin.from("people").select("gym_id").eq("id", payerId).maybeSingle();
+  if (!payer) return { scheduled: 0 };
+  assertGym(payer.gym_id);
   const si = await stripe.setupIntents.retrieve(session.setup_intent as string);
   const pm = typeof si.payment_method === "string" ? si.payment_method : si.payment_method?.id;
   if (!pm) return { scheduled: 0 };
@@ -424,6 +427,7 @@ export async function finishTestCharge(session: Stripe.Checkout.Session) {
   const admin = supabaseAdmin();
   const gymId = session.metadata?.gym_id;
   if (!gymId || session.payment_status !== "paid" || !session.payment_intent) return { ok: false };
+  assertGym(gymId);
   const pi = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent.id;
   const refund = await stripe.refunds.create({ payment_intent: pi, reason: "requested_by_customer", metadata: { kind: "golive_test" } }, { idempotencyKey: `golive-refund-${pi}` });
   await admin.from("golive_items").upsert({

@@ -7,7 +7,7 @@ import { sendSms } from "@/lib/sms";
 import { siteUrl } from "@/lib/site";
 import { money } from "@/lib/utils";
 import {
-  getStripe, requireStripe, gymOpts, ensureCustomer, priceFor, BillingError, unix, isoDate, stripeMode, withGymStripe, platformFee, platformFeePercent,
+  getStripe, requireStripe, gymOpts, ensureCustomer, priceFor, BillingError, unix, isoDate, stripeMode, withGymStripe, platformFee, platformFeePercent, assertGym,
 } from "@/lib/stripe";
 import {
   dueDunningSteps, daysBetween, checkFreeze, addDays, nextBillDate, personStatusFrom, isRecurring,
@@ -138,6 +138,7 @@ export async function completeCheckout(sessionId: string) {
   if (!membershipId) return { done: false as const };
   const admin = supabaseAdmin();
   const m = await getMembership(admin, membershipId);
+  assertGym(m.gym_id);
   if (m.status !== "pending") return { done: true as const, kind: "membership" as const, membershipId };
   const { data: plan } = await admin.from("plans").select("*").eq("id", m.plan_id).single();
 
@@ -185,6 +186,7 @@ export async function recordPaymentIntent(piId: string, ctx: { membershipId?: st
     if (p) { gymId = p.gym_id; personId = personId ?? p.id; }
   }
   if (!gymId) return null;
+  assertGym(gymId);
   const status = pi.status === "succeeded"
     ? (charge?.amount_refunded ? (charge.amount_refunded >= charge.amount ? "refunded" : "partially_refunded") : "succeeded")
     : pi.status === "processing" ? "pending" : "failed";
@@ -216,6 +218,7 @@ async function membershipForInvoice(admin: Admin, inv: Stripe.Invoice) {
   const mid = inv.parent?.subscription_details?.metadata?.membership_id;
   if (!mid) return null;
   const { data: m } = await admin.from("memberships").select("*").eq("id", mid).maybeSingle<MembershipRow>();
+  if (m) assertGym(m.gym_id);
   if (m && !m.stripe_subscription_id) await admin.from("memberships").update({ stripe_subscription_id: subId }).eq("id", m.id);
   return m;
 }
@@ -229,6 +232,7 @@ export async function syncInvoice(inv: Stripe.Invoice) {
     if (p) { gymId = p.gym_id; personId = p.id; }
   }
   if (!gymId) return { m: null, gymId: null };
+  assertGym(gymId);
   const line = inv.lines?.data?.[0];
   await admin.from("invoices").upsert({
     gym_id: gymId, person_id: personId, membership_id: m?.id ?? null, stripe_invoice_id: inv.id!, number: inv.number,
@@ -383,6 +387,7 @@ async function finishUpdateCard(session: Stripe.Checkout.Session) {
   await stripe.customers.update(customer, { invoice_settings: { default_payment_method: pm } });
   const { data: payer } = await admin.from("people").select("id, gym_id").eq("stripe_customer_id", customer).maybeSingle();
   if (!payer) return;
+  assertGym(payer.gym_id);
   const { data: ms } = await admin.from("memberships").select("id, stripe_subscription_id")
     .or(`person_id.eq.${payer.id},payer_person_id.eq.${payer.id}`).not("stripe_subscription_id", "is", null).in("status", ["active", "past_due", "frozen"]);
   for (const m of ms ?? []) await stripe.subscriptions.update(m.stripe_subscription_id!, { default_payment_method: pm });
@@ -403,9 +408,11 @@ export async function onSubscriptionChanged(sub: Stripe.Subscription) {
   let { data: m } = await admin.from("memberships").select("*").eq("stripe_subscription_id", sub.id).maybeSingle<MembershipRow>();
   if (!m && sub.metadata?.membership_id) {
     ({ data: m } = await admin.from("memberships").select("*").eq("id", sub.metadata.membership_id).maybeSingle<MembershipRow>());
+    if (m) assertGym(m.gym_id);
     if (m && m.status !== "pending") await admin.from("memberships").update({ stripe_subscription_id: sub.id }).eq("id", m.id);
   }
   if (!m || m.status === "pending") return; // checkout completion activates pending ones
+  assertGym(m.gym_id);
   const item = sub.items.data[0];
   const patch: Record<string, unknown> = { next_bill_date: isoDate(unix(item?.current_period_end)) };
   if (sub.status === "canceled") patch.status = "cancelled";
