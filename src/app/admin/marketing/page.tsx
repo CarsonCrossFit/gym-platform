@@ -139,7 +139,7 @@ async function Segments() {
     <div className="space-y-3">
       <div className="flex justify-between items-center gap-3">
         <p className="text-sm text-muted">Saved lists that update themselves. Use them for campaigns.</p>
-        <Link href="/admin/marketing/segments/new" className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-brand text-brand-fg font-semibold text-sm">New segment</Link>
+        <Link href="/admin/marketing/segments/new" className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-brand text-brand-fg font-semibold text-sm">New segment</Link>
       </div>
       {!rows?.length ? <Card><Empty icon={<Users2 size={20} />} title="No segments yet" /></Card> : (
         <Card className="divide-y divide-line">

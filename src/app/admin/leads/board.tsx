@@ -128,7 +128,7 @@ function Card({ l, stages, owner, today, tz, dragging, onDragStart, onDragEnd, o
       <div className="flex items-center gap-1 border-t border-line px-2 py-1">
         {owner && <span className="text-xs text-muted truncate flex-1" title="Lead owner">{owner.split(" ")[0]}</span>}
         {!owner && <span className="text-xs text-amber-700 flex-1">No owner</span>}
-        {l.phone && <a href={`tel:${l.phone}`} className="p-2 text-muted hover:text-ink" aria-label={`Call ${l.first_name}`}><Phone size={14} /></a>}
+        {l.phone && <a href={`tel:${l.phone}`} className="grid h-11 w-11 sm:h-8 sm:w-8 place-items-center rounded-lg text-muted hover:text-ink hover:bg-black/5" aria-label={`Call ${l.first_name}`}><Phone size={14} /></a>}
         <label className="relative p-2 text-muted hover:text-ink cursor-pointer" title="Move to…">
           <MoveRight size={14} aria-hidden />
           <span className="sr-only">Move {l.first_name} to</span>

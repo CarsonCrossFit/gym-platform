@@ -18,7 +18,7 @@ export default async function CoachMembers({ searchParams }: { searchParams: Pro
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <h1 className="text-2xl font-bold tracking-tight flex-1">Members</h1>
-        <Link href="/coach/tests" className="h-10 px-3 rounded-xl border border-line bg-surface text-sm font-semibold inline-flex items-center">Athlete tests</Link>
+        <Link href="/coach/tests" className="h-10 px-3 rounded-lg border border-line bg-surface text-sm font-semibold inline-flex items-center">Athlete tests</Link>
       </div>
       <form className="relative">
         <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />

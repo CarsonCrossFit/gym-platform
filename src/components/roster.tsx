@@ -105,7 +105,7 @@ function RowMenu({ r, canWaive, profile, onDone, sessionId }: { r: RosterRow; ca
           {r.feeling.note && <p className="text-muted mt-0.5">“{r.feeling.note}”</p>}
         </div>
       )}
-      <Link href={profile} className="flex h-12 items-center rounded-xl border border-line px-4 font-medium">Open profile &amp; notes</Link>
+      <Link href={profile} className="flex h-12 items-center rounded-lg border border-line px-4 font-medium">Open profile &amp; notes</Link>
       {["booked", "waitlisted"].includes(r.status) && <>
         {canWaive && r.status === "booked" && <label className="flex items-center gap-2 text-sm py-1"><input type="checkbox" checked={waive} onChange={(e) => setWaive(e.target.checked)} />Don&apos;t count it as a late cancel</label>}
         <Button variant="outline" size="lg" className="w-full text-red-700" disabled={pending} onClick={() => start(async () => onDone(await cancelBooking(r.booking_id, waive)))}>

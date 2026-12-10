@@ -58,7 +58,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
       <PageHeader title={<span className="flex flex-wrap items-center gap-3">{name}<Badge tone={STAGE_TONE[lead.stage] ?? "gray"}>{stageName[lead.stage] ?? lead.stage}</Badge>{lead.stage === "won" && lc && <Badge tone={lc.tone}>{lc.label}</Badge>}</span>}
         subtitle={<>{[lead.source, lead.interest].filter(Boolean).join(" · ")}{" · "}Lead since {new Date(lead.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: tz })}</>}
         actions={<>
-          <Link href={`/admin/people/${p.id}`} className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border border-line bg-surface text-sm font-semibold"><ExternalLink size={16} />Full profile</Link>
+          <Link href={`/admin/people/${p.id}`} className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg border border-line bg-surface text-sm font-semibold"><ExternalLink size={16} />Full profile</Link>
           {lead.stage !== "won" && <SellPlan personId={p.id} plans={plans ?? []} hasCard={card} stripeOn={await cardsReady(ctx.gymId)} label="Sign them up" defaultPlanId={lead.offer_plan_id ?? ""} />}
         </>} />
 

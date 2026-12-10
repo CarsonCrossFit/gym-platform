@@ -12,11 +12,11 @@ export function PublicShell({ o, active, children }: { o: PubOffer; active: "pri
       <header className="bg-surface border-b border-line">
         <div className="max-w-4xl mx-auto flex items-center gap-3 px-4 h-16">
           <Logo name={o.gym.name} logo={o.gym.logo} size={34} />
-          <span className="font-bold truncate">{o.gym.name}</span>
-          <nav className="ml-auto flex items-center gap-1 text-sm">
-            <Link href={`/g/${slug}/programs`} className={cn("px-3 h-9 inline-flex items-center rounded-lg", active === "programs" ? "font-semibold text-ink" : "text-muted")}>Programs</Link>
-            <Link href={`/g/${slug}/pricing`} className={cn("px-3 h-9 inline-flex items-center rounded-lg", active === "pricing" ? "font-semibold text-ink" : "text-muted")}>Pricing</Link>
-            <Link href={`/intro/${slug}`} className="ml-1 px-4 h-10 inline-flex items-center rounded-xl bg-brand text-brand-fg font-semibold">Book an intro</Link>
+          <span className="hidden sm:block font-semibold truncate min-w-0">{o.gym.name}</span>
+          <nav aria-label="Gym pages" className="ml-auto flex items-center gap-0.5 sm:gap-1 text-sm">
+            <Link href={`/g/${slug}/programs`} className={cn("px-2 sm:px-3 h-11 inline-flex items-center rounded-lg", active === "programs" ? "font-semibold text-ink" : "text-muted")}>Programs</Link>
+            <Link href={`/g/${slug}/pricing`} className={cn("px-2 sm:px-3 h-11 inline-flex items-center rounded-lg", active === "pricing" ? "font-semibold text-ink" : "text-muted")}>Pricing</Link>
+            <Link href={`/intro/${slug}`} className="ml-1 px-3 sm:px-4 h-11 sm:h-10 inline-flex items-center whitespace-nowrap rounded-lg bg-brand text-brand-fg font-medium">Book an intro</Link>
           </nav>
         </div>
       </header>
@@ -30,12 +30,12 @@ export function PublicShell({ o, active, children }: { o: PubOffer; active: "pri
 
 export function IntroCta({ slug }: { slug: string }) {
   return (
-    <div className="rounded-3xl bg-ink text-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center gap-4">
+    <div className="rounded-xl bg-ink text-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center gap-4">
       <div className="flex-1">
-        <p className="text-2xl font-black">Not sure where to start?</p>
+        <p className="text-2xl font-semibold">Not sure where to start?</p>
         <p className="text-white/75 mt-1">Book a free intro. Meet a coach, try a short workout, and we&apos;ll help you pick the right plan.</p>
       </div>
-      <Link href={`/intro/${slug}`} className="h-12 px-6 inline-flex items-center justify-center rounded-xl bg-brand text-brand-fg font-semibold">Book an intro</Link>
+      <Link href={`/intro/${slug}`} className="h-12 px-6 inline-flex items-center justify-center rounded-lg bg-brand text-brand-fg font-medium">Book an intro</Link>
     </div>
   );
 }

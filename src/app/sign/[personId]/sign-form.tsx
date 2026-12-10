@@ -55,7 +55,7 @@ export function SignForm({ personId, templateId, minor, defaultName, guardianDef
         <p className="text-lg font-semibold">Signed. Thank you!</p>
         <p className="text-sm text-emerald-900">{guest ? "You're all set. Just come in and say hi at the front desk." : "A copy is saved to the profile."}</p>
         {!guest && <div className="flex justify-center gap-2">
-          <a href={`/api/waivers/${done}/pdf`} target="_blank" className="h-11 inline-flex items-center rounded-xl border border-line bg-white px-4 text-sm font-semibold">View PDF</a>
+          <a href={`/api/waivers/${done}/pdf`} target="_blank" className="h-11 inline-flex items-center rounded-lg border border-line bg-white px-4 text-sm font-semibold">View PDF</a>
           <Button size="lg" onClick={() => { router.replace(back); router.refresh(); }}>Done</Button>
         </div>}
       </div>

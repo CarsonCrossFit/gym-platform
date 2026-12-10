@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { sendEmail } from "@/lib/email";
 import { sendSms } from "@/lib/sms";
 import { siteUrl } from "@/lib/site";
-import { money } from "@/lib/utils";
+import { money, fmtDate } from "@/lib/utils";
 import {
   getStripe, requireStripe, gymOpts, ensureCustomer, priceFor, BillingError, unix, isoDate, stripeMode, withGymStripe, platformFee, platformFeePercent, assertGym,
 } from "@/lib/stripe";
@@ -520,8 +520,8 @@ export async function cancelMembership(membershipId: string, o: { when: "now" | 
   if (o.notify !== false) {
     const { gymName, contactEmail } = await gymRules(admin, m.gym_id);
     const { data: p } = await admin.from("people").select("first_name, last_name").eq("id", m.person_id).single();
-    await admin.from("activities").insert({ gym_id: m.gym_id, person_id: m.person_id, kind: "task", body: `Cancelled (${o.reason}${o.comment ? `: ${o.comment}` : ""}). Last day ${effective}. Reach out?`, due_at: new Date().toISOString() });
-    if (contactEmail) await sendEmail(contactEmail, `${p?.first_name} ${p?.last_name} cancelled`, `<p>${p?.first_name} ${p?.last_name} cancelled their ${gymName} membership.</p><p>Reason: ${o.reason}${o.comment ? ` (${o.comment})` : ""}<br/>Last day: ${effective}</p>`, m.gym_id);
+    await admin.from("activities").insert({ gym_id: m.gym_id, person_id: m.person_id, kind: "task", body: `Cancelled (${o.reason}${o.comment ? `: ${o.comment}` : ""}). Last day ${fmtDate(effective)}. Reach out?`, due_at: new Date().toISOString() });
+    if (contactEmail) await sendEmail(contactEmail, `${p?.first_name} ${p?.last_name} cancelled`, `<p>${p?.first_name} ${p?.last_name} cancelled their ${gymName} membership.</p><p>Reason: ${o.reason}${o.comment ? ` (${o.comment})` : ""}<br/>Last day: ${fmtDate(effective)}</p>`, m.gym_id);
   }
   await syncPersonStatus(admin, m.person_id);
   return { effective };

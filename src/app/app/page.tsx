@@ -64,7 +64,7 @@ export default async function MemberHome() {
         <p className="text-sm text-muted">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: ctx.settings.contact.timezone || "America/Los_Angeles" })}</p>
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-[28px] leading-tight font-black tracking-tight">Hi {me?.preferred_name || me?.first_name || "there"}!</h1>
-          {me && <Link href="/app/checkin" className="h-10 px-3 rounded-xl border border-line bg-surface text-sm font-semibold inline-flex items-center gap-1.5"><QrCode size={16} />Check in</Link>}
+          {me && <Link href="/app/checkin" className="h-10 px-3 rounded-lg border border-line bg-surface text-sm font-semibold inline-flex items-center gap-1.5"><QrCode size={16} />Check in</Link>}
         </div>
       </div>
 
@@ -126,7 +126,7 @@ export default async function MemberHome() {
               <p className="text-sm text-amber-900">You&apos;ll need this before booking classes. It takes about a minute.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {needs.map((n) => (
-                  <Link key={n.id} href={`/sign/${n.id}?back=/app`} className="h-10 px-4 rounded-xl bg-ink text-white text-sm font-semibold inline-flex items-center">Sign{n.isMe ? "" : ` for ${n.first_name}`}</Link>
+                  <Link key={n.id} href={`/sign/${n.id}?back=/app`} className="h-10 px-4 rounded-lg bg-ink text-white text-sm font-semibold inline-flex items-center">Sign{n.isMe ? "" : ` for ${n.first_name}`}</Link>
                 ))}
               </div>
             </div>

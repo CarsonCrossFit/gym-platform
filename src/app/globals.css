@@ -78,6 +78,18 @@
 /* grid cells may shrink, so one wide thing (a long link, a strip of buttons) can't push the page sideways on a phone */
 @layer base { .grid > * { min-width: 0; } }
 
+/* bold text is 600 like everything else (weights 400, 500, 600 only) */
+b, strong { font-weight: 600; }
+
+/* phones and touch screens: everything you tap is at least 44px. Inline text links are left alone
+   (min-height doesn't apply to them); a switch keeps its shape. */
+@layer base {
+  @media (max-width: 639px), (pointer: coarse) {
+    :is(button, [role=button], select, summary, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]), a:is([class*="px-"], [class*="py-"], [class*="h-"], .flex, .inline-flex, .grid, .block, .inline-block), label:has(input[type=checkbox], input[type=radio])):not([role=switch]):not(.touch-exempt) { min-height: 44px; }
+    :is(button, [role=button]):not([role=switch]):not(.touch-exempt) { min-width: 44px; }
+  }
+}
+
 html, body { background: var(--bg); color: var(--ink); }
 body { font-family: var(--font-sans); font-size: 1rem; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 

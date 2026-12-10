@@ -68,7 +68,7 @@ export function CampaignEditor({ id, status, sendAt, tz, me, draft: d0, segments
                   <option value="">Pick a segment…</option>
                   {segments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </Select>
-                <Link href="/admin/marketing/segments/new" className="h-11 px-3 rounded-xl border border-line text-sm font-medium inline-flex items-center gap-1.5 whitespace-nowrap"><Users2 size={16} />New</Link>
+                <Link href="/admin/marketing/segments/new" className="h-11 px-3 rounded-lg border border-line text-sm font-medium inline-flex items-center gap-1.5 whitespace-nowrap"><Users2 size={16} />New</Link>
               </div>
             </Field>
             {seg && <p className="text-sm text-muted -mt-2">{seg.description}</p>}

@@ -26,7 +26,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
         <div className="max-w-[1300px] mx-auto px-4 lg:px-8 h-14 flex items-center gap-4">
           <span className="font-bold">Owner console</span>
           <span className="text-xs text-white/50 hidden sm:inline">Your gym software business</span>
-          <Link href="/admin" className="ml-auto text-sm text-white/70 hover:text-white" data-testid="back-to-gym">Back to my gym</Link>
+          <Link href="/admin" className="ml-auto inline-flex min-h-11 items-center text-sm text-white/70 hover:text-white" data-testid="back-to-gym">Back to my gym</Link>
         </div>
         <PlatformTabs />
       </header>

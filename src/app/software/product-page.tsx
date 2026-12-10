@@ -48,7 +48,7 @@ export async function ProductPage() {
             <a href="#features" className="hidden sm:inline-flex px-3 h-9 items-center rounded-lg text-muted hover:text-ink">Features</a>
             <a href="#pricing" className="hidden sm:inline-flex px-3 h-9 items-center rounded-lg text-muted hover:text-ink">Pricing</a>
             <Link href="/login" className="px-3 h-9 inline-flex items-center rounded-lg text-muted hover:text-ink">Sign in</Link>
-            {cta && <a href={cta.href} className="ml-1 px-4 h-10 inline-flex items-center rounded-xl bg-ink text-white font-semibold">{p.signupsOpen ? "Free trial" : "Early access"}</a>}
+            {cta && <a href={cta.href} className="ml-1 px-4 h-10 inline-flex items-center rounded-lg bg-ink text-white font-semibold">{p.signupsOpen ? "Free trial" : "Early access"}</a>}
           </nav>
         </div>
       </header>
@@ -59,8 +59,8 @@ export async function ProductPage() {
           <h1 className="mt-3 text-4xl sm:text-6xl font-black tracking-tight max-w-3xl mx-auto">Run your whole gym from one app.</h1>
           <p className="mt-5 text-lg text-muted max-w-2xl mx-auto">Memberships, booking, check-in, workouts, leaderboards, leads, texting, store and payroll, in one place your staff can learn in an afternoon and your members actually like using.</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            {cta && <a href={cta.href} className="h-12 px-6 inline-flex items-center rounded-xl bg-ink text-white font-semibold" data-testid="product-cta">{cta.label}</a>}
-            <a href="#pricing" className="h-12 px-6 inline-flex items-center rounded-xl border border-line bg-surface font-semibold">See pricing</a>
+            {cta && <a href={cta.href} className="h-12 px-6 inline-flex items-center rounded-lg bg-ink text-white font-semibold" data-testid="product-cta">{cta.label}</a>}
+            <a href="#pricing" className="h-12 px-6 inline-flex items-center rounded-lg border border-line bg-surface font-semibold">See pricing</a>
           </div>
           {p.signupsOpen && <p className="mt-3 text-sm text-muted">No card needed to start.</p>}
         </section>
@@ -106,7 +106,7 @@ export async function ProductPage() {
                 <ul className="mt-5 space-y-2 text-sm flex-1">
                   <li className="flex gap-2"><Check size={16} className="text-brand shrink-0 mt-0.5" />{pl.member_limit ? `Up to ${pl.member_limit} active members` : "Unlimited members"}</li>
                   <li className="flex gap-2"><Check size={16} className="text-brand shrink-0 mt-0.5" />Memberships, booking, check-in and the member app</li>
-                  {pl.features.map((f) => <li key={f} className="flex gap-2"><Check size={16} className="text-brand shrink-0 mt-0.5" />{featureLabel(f)}{SOON.has(f) ? <span className="text-muted"> (coming soon)</span> : null}</li>)}
+                  {pl.features.filter((f) => !SOON.has(f)).map((f) => <li key={f} className="flex gap-2"><Check size={16} className="text-brand shrink-0 mt-0.5" />{featureLabel(f)}</li>)}
                 </ul>
                 {cta && <a href={cta.href} className="mt-6 h-11 inline-flex items-center justify-center rounded-xl border border-line font-semibold hover:bg-bg">{p.signupsOpen ? "Start free trial" : "Ask for early access"}</a>}
               </div>
@@ -130,7 +130,7 @@ export async function ProductPage() {
           <section className="max-w-6xl mx-auto px-4 pb-16 text-center">
             <ShieldCheck className="mx-auto text-brand" size={30} />
             <p className="text-2xl font-black mt-3">Try it with your own gym.</p>
-            <a href={cta.href} className="mt-5 h-12 px-6 inline-flex items-center rounded-xl bg-ink text-white font-semibold">{cta.label}</a>
+            <a href={cta.href} className="mt-5 h-12 px-6 inline-flex items-center rounded-lg bg-ink text-white font-semibold">{cta.label}</a>
           </section>
         )}
       </main>
