@@ -9,6 +9,7 @@ import { addDays, fmtTime, fmtYmd, fmtDay } from "@/lib/time";
 import { CoverButton } from "./cover-button";
 import { StatCard } from "@/components/stat-card";
 import { ChevronRight, Users } from "lucide-react";
+import { ShowMore } from "@/components/show-more";
 
 export default async function CoachToday({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
   const ctx = await requireContext(STAFF);
@@ -35,7 +36,7 @@ export default async function CoachToday({ searchParams }: { searchParams: Promi
   const openSubs = (subs ?? []).filter((r) => r.coach_person_id !== ctx.personId);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div>
         <p className="text-sm text-muted">{fmtYmd(today, { weekday: "long", month: "long", day: "numeric" })}</p>
         <h1 className="text-2xl font-bold tracking-tight">Hey {me?.first_name ?? "coach"} 👋</h1>
@@ -75,7 +76,7 @@ export default async function CoachToday({ searchParams }: { searchParams: Promi
       {later.length > 0 && (
         <section>
           <h2 className="font-semibold mb-2">This week</h2>
-          <div className="space-y-2">{later.slice(0, 30).map((s) => <ClassCard key={s.id} s={s} tz={tz} coach={coachNames(s.coach_ids, coaches)} day />)}</div>
+          <Card className="overflow-hidden"><ShowMore as="div" className="divide-y divide-line" first={3} step={10} noun="classes">{later.slice(0, 30).map((s) => <ClassCard key={s.id} s={s} tz={tz} coach={coachNames(s.coach_ids, coaches)} day flat />)}</ShowMore></Card>
         </section>
       )}
 
@@ -87,25 +88,25 @@ export default async function CoachToday({ searchParams }: { searchParams: Promi
   );
 }
 
-function ClassCard({ s, tz, coach, big, day }: { s: Session; tz: string; coach: string; big?: boolean; day?: boolean }) {
+function ClassCard({ s, tz, coach, big, day, flat }: { s: Session; tz: string; coach: string; big?: boolean; day?: boolean; flat?: boolean }) {
   const now = Date.now(), live = new Date(s.starts_at).getTime() - 15 * 60000 < now && new Date(s.ends_at).getTime() > now;
   return (
     <Link href={`/coach/class/${s.id}`} className="block">
-      <Card className={cn("flex items-center gap-3 px-4 transition", big ? "py-4" : "py-3")} style={{ borderLeft: `4px solid ${programColor(s.program_key)}` }}>
-        <div className="w-24 shrink-0">
-          {day && <p className="text-xs text-muted">{fmtYmd(s.local_date, { weekday: "short", month: "short", day: "numeric" })}</p>}
+      <Card className={cn("flex items-center gap-3 px-4 transition", big ? "py-4" : "py-2.5", flat && "rounded-none border-0 hover:bg-subtle")} style={{ borderLeft: `4px solid ${programColor(s.program_key)}` }}>
+        <div className="w-24 max-sm:w-auto max-sm:min-w-[4.5rem] shrink-0">
+          {day && <p className="text-xs text-muted whitespace-nowrap">{fmtYmd(s.local_date, { weekday: "short", month: "short", day: "numeric" })}</p>}
           <p className={cn("font-semibold tabular-nums whitespace-nowrap", big && "text-lg")}>{fmtTime(s.starts_at, tz)}</p>
         </div>
         <div className="flex-1 min-w-0">
           <p className="font-medium truncate">{s.name} {live && <Badge tone="green" className="ml-1">Now</Badge>}</p>
           <p className="text-xs text-muted truncate">{coach || "No coach"}{s.room ? ` · ${s.room}` : ""}</p>
         </div>
-        <div className="text-right">
-          <p className="text-sm font-semibold tabular-nums flex items-center gap-1 justify-end"><Users size={14} />{s.booked_count}/{s.capacity}</p>
+        <div className="text-right shrink-0">
+          <p className="text-sm font-semibold tabular-nums flex items-center gap-1 justify-end whitespace-nowrap"><Users size={14} />{s.booked_count}/{s.capacity}</p>
           {s.waitlist_count > 0 && <p className="text-xs text-amber-800">{s.waitlist_count} waiting</p>}
           {s.attended_count > 0 && <p className="text-xs text-emerald-700">{s.attended_count} in</p>}
         </div>
-        <ChevronRight size={18} className="text-muted" />
+        <ChevronRight size={18} className="text-muted shrink-0 max-sm:hidden" />
       </Card>
     </Link>
   );
@@ -119,7 +120,7 @@ function PeopleSection({ title, subtitle, people }: { title: string; subtitle: s
       <p className="text-sm text-muted mb-2">{subtitle}</p>
       <Card>
         {people.length === 0 ? <p className="p-4 text-sm text-muted">Nobody right now.</p> : (
-          <ul className="divide-y divide-line">
+          <ShowMore className="divide-y divide-line" first={3} step={10} noun="people">
             {people.map((p) => (
               <li key={p.id}>
                 <Link href={`/coach/members/${p.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-bg">
@@ -133,7 +134,7 @@ function PeopleSection({ title, subtitle, people }: { title: string; subtitle: s
                 </Link>
               </li>
             ))}
-          </ul>
+          </ShowMore>
         )}
       </Card>
     </section>
@@ -155,7 +156,7 @@ function Pulse({ m }: { m: CoachPulse }) {
     <section>
       <h2 className="font-semibold">How the gym is doing</h2>
       <p className="text-sm text-muted mb-2">Counts and percentages only.</p>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 scrollbar-none sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 [&>*]:w-[13rem] [&>*]:shrink-0 sm:[&>*]:w-auto" data-testid="coach-pulse">
         <StatCard label="Members" value={m.members} hint={`${sign(m.members_change)} vs 30 days ago`} tone={m.members_change > 0 ? "up" : m.members_change < 0 ? "down" : undefined} />
         <StatCard label="Visits this week" value={m.visits_week} hint={`${sign(vDiff)} vs this point last week`} tone={vDiff > 0 ? "up" : vDiff < 0 ? "down" : undefined}
           spark={m.visits_series?.map((p) => ({ label: wk(p.start), value: Number(p.n), display: `${p.n} visits` }))} sparkLabel="Visits per week" />

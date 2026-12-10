@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useRouter } from "next/navigation";
+import { useBackToClose, leaveOnLinkClick } from "@/lib/use-back-close";
 
 /**
  * The "⋯" menu next to a page's one primary button. Holds the other, less-used actions.
@@ -13,6 +15,8 @@ export type MoreItem = { label: string; icon?: React.ReactNode; href?: string; o
 export function MoreMenu({ items, label = "More actions", align = "right" }: { items: MoreItem[]; label?: string; align?: "left" | "right" }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  useBackToClose(open, () => setOpen(false));
   useEffect(() => {
     if (!open) return;
     const down = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
@@ -31,7 +35,7 @@ export function MoreMenu({ items, label = "More actions", align = "right" }: { i
         <MoreHorizontal size={20} aria-hidden />
       </button>
       {open && (
-        <div role="menu" aria-label={label} className={cn("pop absolute top-full z-40 mt-2 w-60 rounded-lg border border-line bg-surface p-1 shadow-[var(--shadow-float)]", align === "right" ? "right-0" : "left-0")}>
+        <div role="menu" aria-label={label} onClickCapture={leaveOnLinkClick(router)} className={cn("pop absolute top-full z-40 mt-2 w-60 rounded-lg border border-line bg-surface p-1 shadow-[var(--shadow-float)]", align === "right" ? "right-0" : "left-0")}>
           {shown.map((i) => i.href ? (
             <Link key={i.label} href={i.href} role="menuitem" data-testid={i.testId} className={cls(i)} onClick={() => setOpen(false)}>{i.icon}{i.label}</Link>
           ) : (

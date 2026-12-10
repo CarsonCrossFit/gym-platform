@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Loader2, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isValidElement, type ComponentProps, type ReactNode } from "react";
 
@@ -11,7 +12,7 @@ import { isValidElement, type ComponentProps, type ReactNode } from "react";
  */
 type BtnVariant = "primary" | "secondary" | "ghost" | "danger" | "outline";
 const btnBase =
-  "inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap select-none";
+  "inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium transition-[color,background-color,border-color,transform,filter] active:scale-[0.98] active:brightness-95 disabled:opacity-50 disabled:pointer-events-none aria-disabled:opacity-50 whitespace-nowrap select-none touch-manipulation";
 const secondary = "border border-line-strong bg-surface text-ink hover:bg-subtle";
 const btnVariants: Record<BtnVariant, string> = {
   primary: "bg-brand text-brand-fg hover:brightness-95",
@@ -28,10 +29,22 @@ const btnSizes = {
 export function buttonClass(variant: BtnVariant = "primary", size: keyof typeof btnSizes = "md", className?: string) {
   return cn(btnBase, btnVariants[variant], btnSizes[size], className);
 }
+/**
+ * Button states: pressed (darkens and shrinks a touch), busy (spinner + a word like "Booking…", can't be pressed again),
+ * done (a tick + "Booked" for a moment), disabled (faded). For an async action with all of these, use ActionButton.
+ */
 export function Button({
-  variant = "primary", size = "md", className, ...props
-}: ComponentProps<"button"> & { variant?: BtnVariant; size?: keyof typeof btnSizes }) {
-  return <button className={buttonClass(variant, size, className)} {...props} />;
+  variant = "primary", size = "md", className, busy, done, children, disabled, ...props
+}: ComponentProps<"button"> & { variant?: BtnVariant; size?: keyof typeof btnSizes; busy?: boolean | string; done?: string }) {
+  // A disabled button with a reason (title) stays tappable and says why (handled in PhoneHelpers), instead of silently doing nothing.
+  const why = disabled && !busy && props.title ? props.title : undefined;
+  return (
+    <button className={buttonClass(variant, size, className)} disabled={why ? undefined : disabled || !!busy} aria-busy={busy ? true : undefined} {...props}
+      {...(why ? { "aria-disabled": true, "data-why": why, type: "button" as const } : {})}>
+      {busy ? <><Loader2 size={16} className="animate-spin" aria-hidden />{typeof busy === "string" ? busy : children}</>
+        : done ? <><Check size={16} aria-hidden />{done}</> : children}
+    </button>
+  );
 }
 export function ButtonLink({
   variant = "primary", size = "md", className, ...props
@@ -43,8 +56,11 @@ export function ButtonLink({
 /** Inputs are 16px on phones (so iPhones don't zoom in) and 44px tall on touch screens. */
 const fieldBase =
   "w-full rounded-lg border border-line-strong bg-surface px-3 text-base text-ink placeholder:text-muted focus:outline-none focus:ring-2 ring-brand focus:border-brand transition-colors aria-[invalid=true]:border-red-500";
+const KEYBOARD: Record<string, ComponentProps<"input">["inputMode"]> = { email: "email", tel: "tel", number: "decimal", url: "url", search: "search" };
+/** Text box. Picks the right phone keyboard from its type (email, tel, number, url, search) unless told otherwise. */
 export function Input({ className, ...p }: ComponentProps<"input">) {
-  return <input className={cn(fieldBase, "h-11 sm:h-10 pointer-coarse:h-11", className)} {...p} />;
+  return <input className={cn(fieldBase, "h-11 sm:h-10 pointer-coarse:h-11", className)} inputMode={p.type ? KEYBOARD[p.type] : undefined}
+    autoCapitalize={p.type === "email" || p.type === "url" ? "off" : undefined} spellCheck={p.type === "email" || p.type === "url" ? false : undefined} {...p} />;
 }
 export function Textarea({ className, ...p }: ComponentProps<"textarea">) {
   return <textarea className={cn(fieldBase, "py-2.5 min-h-24", className)} {...p} />;
@@ -137,7 +153,7 @@ const tones = {
 };
 export type Tone = keyof typeof tones;
 export function Badge({ tone = "gray", className, children }: { tone?: Tone; className?: string; children: ReactNode }) {
-  return <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ring-black/5", tones[tone], className)}>{children}</span>;
+  return <span className={cn("inline-flex max-w-full items-center gap-1 whitespace-nowrap max-sm:whitespace-normal rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ring-black/5", tones[tone], className)}>{children}</span>;
 }
 /** Fixed status colors, the same on every screen: Active green, Trial blue, Frozen gray, Past due amber, Cancelled gray outline, Lead purple. */
 export const statusTone: Record<string, Tone> = {

@@ -1,4 +1,5 @@
 "use client";
+import { leaveSheetTo } from "@/lib/use-back-close";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, RotateCcw, PenSquare, Loader2, Search } from "lucide-react";
@@ -68,7 +69,7 @@ export function NewMessageButton({ startOpen = false }: { startOpen?: boolean })
           <ul className="divide-y divide-line">
             {hits.map((h) => (
               <li key={h.id}>
-                <button type="button" onClick={() => { setOpen(false); router.push(`/admin/messages?c=${h.id}`); }}
+                <button type="button" onClick={() => { leaveSheetTo(router, `/admin/messages?c=${h.id}`); setOpen(false); }}
                   className="w-full flex items-center gap-3 py-2.5 text-left hover:bg-zinc-50 rounded-lg px-1">
                   <Avatar name={`${h.first_name} ${h.last_name}`} src={h.photo_url} size={32} />
                   <span className="font-medium">{h.preferred_name || h.first_name} {h.last_name}</span>

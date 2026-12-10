@@ -1,7 +1,7 @@
 "use client";
 import { useActionState } from "react";
 import { Card, CardHeader, Input } from "@/components/ui";
-import { SubmitButton, Result } from "@/components/form-bits";
+import { SubmitButton, Result, FormActions } from "@/components/form-bits";
 import { savePrograms } from "../actions";
 import type { Program, Settings } from "@/lib/types";
 
@@ -37,7 +37,7 @@ export function ProgramsForm({ programs, hours }: { programs: Program[]; hours: 
           ))}
         </div>
       </Card>
-      <div className="flex items-center gap-3"><SubmitButton>Save</SubmitButton><Result state={state} /></div>
+      <FormActions state={state}><SubmitButton>Save</SubmitButton></FormActions>
     </form>
   );
 }

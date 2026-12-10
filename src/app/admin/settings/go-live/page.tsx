@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PhoneFold } from "@/components/phone-fold";
 import { requireContext, ADMIN } from "@/lib/context";
 import { Card, CardHeader, Badge, Notice } from "@/components/ui";
 import { goLiveChecklist, type GoLiveItem } from "@/lib/golive";
@@ -41,6 +42,7 @@ export default async function GoLivePage({ searchParams }: { searchParams: Promi
   const cardsOn = await cardsReady(ctx.gymId);
   const groups = [...new Set(items.map((i) => i.group))];
   const pct = Math.round((done / total) * 100);
+  const firstOpen = groups.find((g) => items.some((i) => i.group === g && i.state !== "ok"));
 
   return (
     <div className="space-y-5">
@@ -60,9 +62,11 @@ export default async function GoLivePage({ searchParams }: { searchParams: Promi
       </Card>
       {testMsg && <Notice tone={testMsg.tone} title="$1 test charge">{testMsg.text}</Notice>}
 
-      {groups.map((g) => (
-        <Card key={g}>
-          <CardHeader title={g} />
+      {groups.map((g) => {
+        const gi = items.filter((i) => i.group === g), left = gi.filter((i) => i.state !== "ok").length;
+        return (
+        <PhoneFold key={g} title={g} summary={left ? `${gi.length - left} of ${gi.length} ready` : "All ready"} defaultOpen={g === firstOpen}>
+          <div className="max-sm:hidden"><CardHeader title={g} /></div>
           <ul className="divide-y divide-line">
             {items.filter((i) => i.group === g).map((i) => (
               <li key={i.key} className="px-5 py-4 flex gap-3" data-item={i.key} data-state={i.state}>
@@ -87,11 +91,12 @@ export default async function GoLivePage({ searchParams }: { searchParams: Promi
               </li>
             ))}
           </ul>
-        </Card>
-      ))}
+        </PhoneFold>
+        );
+      })}
 
-      <Card id="reconciliation">
-        <CardHeader title="Kilo vs here" subtitle="After the final import, the counts from the Kilo files should match what's in the app, line by line." />
+      <PhoneFold id="reconciliation" title="Kilo vs here" summary={recon.ready ? "Counts from the Kilo files vs the app" : "After the final import"}>
+        <div className="max-sm:hidden"><CardHeader title="Kilo vs here" subtitle="After the final import, the counts from the Kilo files should match what's in the app, line by line." /></div>
         <div className="px-5 pb-5 space-y-5">
           {!recon.ready ? (
             <p className="text-sm text-muted">{recon.oldFiles ? "Your earlier imports ran before this check existed. Run the members and memberships imports once more (it's safe: matching people are updated, never duplicated)." : "Import the Kilo members and memberships files (Settings > Import from Kilo), then come back here."}</p>
@@ -141,7 +146,7 @@ export default async function GoLivePage({ searchParams }: { searchParams: Promi
             <KiloTotalsForm current={recon.kiloActive} />
           </div>
         </div>
-      </Card>
+      </PhoneFold>
     </div>
   );
 }

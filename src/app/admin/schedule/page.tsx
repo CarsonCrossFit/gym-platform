@@ -11,7 +11,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Ban, Users } from "lucide-reac
 
 export const metadata = { title: "Schedule" };
 
-type Sp = { tab?: string; w?: string; view?: string; new?: string };
+type Sp = { tab?: string; w?: string; view?: string; new?: string; d?: string };
 type Wk = { start: string; booked: number; attended: number; no_show: number; late: number; capacity: number };
 
 export default async function SchedulePage({ searchParams }: { searchParams: Promise<Sp> }) {
@@ -72,6 +72,8 @@ async function Week({ sp, coaches }: { sp: Sp; coaches: Awaited<ReturnType<typeo
   const base = `/admin/schedule?w=${start}`;
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const closed = new Map((closures ?? []).map((c) => [c.day, c.reason]));
+  // phones show one day at a time (picked from a strip of 7); tablets and computers show the whole week
+  const pick = sp.d && days.includes(sp.d) ? sp.d : days.includes(today) ? today : days[0];
 
   return (
     <div className="space-y-5">
@@ -82,7 +84,7 @@ async function Week({ sp, coaches }: { sp: Sp; coaches: Awaited<ReturnType<typeo
         {start !== weekStart(today) && <Link href="/admin/schedule" className="text-sm text-brand-strong font-medium ml-2">This week</Link>}
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 scrollbar-none sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4 [&>*]:w-[14rem] [&>*]:shrink-0 sm:[&>*]:w-auto">
         <StatCard label="Spots booked" value={cap ? `${Math.round((booked / cap) * 100)}%` : "—"} hint={`${booked} of ${cap} spots this week`}
           href={base} spark={fill} sparkLabel="Spots booked, last 12 weeks" />
         <StatCard label="On waitlists" value={waiting} hint={waiting ? "They move up automatically" : "Nobody waiting"}
@@ -134,12 +136,23 @@ async function Week({ sp, coaches }: { sp: Sp; coaches: Awaited<ReturnType<typeo
         <Card><Empty icon={<CalendarDays size={22} />} title="No classes this week yet"
           body="Use “Add weekly classes” above: pick a program, tick the days, type the times (like 5, 6, 12, 5:30pm) and you're done. They repeat every week." /></Card>
       ) : (
+        <>
+        <nav aria-label="Pick a day" data-testid="day-strip" className="md:hidden -mx-4 px-4 grid grid-cols-7 gap-1">
+          {days.map((d, i) => (
+            <Link key={d} href={`${base}${sp.view ? `&view=${sp.view}` : ""}&d=${d}`} replace scroll={false} aria-current={d === pick ? "date" : undefined}
+              className={cn("min-h-12 rounded-xl grid place-items-center text-center leading-tight border",
+                d === pick ? "bg-ink text-white border-ink" : "bg-surface border-line", d === today && d !== pick && "text-brand-strong border-brand/40")}>
+              <span className="text-[13px] font-medium">{DAY_SHORT[i].slice(0, 2)}</span>
+              <span className="text-[13px] tabular-nums">{fmtYmd(d, { day: "numeric" })}</span>
+            </Link>
+          ))}
+        </nav>
         <div className="grid grid-cols-1 md:grid-cols-7 gap-2">
           {days.map((d, i) => {
             const list = sessions.filter((s) => s.local_date === d);
             const isToday = d === today;
             return (
-              <div key={d} className={cn("rounded-2xl border border-line bg-surface/60 p-2 min-h-24", isToday && "ring-2 ring-brand/40")}>
+              <div key={d} className={cn("rounded-2xl border border-line bg-surface/60 p-2 min-h-24", isToday && "ring-2 ring-brand/40", d !== pick && "max-md:hidden")}>
                 <div className="px-1.5 pb-2 flex items-baseline justify-between">
                   <p className={cn("text-sm font-semibold", isToday && "text-brand-strong")}>{DAY_SHORT[i]} <span className="font-normal text-muted">{fmtYmd(d, { day: "numeric" })}</span></p>
                   {isToday && <span className="text-xs font-medium text-brand-strong">Today</span>}
@@ -158,6 +171,7 @@ async function Week({ sp, coaches }: { sp: Sp; coaches: Awaited<ReturnType<typeo
             );
           })}
         </div>
+        </>
       )}
     </div>
   );

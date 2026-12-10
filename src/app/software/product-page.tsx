@@ -54,7 +54,7 @@ export async function ProductPage() {
       </header>
 
       <main>
-        <section className="max-w-6xl mx-auto px-4 pt-16 pb-12 sm:pt-24 text-center">
+        <section className="max-w-6xl mx-auto px-4 pt-10 pb-8 sm:pt-24 sm:pb-12 text-center">
           <p className="text-sm font-semibold text-brand-strong">Built inside a working CrossFit gym</p>
           <h1 className="mt-3 text-4xl sm:text-6xl font-black tracking-tight max-w-3xl mx-auto">Run your whole gym from one app.</h1>
           <p className="mt-5 text-lg text-muted max-w-2xl mx-auto">Memberships, booking, check-in, workouts, leaderboards, leads, texting, store and payroll, in one place your staff can learn in an afternoon and your members actually like using.</p>
@@ -65,22 +65,24 @@ export async function ProductPage() {
           {p.signupsOpen && <p className="mt-3 text-sm text-muted">No card needed to start.</p>}
         </section>
 
-        <section id="features" className="max-w-6xl mx-auto px-4 py-12">
+        <section id="features" className="max-w-6xl mx-auto px-4 py-8 sm:py-12">
           <h2 className="text-3xl font-black tracking-tight text-center">Everything a gym runs on</h2>
           <p className="text-muted text-center mt-2">No add-ons to bolt together. It all shares one list of members.</p>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-6 sm:mt-10 grid gap-2 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f) => (
-              <div key={f.title} className="rounded-3xl border border-line bg-surface p-6">
-                <f.icon className="text-brand-strong" size={26} />
-                <p className="font-bold text-lg mt-3">{f.title}</p>
-                <p className="text-muted mt-1.5 text-base leading-relaxed">{f.body}</p>
+              <div key={f.title} className="rounded-2xl sm:rounded-3xl border border-line bg-surface p-4 sm:p-6 max-sm:flex max-sm:gap-3">
+                <f.icon className="text-brand-strong shrink-0" size={26} />
+                <div>
+                  <p className="font-bold sm:text-lg sm:mt-3">{f.title}</p>
+                  <p className="text-muted mt-0.5 sm:mt-1.5 text-sm sm:text-base leading-relaxed">{f.body}</p>
+                </div>
               </div>
             ))}
           </div>
         </section>
 
-        <section className="max-w-6xl mx-auto px-4 py-12">
-          <div className="rounded-3xl bg-ink text-white p-8 sm:p-12 grid gap-8 md:grid-cols-3">
+        <section className="max-w-6xl mx-auto px-4 py-8 sm:py-12">
+          <div className="rounded-3xl bg-ink text-white p-6 sm:p-12 grid gap-6 sm:gap-8 md:grid-cols-3">
             <div className="md:col-span-1">
               <h2 className="text-3xl font-black tracking-tight">Your gym, your accounts</h2>
               <p className="text-white/75 mt-3">You own the relationships with your members, your payments and your data.</p>
@@ -93,12 +95,12 @@ export async function ProductPage() {
           </div>
         </section>
 
-        <section id="pricing" className="max-w-6xl mx-auto px-4 py-12" data-testid="product-pricing">
+        <section id="pricing" className="max-w-6xl mx-auto px-4 py-8 sm:py-12" data-testid="product-pricing">
           <h2 className="text-3xl font-black tracking-tight text-center">Simple pricing</h2>
           <p className="text-muted text-center mt-2">{p.trialDays > 0 ? `Every plan starts with a ${p.trialDays}-day free trial. ` : ""}Pay monthly or save with a yearly plan. Cancel any time.</p>
-          <div className="mt-10 grid gap-4 md:grid-cols-3">
+          <div className="mt-6 sm:mt-10 -mx-4 px-4 flex gap-3 overflow-x-auto snap-x snap-mandatory scrollbar-none md:mx-0 md:px-0 md:grid md:gap-4 md:grid-cols-3 md:overflow-visible">
             {p.plans.map((pl) => (
-              <div key={pl.key} className="rounded-3xl border border-line bg-surface p-6 flex flex-col">
+              <div key={pl.key} className="rounded-3xl border border-line bg-surface p-6 flex flex-col max-md:w-[82%] max-md:shrink-0 max-md:snap-center">
                 <p className="font-bold text-lg">{pl.name}</p>
                 {pl.tagline && <p className="text-sm text-muted mt-1">{pl.tagline}</p>}
                 <p className="mt-4"><span className="text-4xl font-black">{money(pl.price_month_cents).replace(/\.00$/, "")}</span><span className="text-muted"> / month</span></p>
@@ -114,7 +116,7 @@ export async function ProductPage() {
           </div>
         </section>
 
-        <section className="max-w-3xl mx-auto px-4 py-12">
+        <section className="max-w-3xl mx-auto px-4 py-8 sm:py-12">
           <h2 className="text-3xl font-black tracking-tight text-center">Questions</h2>
           <div className="mt-8 divide-y divide-line rounded-3xl border border-line bg-surface">
             {FAQ.map((f) => (

@@ -14,7 +14,7 @@ export function WorkoutCalendar({ grid }: { grid: Cell[][] }) {
       <div className="overflow-x-auto">
         <div className="inline-grid gap-[3px]" style={{ gridTemplateColumns: `16px repeat(${grid.length}, 16px)` }}>
           <span />
-          {months.map((m, i) => <span key={i} className="text-xs text-muted leading-3 whitespace-nowrap">{m}</span>)}
+          {months.map((m, i) => <span key={i} className="text-[11px] text-muted leading-3 whitespace-nowrap">{m}</span>)}
           {[0, 1, 2, 3, 4, 5, 6].map((d) => (
             <div key={d} className="contents">
               <span className="text-xs text-muted leading-4">{d % 2 === 0 ? "MTWTFSS"[d] : ""}</span>
@@ -24,7 +24,7 @@ export function WorkoutCalendar({ grid }: { grid: Cell[][] }) {
                 return (
                   <button key={i} type="button" aria-label={`${fmt(c.day)}: ${c.n ? `${c.n} class${c.n > 1 ? "es" : ""}` : "no class"}`}
                     onMouseEnter={() => setHover(c)} onFocus={() => setHover(c)} onClick={() => setHover(c)} onMouseLeave={() => setHover(null)}
-                    className="h-4 w-4 rounded-[4px] outline-offset-1" style={{ background: fill(c.n) }} data-cal={c.day} data-n={c.n} />
+                    className="touch-exempt h-4 w-4 rounded-[4px] outline-offset-1" style={{ background: fill(c.n) }} data-cal={c.day} data-n={c.n} />
                 );
               })}
             </div>

@@ -29,7 +29,7 @@ export function toast(text: string, opts: { tone?: "ok" | "error"; undo?: () => 
   const t: Toast = { id: ++n, text, tone: opts.tone ?? "ok", undo: opts.undo };
   items = [...items.slice(-2), t];
   push?.(items);
-  setTimeout(() => dismiss(t.id), 5000);
+  setTimeout(() => dismiss(t.id), t.undo ? 6000 : 5000);
 }
 function dismiss(id: number) {
   items = items.filter((t) => t.id !== id);
@@ -40,7 +40,7 @@ function Toaster() {
   const [list, setList] = useState<Toast[]>(() => items);
   useEffect(() => { push = setList; return () => { push = null; }; }, []);
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 pb-[max(1rem,calc(env(safe-area-inset-bottom)+4.5rem))] sm:pb-6">
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-4 bottom-[calc(var(--bottom-bar)+var(--action-bar)+0.75rem)] sm:bottom-6">
       {list.map((t) => (
         <div key={t.id} role="status" data-testid="toast"
           className={cn("pop pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-lg px-4 py-3 text-sm text-white shadow-[var(--shadow-float)]", t.tone === "error" ? "bg-red-700" : "bg-ink")}>

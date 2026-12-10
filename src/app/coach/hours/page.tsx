@@ -1,6 +1,7 @@
 import { requireContext, STAFF } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Card, CardHeader, Badge, Notice } from "@/components/ui";
+import { PhoneFold } from "@/components/phone-fold";
 import { money } from "@/lib/utils";
 import { localDate, fmtYmd, addDays } from "@/lib/time";
 import { WORK_LABEL, hoursLabel, lineQty, type PaySummary } from "@/lib/payroll";
@@ -33,8 +34,7 @@ export default async function MyHours() {
       <Card className="p-4"><ClockButton clockedIn={!!open.data} since={since} /><p className="text-xs text-muted mt-2">Classes you coach (and classes you sub) are added for you after they end. Clock in for anything else.</p></Card>
 
       {[p, prev].map((s, i) => s && (
-        <Card key={s.starts_on}>
-          <CardHeader title={i === 0 ? "This pay period" : "Last pay period"} subtitle={`${range(s)} · ${s.status === "open" ? (i === 0 ? "in progress" : "waiting for approval") : "approved"}`} />
+        <PhoneFold key={s.starts_on} defaultOpen={i === 0} header title={i === 0 ? "This pay period" : "Last pay period"} subtitle={`${range(s)} · ${s.status === "open" ? (i === 0 ? "in progress" : "waiting for approval") : "approved"}`}>
           {!me(s) ? <p className="px-5 pb-5 text-sm text-muted">Nothing logged.</p> : (
             <div className="px-5 pb-4">
               <ul className="divide-y divide-line">
@@ -46,16 +46,14 @@ export default async function MyHours() {
               {me(s)!.pending > 0 && <p className="text-xs text-amber-800 mt-2">{me(s)!.pending} entr{me(s)!.pending === 1 ? "y is" : "ies are"} waiting for approval and not counted yet.</p>}
             </div>
           )}
-        </Card>
+        </PhoneFold>
       ))}
 
-      <Card>
-        <CardHeader title="Add hours" subtitle="Forgot to clock in? Add it here. The owner or a manager approves it." />
+      <PhoneFold header title="Add hours" subtitle="Forgot to clock in? Add it here. The owner or a manager approves it.">
         <AddHoursForm today={today} />
-      </Card>
+      </PhoneFold>
 
-      <Card>
-        <CardHeader title="Last 30 days" />
+      <PhoneFold header title="Last 30 days">
         <ul className="divide-y divide-line border-t border-line">
           {(entries.data ?? []).length === 0 && <li className="px-5 py-3 text-sm text-muted">No hours yet.</li>}
           {(entries.data ?? []).map((e) => (
@@ -68,10 +66,9 @@ export default async function MyHours() {
             </li>
           ))}
         </ul>
-      </Card>
+      </PhoneFold>
 
-      <Card>
-        <CardHeader title="My certifications" subtitle="You'll get a reminder 30 days before one expires." />
+      <PhoneFold header title="My certifications" subtitle="You'll get a reminder 30 days before one expires.">
         <ul className="divide-y divide-line border-t border-line mb-4">
           {(certs.data ?? []).length === 0 && <li className="px-5 py-3 text-sm text-muted">None on file. Add your CPR and coaching certificates.</li>}
           {(certs.data ?? []).map((c) => (
@@ -83,7 +80,7 @@ export default async function MyHours() {
           ))}
         </ul>
         <CertForm personId={ctx.personId} />
-      </Card>
+      </PhoneFold>
     </div>
   );
 }

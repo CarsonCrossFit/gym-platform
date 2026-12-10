@@ -1,9 +1,11 @@
 "use client";
 import { useEffect } from "react";
 import { X } from "lucide-react";
+import { useBackToClose } from "@/lib/use-back-close";
 
 /** Bottom sheet on phones, centered card on bigger screens. Closes on backdrop tap or Escape. */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
+  useBackToClose(open, onClose);
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();

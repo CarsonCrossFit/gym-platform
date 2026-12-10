@@ -2,6 +2,7 @@ import { requireContext } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Card, Badge } from "@/components/ui";
 import { fmtDate, fmtDateTime } from "@/lib/utils";
+import { ShowMore } from "@/components/show-more";
 export const metadata = { title: "Audit log" };
 
 const SKIP = new Set(["updated_at", "created_at", "id", "gym_id", "signature_png"]);
@@ -49,7 +50,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
         <h2 className="font-semibold">Change history</h2>
         <p className="text-sm text-muted">Every change to people, families, memberships, plans, waivers, staff access and settings. Owner only.</p>
       </div>
-      <ul className="divide-y divide-line">
+      <ShowMore className="divide-y divide-line" first={10} step={20} noun="changes">
         {(rows ?? []).map((r) => {
           const changes = r.action === "update" ? diff(r.before, r.after) : [];
           const label = (r.after?.first_name ?? r.before?.first_name) ? `${r.after?.first_name ?? r.before?.first_name} ${r.after?.last_name ?? r.before?.last_name ?? ""}` : r.after?.name ?? r.after?.title ?? r.after?.email ?? "";
@@ -70,7 +71,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
           );
         })}
         {!rows?.length && <li className="px-5 py-8 text-sm text-muted text-center">No changes logged yet.</li>}
-      </ul>
+      </ShowMore>
       <div className="flex justify-end gap-2 p-4 text-sm">
         {page > 1 && <a className="underline" href={`?page=${page - 1}`}>Newer</a>}
         {(rows?.length ?? 0) === 50 && <a className="underline" href={`?page=${page + 1}`}>Older</a>}

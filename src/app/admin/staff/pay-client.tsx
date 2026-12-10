@@ -3,7 +3,7 @@ import { ask, askText } from "@/components/confirm";
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Field, Input, Select, Toggle, buttonClass } from "@/components/ui";
-import { SubmitButton, Result } from "@/components/form-bits";
+import { SubmitButton, Result, FormActions } from "@/components/form-bits";
 import { WORK_TYPES, UNITS, FREQUENCIES, PAYROLL_FORMATS } from "@/lib/payroll";
 import { approvePeriod, reopenPeriod, markExported, reviewTime, addHours, deleteEntry, clock, savePaySettings, saveProfile, addCert, deleteCert, addRate, deleteRate, type R } from "./pay-actions";
 import { Check, X, Download, Trash2, LogIn, LogOut, Loader2 } from "lucide-react";
@@ -169,7 +169,7 @@ export function PaySettingsForm({ rules, isOwner }: { rules: Record<string, unkn
           <Field label="Earnings code for per-class pay" hint="Ask ADP which code they set up"><Input name="adp_earnings_code" defaultValue={v("adp_earnings_code")} /></Field>
         </div>
       </fieldset>
-      <div className="flex items-center gap-3"><SubmitButton>Save</SubmitButton><Result state={state} /></div>
+      <FormActions state={state}><SubmitButton>Save</SubmitButton></FormActions>
     </form>
   );
 }
@@ -192,7 +192,7 @@ export function ProfileForm({ personId, p }: { personId: string; p: { title: str
         </div>
       </fieldset>
       <Toggle name="is_active" defaultChecked={p.is_active} label="On the team" hint="Off: no flat pay and hidden from the team list. History stays." />
-      <div className="flex items-center gap-3"><SubmitButton>Save profile</SubmitButton><Result state={state} /></div>
+      <FormActions state={state}><SubmitButton>Save profile</SubmitButton></FormActions>
     </form>
   );
 }

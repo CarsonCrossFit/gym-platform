@@ -2,7 +2,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Loader2, Plus, ArrowUp, ArrowDown, Trash2, Hourglass, Filter, MessageSquareText, Mail, Smartphone, Bell, ListTodo, Tag, MoveRight, Siren, Zap, FlaskConical, Save, Braces,
+  Loader2, Plus, ArrowUp, ArrowDown, Trash2, Hourglass, Filter, MessageSquareText, Mail, Smartphone, Bell, ListTodo, Tag, MoveRight, Siren, Zap, FlaskConical, Save, Braces, ChevronDown,
 } from "lucide-react";
 import { Button, Card, Field, Input, Textarea, Select, Badge } from "@/components/ui";
 import { Dialog } from "@/components/dialog";
@@ -44,6 +44,7 @@ export function AutomationBuilder({ id, enabled, prebuilt, me, draft: d0, stages
   const [on, setOn] = useState(enabled);
   const [dirty, setDirty] = useState(false);
   const [res, setRes] = useState<{ error?: string; ok?: string } | null>(null);
+  const [openStep, setOpenStep] = useState<number | null>(null);
   const [pending, start] = useTransition();
   const [addAt, setAddAt] = useState<number | null>(null);
   const [testOpen, setTestOpen] = useState(false);
@@ -99,18 +100,26 @@ export function AutomationBuilder({ id, enabled, prebuilt, me, draft: d0, stages
           {d.steps.map((s, i) => {
             const Icon = stepIcon(s);
             return (
-              <li key={i} className="relative pl-14 pb-3">
+              <li key={i} className="relative pl-14 pb-2 sm:pb-3">
                 <Rail day={s.type === "wait" ? "" : dayLabel(days[i])} icon={Icon} tone={s.type === "wait" ? "muted" : s.type === "if" ? "amber" : "ink"} />
                 <Card className={cn("p-4 space-y-3", s.type === "wait" && "bg-zinc-50", s.type === "if" && "border-amber-200 bg-amber-50/50")}>
                   <div className="flex items-center gap-2">
-                    <p className="text-sm font-semibold flex-1">{i + 1}. {stepTitle(s)}</p>
+                    <button type="button" onClick={() => setOpenStep(openStep === i ? null : i)} aria-expanded={openStep === i}
+                      className="sm:hidden flex-1 min-w-0 text-left text-sm font-semibold flex items-center gap-1.5">
+                      <span className="truncate">{i + 1}. {stepTitle(s)}</span><ChevronDown size={16} aria-hidden className={cn("shrink-0 text-muted transition-transform", openStep === i && "rotate-180")} />
+                    </button>
+                    <p className="max-sm:hidden text-sm font-semibold flex-1">{i + 1}. {stepTitle(s)}</p>
+                    <div className={cn("flex items-center gap-2", openStep !== i && "max-sm:hidden")}>
                     <IconBtn label="Move up" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={16} /></IconBtn>
                     <IconBtn label="Move down" disabled={i === d.steps.length - 1} onClick={() => move(i, 1)}><ArrowDown size={16} /></IconBtn>
                     <IconBtn label="Delete step" onClick={() => remove(i)} danger><Trash2 size={16} /></IconBtn>
+                    </div>
                   </div>
-                  <StepFields s={s} onChange={(x) => setStep(i, x)} stages={stages} extra={extraFields} />
+                  <div className={cn("space-y-3", openStep !== i && "max-sm:hidden")}><StepFields s={s} onChange={(x) => setStep(i, x)} stages={stages} extra={extraFields} /></div>
                 </Card>
-                <AddHere open={addAt === i + 1} onOpen={() => setAddAt(addAt === i + 1 ? null : i + 1)} onPick={(x) => add(i + 1, x)} />
+                <div className={cn(openStep !== i && addAt !== i + 1 && i !== d.steps.length - 1 && "max-sm:hidden")}>
+                  <AddHere open={addAt === i + 1} onOpen={() => setAddAt(addAt === i + 1 ? null : i + 1)} onPick={(x) => add(i + 1, x)} />
+                </div>
               </li>
             );
           })}
@@ -124,7 +133,9 @@ export function AutomationBuilder({ id, enabled, prebuilt, me, draft: d0, stages
           <p className="text-sm">{d.steps.filter((s) => s.type === "send").length} messages over {Math.round(days.at(-1) ?? 0)} days.</p>
           {res?.error && <p role="alert" className="text-sm text-red-600">{res.error}</p>}
           {res?.ok && <p className="text-sm text-emerald-700">{res.ok}</p>}
+          <div data-actionbar className="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-[var(--bottom-bar)] max-sm:z-30 max-sm:border-t max-sm:border-line max-sm:bg-surface/95 max-sm:px-4 max-sm:py-3 max-sm:backdrop-blur">
           <Button size="lg" className="w-full" disabled={pending || !dirty} onClick={save}>{pending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}{dirty ? "Save changes" : "Saved"}</Button>
+          </div>
           <Button size="lg" variant="outline" className="w-full" disabled={pending} onClick={() => setTestOpen(true)}><FlaskConical size={16} />Test with fast-forward</Button>
           <p className="text-xs text-muted">The test runs every step right now on one person, skipping the waits, and really sends the messages (if texting and email are connected). Use yourself or a test member.</p>
           {!prebuilt && <Button variant="outline" className="w-full text-red-600" disabled={pending} onClick={() => start(() => deleteAutomation(id))}><Trash2 size={16} />Delete automation</Button>}

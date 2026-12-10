@@ -4,7 +4,7 @@ import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button, Field, Input, Select, Toggle } from "@/components/ui";
-import { SubmitButton, Result } from "@/components/form-bits";
+import { SubmitButton, Result, FormActions } from "@/components/form-bits";
 import { disconnect, reloadAccounts, saveXeroSettings, syncNow } from "./actions";
 
 type R = { ok?: string; error?: string } | null;
@@ -75,7 +75,7 @@ export function XeroSettingsForm({ rules, accounts, today }: { rules: Record<str
           <Field label="Tax rate name" hint="Only used in the CSV download"><Input name="xero_tax_rate" defaultValue={v("xero_tax_rate", "Tax Exempt")} /></Field>
         </div>
       </fieldset>
-      <div className="flex items-center gap-3 flex-wrap"><SubmitButton>Save</SubmitButton><Result state={state} /></div>
+      <FormActions state={state}><SubmitButton>Save</SubmitButton></FormActions>
     </form>
   );
 }

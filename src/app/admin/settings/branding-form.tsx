@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { Card, CardHeader, Field, Input, Select } from "@/components/ui";
-import { SubmitButton, Result } from "@/components/form-bits";
+import { SubmitButton, Result, FormActions } from "@/components/form-bits";
 import { Logo } from "@/components/theme";
 import { saveBranding } from "./actions";
 import { readableOn } from "@/lib/utils";
@@ -36,7 +36,7 @@ export function BrandingForm({ brand, contact }: { brand: Brand; contact: Contac
               </div>
             </Field>
             <Field label="Logo" hint="PNG, SVG, JPG or WebP under 600 KB. A square or wide logo on a transparent background looks best.">
-              <input type="file" name="logo" aria-label="Logo file" accept="image/png,image/jpeg,image/svg+xml,image/webp" className="block text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-ink file:px-3 file:py-2 file:text-white file:font-semibold" onChange={(e) => { const f = e.target.files?.[0]; if (f) setLogo(URL.createObjectURL(f)); }} />
+              <input type="file" name="logo" aria-label="Logo file" accept="image/png,image/jpeg,image/svg+xml,image/webp" className="block w-full min-w-0 max-w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-ink file:px-3 file:py-2 file:text-white file:font-semibold" onChange={(e) => { const f = e.target.files?.[0]; if (f) setLogo(URL.createObjectURL(f)); }} />
               {brand.logo_url && <label className="mt-2 flex items-center gap-2 text-sm text-muted"><input type="checkbox" name="remove_logo" onChange={(e) => setLogo(e.target.checked ? null : brand.logo_url ?? null)} /> Remove current logo</label>}
             </Field>
           </div>
@@ -57,7 +57,7 @@ export function BrandingForm({ brand, contact }: { brand: Brand; contact: Contac
         <CardHeader title="Contact and location" />
         <div className="grid sm:grid-cols-2 gap-4 px-5 pb-5">
           <Field label="Website"><Input name="website" defaultValue={contact.website ?? ""} placeholder="https://" /></Field>
-          <Field label="Public phone"><Input name="phone" defaultValue={contact.phone ?? ""} /></Field>
+          <Field label="Public phone"><Input name="phone" type="tel" autoComplete="tel" inputMode="tel" defaultValue={contact.phone ?? ""} /></Field>
           <Field label="Public email"><Input name="email" type="email" defaultValue={contact.email ?? ""} /></Field>
           <Field label="Time zone">
             <Select name="timezone" defaultValue={contact.timezone ?? "America/Los_Angeles"}>
@@ -74,7 +74,7 @@ export function BrandingForm({ brand, contact }: { brand: Brand; contact: Contac
           <Field label="Google review link" hint="Used by the review-request automation later"><Input name="google_review_url" defaultValue={contact.google_review_url ?? ""} placeholder="https://g.page/r/..." /></Field>
         </div>
       </Card>
-      <div className="flex items-center gap-3"><SubmitButton>Save settings</SubmitButton><Result state={state} /></div>
+      <FormActions state={state}><SubmitButton>Save settings</SubmitButton></FormActions>
     </form>
   );
 }

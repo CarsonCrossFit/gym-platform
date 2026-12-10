@@ -113,6 +113,18 @@ table, .tabular-nums { font-variant-numeric: tabular-nums; }
 .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
 .pt-safe { padding-top: max(env(safe-area-inset-top), 0px); }
 
+/* what's fixed at the bottom of a phone screen: the tab bar (member and coach apps) and a page's sticky action bar.
+   Sticky bars sit on top of the tab bar; toasts sit above both, so nothing covers the main button. */
+:root { --bottom-bar: env(safe-area-inset-bottom, 0px); --action-bar: 0px; }
+body:has([data-tabbar]) { --bottom-bar: calc(4rem + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 639px) { body:has([data-actionbar]) { --action-bar: 4.5rem; } }
+
+/* sideways strips (dates, filters, quick links) scroll without a visible bar */
+@utility scrollbar-none { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+
+/* long words, emails and links wrap instead of pushing the page sideways */
+@layer base { body { overflow-wrap: break-word; } }
+
 dialog::backdrop { background: rgb(10 10 12 / 0.45); backdrop-filter: blur(2px); }
 
 /* quick, subtle motion; none when the phone asks for less */

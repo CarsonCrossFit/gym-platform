@@ -2,9 +2,9 @@ import Link from "next/link";
 import { requireContext } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { myFamily } from "@/lib/member";
-import { Card, Badge, buttonClass } from "@/components/ui";
+import { Badge, buttonClass } from "@/components/ui";
 import { fmtDate } from "@/lib/utils";
-import { FileSignature, CalendarPlus, Dumbbell, Flame, ChevronRight, Sparkles, QrCode, Bell, Gift, ShoppingBag, Cake, PartyPopper, Salad } from "lucide-react";
+import { FileSignature, CalendarPlus, CalendarDays, Dumbbell, Flame, ChevronRight, Sparkles, QrCode, Bell, Gift, ShoppingBag, Cake, PartyPopper, Salad } from "lucide-react";
 import { Avatar } from "@/components/ui";
 import { localDate } from "@/lib/time";
 import { sectionLabel, workoutPrograms, type Section } from "@/lib/workouts";
@@ -55,32 +55,49 @@ export default async function MemberHome() {
     supabase.from("notifications").select("id, title, body, url, created_at").in("person_id", famIds).is("read_at", null).gte("created_at", new Date(Date.now() - 3 * 86400000).toISOString()).order("created_at", { ascending: false }).limit(3),
   ]) : [{ data: [] }, { data: [] }];
   const upcoming = (nextUp ?? []).map((b) => ({ ...b, s: b.class_sessions as unknown as { name: string; starts_at: string; status: string } }))
-    .filter((b) => b.s.status === "scheduled").sort((a, b) => a.s.starts_at.localeCompare(b.s.starts_at)).slice(0, 3);
+    .filter((b) => b.s.status === "scheduled").sort((a, b) => a.s.starts_at.localeCompare(b.s.starts_at));
+
+  const next = upcoming[0];
+  const b = (x: (typeof upcoming)[number]) => `${x.s.name}${family.length > 1 ? ` · ${family.find((f) => f.id === x.person_id)?.first_name ?? ""}` : ""}`;
+  const name = me?.preferred_name || me?.first_name || "there";
+  // quick links scroll sideways in one row, so Home fits one phone screen
+  const quick = [
+    isMember && storeOn ? { href: "/app/store", icon: ShoppingBag, label: "Store", sub: "Shirts, drinks, gear" } : null,
+    isMember && me ? { href: "/app/refer", icon: Gift, label: "Bring a friend", sub: "You both win" } : null,
+    lift ? { href: lift, icon: Dumbbell, label: "Lift Check", sub: "Form feedback", external: true } : null,
+    { href: "/app/stats", icon: Sparkles, label: "My stats", sub: "Streak and PRs" },
+  ].filter(Boolean) as { href: string; icon: typeof Gift; label: string; sub: string; external?: boolean }[];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       {isMember && <AppTour name={me?.preferred_name || me?.first_name || ""} />}
-      <div>
-        <p className="text-sm text-muted">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: ctx.settings.contact.timezone || "America/Los_Angeles" })}</p>
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="text-[28px] leading-tight font-black tracking-tight">Hi {me?.preferred_name || me?.first_name || "there"}!</h1>
-          {me && <Link href="/app/checkin" className="h-10 px-3 rounded-lg border border-line bg-surface text-sm font-semibold inline-flex items-center gap-1.5"><QrCode size={16} />Check in</Link>}
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl leading-tight font-semibold truncate">Hi {name}!</h1>
+          <Link href="/app/stats" data-tour="stats" aria-label="My stats" className="text-sm text-muted inline-flex items-center gap-1 min-h-0">
+            <Flame size={14} className="text-brand-strong" aria-hidden />{visits30 ?? 0} visit{visits30 === 1 ? "" : "s"} in 30 days · {total ?? 0} total{lastVisit ? ` · last ${fmtDate(lastVisit.checked_in_at)}` : ""}
+          </Link>
         </div>
+        {me && <Link href="/app/checkin" className={buttonClass("secondary", "md", "shrink-0")}><QrCode size={16} aria-hidden />Check in</Link>}
       </div>
 
       {anns.length > 0 && (
-        <section className="rounded-2xl border border-line bg-surface p-4 space-y-3" data-testid="app-announcements">
+        <section className="rounded-xl bg-brand-soft p-3 space-y-2" data-testid="app-announcements">
           {anns.map((a) => (
-            <div key={a.id} className="flex gap-3">
-              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-strong"><Megaphone size={18} /></div>
-              <div className="min-w-0"><p className="font-semibold">{a.title}</p>{a.body && <p className="text-sm text-muted whitespace-pre-line">{a.body}</p>}</div>
-            </div>
+            <details key={a.id} className="group">
+              <summary className="flex cursor-pointer list-none items-center gap-2 min-h-0 [&::-webkit-details-marker]:hidden">
+                <Megaphone size={16} className="shrink-0 text-brand-strong" aria-hidden />
+                <span className="min-w-0 flex-1 truncate font-medium">{a.title}</span>
+                {a.body && <ChevronRight size={16} className="shrink-0 text-muted transition-transform group-open:rotate-90" aria-hidden />}
+              </summary>
+              {a.body && <p className="mt-1 pl-6 text-sm text-muted whitespace-pre-line">{a.body}</p>}
+            </details>
           ))}
         </section>
       )}
 
       {(notes?.length ?? 0) > 0 && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 space-y-2">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-2">
           {notes!.map((n) => (
             <Link key={n.id} href={n.url || "/app/schedule"} className="flex gap-3">
               <Bell size={18} className="text-emerald-700 shrink-0 mt-0.5" />
@@ -91,163 +108,105 @@ export default async function MemberHome() {
         </div>
       )}
 
-      {upcoming.length > 0 && (
-        <section>
-          <h2 className="font-semibold mb-2">Coming up</h2>
-          <Card><ul className="divide-y divide-line">
-            {upcoming.map((b) => (
-              <li key={b.id}>
-                <Link href="/app/schedule" className="flex items-center gap-3 px-4 py-3">
-                  <div className="flex-1">
-                    <p className="font-semibold">{b.s.name}{family.length > 1 ? <span className="font-normal text-muted"> · {family.find((f) => f.id === b.person_id)?.first_name}</span> : null}</p>
-                    <p className="text-sm text-muted">{fmtDay(b.s.starts_at, tz)} · {fmtTime(b.s.starts_at, tz)}</p>
-                  </div>
-                  {b.status === "waitlisted" ? <Badge tone="yellow">Waitlist</Badge> : <Badge tone="green">Booked</Badge>}
-                </Link>
-              </li>
-            ))}
-          </ul></Card>
-        </section>
-      )}
-
       {pastDue && (
-        <Link href="/app/membership" className="block rounded-2xl border border-red-200 bg-red-50 p-4 transition">
-          <p className="font-semibold text-red-900">Your last payment didn&apos;t go through</p>
-          <p className="text-sm text-red-900/80 mt-0.5">{pastDue.booking_locked ? "Booking is paused until it's fixed. " : ""}Tap to update your card. It takes a minute.</p>
+        <Link href="/app/membership" className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-3">
+          <div className="flex-1">
+            <p className="font-semibold text-red-900">Your last payment didn&apos;t go through</p>
+            <p className="text-sm text-red-900/80">{pastDue.booking_locked ? "Booking is paused until it's fixed. " : ""}Tap to update your card.</p>
+          </div>
+          <ChevronRight className="text-red-900/60" aria-hidden />
         </Link>
       )}
 
       {needs.length > 0 && (
-        <Card className="p-4 border-amber-200 bg-amber-50">
-          <div className="flex items-start gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-amber-700"><FileSignature size={20} /></div>
-            <div className="flex-1">
-              <p className="font-semibold text-amber-950">{needs.length === 1 && needs[0].isMe ? "Please sign the waiver" : "Waivers to sign"}</p>
-              <p className="text-sm text-amber-900">You&apos;ll need this before booking classes. It takes about a minute.</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {needs.map((n) => (
-                  <Link key={n.id} href={`/sign/${n.id}?back=/app`} className={buttonClass("primary", "md")}>Sign{n.isMe ? "" : ` for ${n.first_name}`}</Link>
-                ))}
-              </div>
-            </div>
+        <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
+          <FileSignature size={20} className="shrink-0 text-amber-700" aria-hidden />
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold text-amber-950">{needs.length === 1 && needs[0].isMe ? "Please sign the waiver" : "Waivers to sign"}</p>
+            <p className="text-sm text-amber-900">Needed before booking. About a minute.</p>
           </div>
-        </Card>
+          <div className="flex flex-col gap-2">
+            {needs.map((n) => (
+              <Link key={n.id} href={`/sign/${n.id}?back=/app`} className={buttonClass("primary", "md")}>Sign{n.isMe ? "" : ` for ${n.first_name}`}</Link>
+            ))}
+          </div>
+        </div>
       )}
 
-      <Link href="/app/stats" className="grid grid-cols-2 gap-3" data-tour="stats" aria-label="My stats">
-        <Card className="p-4">
-          <Flame size={20} className="text-brand-strong" />
-          <p className="mt-2 text-3xl font-black">{visits30 ?? 0}</p>
-          <p className="text-xs text-muted">visits in the last 30 days</p>
-        </Card>
-        <Card className="p-4">
-          <Sparkles size={20} className="text-brand-strong" />
-          <p className="mt-2 text-3xl font-black">{total ?? 0}</p>
-          <p className="text-xs text-muted">total classes{lastVisit ? ` · last ${fmtDate(lastVisit.checked_in_at)}` : ""}</p>
-        </Card>
-        <p className="col-span-2 -mt-1 text-xs text-muted text-right">Streak, calendar and PR charts in <span className="text-brand-strong font-semibold">My stats</span> ›</p>
-      </Link>
-
-      <Link href={isMember ? "/app/schedule" : "/app/book"} className="block">
-        <div className="rounded-2xl bg-brand text-brand-fg p-5 flex items-center gap-4 transition">
-          <CalendarPlus size={28} />
-          <div className="flex-1">
-            <p className="text-lg font-bold">{isMember ? "Book a class" : "Book an intro"}</p>
-            <p className="text-sm opacity-85">{isMember ? "See this week's schedule" : "Meet a coach, try a workout, no pressure"}</p>
+      {next && (
+        <Link href="/app/schedule" className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3" data-testid="home-next">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-subtle text-ink"><CalendarDays size={20} aria-hidden /></div>
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold truncate">{b(next)}</p>
+            <p className="text-sm text-muted">{fmtDay(next.s.starts_at, tz)} · {fmtTime(next.s.starts_at, tz)}{upcoming.length > 1 ? ` · +${upcoming.length - 1} more booked` : ""}</p>
           </div>
-          <ChevronRight />
+          {next.status === "waitlisted" ? <Badge tone="yellow">Waitlist</Badge> : <Badge tone="green">Booked</Badge>}
+        </Link>
+      )}
+
+      <Link href={isMember ? "/app/schedule" : "/app/book"} data-main-action className="flex items-center gap-3 rounded-xl bg-brand text-brand-fg px-4 py-3.5 active:scale-[0.99] transition-transform">
+        <CalendarPlus size={24} aria-hidden />
+        <div className="flex-1">
+          <p className="text-lg font-semibold leading-tight">{isMember ? "Book a class" : "Book an intro"}</p>
+          <p className="text-sm opacity-85">{isMember ? "See this week's schedule" : "Meet a coach, try a workout, no pressure"}</p>
         </div>
+        <ChevronRight aria-hidden />
       </Link>
 
-      <Link href="/app/workout" className="block" data-tour="workout">
-        <Card className="p-4">
-          <div className="flex items-center gap-3">
-            <div className="grid h-11 w-11 place-items-center rounded-xl bg-ink text-white"><Dumbbell size={20} /></div>
-            <div className="flex-1 min-w-0">
-              <p className="font-semibold">Today&apos;s workout{wod?.benchmark ? ` · ${wod.benchmark}` : ""}</p>
-              <p className="text-sm text-muted truncate">{wodPart ? `${sectionLabel(wodPart)}: ${wodPart.body.split("\n").slice(0, 2).join(" · ")}` : "Not posted yet. Log scores and see your PRs here."}</p>
-            </div>
-            <ChevronRight className="text-muted" />
-          </div>
-        </Card>
+      <Link href="/app/workout" className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3" data-tour="workout">
+        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-ink text-white"><Dumbbell size={20} aria-hidden /></div>
+        <div className="flex-1 min-w-0">
+          <p className="font-semibold">Today&apos;s workout{wod?.benchmark ? ` · ${wod.benchmark}` : ""}</p>
+          <p className="text-sm text-muted truncate">{wodPart ? `${sectionLabel(wodPart)}: ${wodPart.body.split("\n").slice(0, 2).join(" · ")}` : "Not posted yet. Log scores and see your PRs here."}</p>
+        </div>
+        <ChevronRight className="text-muted" aria-hidden />
       </Link>
 
       {chals.length > 0 && (
-        <Link href="/app/challenges" className="block" data-testid="home-challenge">
-          <Card className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="grid h-11 w-11 place-items-center rounded-xl bg-amber-100 text-amber-700"><Trophy size={20} /></div>
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold truncate">{chals[0].c.name}</p>
-                <p className="text-sm text-muted truncate">{chals[0].mine ? `You're #${chals[0].rank} with ${chals[0].mine.points} point${chals[0].mine.points === 1 ? "" : "s"}` : chals[0].c.everyone ? "Everyone's in. Come to class to score points." : "Tap to join"}{chals.length > 1 ? ` · +${chals.length - 1} more` : ""}</p>
-              </div>
-              <ChevronRight className="text-muted" />
-            </div>
-          </Card>
+        <Link href="/app/challenges" className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3" data-testid="home-challenge">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-700"><Trophy size={20} aria-hidden /></div>
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold truncate">{chals[0].c.name}</p>
+            <p className="text-sm text-muted truncate">{chals[0].mine ? `You're #${chals[0].rank} with ${chals[0].mine.points} point${chals[0].mine.points === 1 ? "" : "s"}` : chals[0].c.everyone ? "Everyone's in. Come to class to score points." : "Tap to join"}{chals.length > 1 ? ` · +${chals.length - 1} more` : ""}</p>
+          </div>
+          <ChevronRight className="text-muted" aria-hidden />
         </Link>
       )}
 
       {shouts.length > 0 && (
-        <section>
-          <h2 className="font-semibold mb-2">Shout-outs</h2>
-          <Card><ul className="divide-y divide-line">
-            {shouts.map((x, i) => (
-              <li key={i} className="flex items-center gap-3 px-4 py-3">
-                <Avatar name={x.name} src={x.photo} size={32} />
-                <span className="flex-1 text-sm font-medium">{x.text}</span>
-                {x.kind === "birthday" ? <Cake size={18} className="text-pink-500" /> : <PartyPopper size={18} className="text-amber-500" />}
-              </li>
-            ))}
-          </ul></Card>
+        <section aria-label="Shout-outs" className="-mx-4 flex gap-2 overflow-x-auto px-4 scrollbar-none">
+          {shouts.map((x, i) => (
+            <div key={i} className="flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface py-1.5 pl-1.5 pr-3 text-sm font-medium">
+              <Avatar name={x.name} src={x.photo} size={28} />
+              <span className="whitespace-nowrap">{x.text}</span>
+              {x.kind === "birthday" ? <Cake size={16} className="text-pink-500" aria-hidden /> : <PartyPopper size={16} className="text-amber-500" aria-hidden />}
+            </div>
+          ))}
         </section>
       )}
 
-      {lift && (
-        <a href={lift} target="_blank" rel="noreferrer" className="block">
-          <Card className="p-4 flex items-center gap-3">
-            <div className="grid h-11 w-11 place-items-center rounded-xl bg-ink text-white"><Dumbbell size={20} /></div>
-            <div className="flex-1"><p className="font-semibold">Lift Check</p><p className="text-sm text-muted">Film a lift, get instant form feedback</p></div>
-            <ChevronRight className="text-muted" />
-          </Card>
-        </a>
-      )}
+      <nav aria-label="More in the app" className="-mx-4 flex gap-2 overflow-x-auto px-4 scrollbar-none">
+        {quick.map((q) => {
+          const inner = <><q.icon size={18} className="text-brand-strong" aria-hidden /><span className="mt-1 block font-medium">{q.label}</span><span className="block text-xs text-muted">{q.sub}</span></>;
+          return q.external
+            ? <a key={q.label} href={q.href} target="_blank" rel="noreferrer" className="w-32 shrink-0 rounded-xl border border-line bg-surface p-3">{inner}</a>
+            : <Link key={q.label} href={q.href} className="w-32 shrink-0 rounded-xl border border-line bg-surface p-3">{inner}</Link>;
+        })}
+        {nutrition?.coming_soon && (
+          <div className="w-32 shrink-0 rounded-xl border border-line bg-surface p-3">
+            <Salad size={18} className="text-emerald-700" aria-hidden /><span className="mt-1 block font-medium">Nutrition</span><Badge tone="violet">Coming soon</Badge>
+          </div>
+        )}
+      </nav>
 
-      {isMember && storeOn && (
-        <Link href="/app/store" className="block">
-          <Card className="p-4 flex items-center gap-3">
-            <div className="grid h-11 w-11 place-items-center rounded-xl bg-brand-soft text-brand-strong"><ShoppingBag size={20} /></div>
-            <div className="flex-1"><p className="font-semibold">Store</p><p className="text-sm text-muted">Shirts, drinks and gear. Pay at pickup or put it on your account.</p></div>
-            <ChevronRight className="text-muted" />
-          </Card>
-        </Link>
-      )}
-
-      {nutrition?.coming_soon && (
-        <Card className="p-4 flex items-center gap-3">
-          <div className="grid h-11 w-11 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><Salad size={20} /></div>
-          <div className="flex-1"><p className="font-semibold">Nutrition coaching</p><p className="text-sm text-muted">A new nutrition program is on the way.</p></div>
-          <Badge tone="violet">Coming soon</Badge>
-        </Card>
-      )}
-
-      {isMember && me && (
-        <Link href="/app/refer" className="block">
-          <Card className="p-4 flex items-center gap-3">
-            <div className="grid h-11 w-11 place-items-center rounded-xl bg-brand-soft text-brand-strong"><Gift size={20} /></div>
-            <div className="flex-1"><p className="font-semibold">Bring a friend</p><p className="text-sm text-muted">Share your link. You both win when they join.</p></div>
-            <ChevronRight className="text-muted" />
-          </Card>
-        </Link>
-      )}
-
-      <section>
-        <h2 className="font-semibold mb-2">Programs</h2>
-        <div className="grid grid-cols-2 gap-2">
+      <section aria-labelledby="programs-h">
+        <h2 id="programs-h" className="mb-1.5 text-sm font-medium text-muted">Programs</h2>
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 scrollbar-none">
           {programs.map((p) => (
-            <Card key={p.key} className="p-3.5">
-              <p className="font-medium text-sm">{p.name}</p>
-              {p.coming_soon ? <Badge tone="violet" className="mt-1">Coming soon</Badge> : <p className="text-xs text-muted mt-0.5">Available</p>}
-            </Card>
+            <div key={p.key} className="shrink-0 rounded-lg border border-line bg-surface px-3 py-2">
+              <p className="whitespace-nowrap text-sm font-medium">{p.name}</p>
+              {p.coming_soon ? <Badge tone="violet">Coming soon</Badge> : <p className="text-xs text-muted">Available</p>}
+            </div>
           ))}
         </div>
       </section>

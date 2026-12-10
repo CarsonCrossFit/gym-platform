@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ShowMore } from "@/components/show-more";
+import { TaskSections } from "./sections";
 import { requireContext, DESK } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { PageHeader, Card, CardHeader, Avatar, Empty, RiskDot } from "@/components/ui";
@@ -57,9 +59,15 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           <Link href="/admin/tasks?who=all" className={cn("px-3 h-8 rounded-lg inline-flex items-center font-medium", everyone && "bg-ink text-white")}>Everyone</Link>
         </div>} />
       {total === 0 && <Empty icon={<PartyPopper />} title="Nothing left for today" body="New leads, follow-ups, members to check on and failed payments show up here." />}
-      <div className="space-y-6">
+      <TaskSections tabs={[
+        { key: "leads", label: "New leads", count: freshRows.length },
+        { key: "intros", label: "Intros", count: intros?.length ?? 0 },
+        { key: "follow", label: "Follow-ups", count: taskRows.length },
+        { key: "checkon", label: "Check on", count: atRisk.length },
+        { key: "payments", label: "Payments", count: payments.length },
+      ].filter((t) => t.count > 0)}>
         {freshRows.length > 0 && (
-          <Section icon={<UserPlus size={18} />} title="New leads to contact" subtitle="Reach out fast. Leads called in the first 5 minutes book far more often.">
+          <Section k="leads" icon={<UserPlus size={18} />} title="New leads to contact" subtitle="Reach out fast. Leads called in the first 5 minutes book far more often.">
             {freshRows.map((l) => {
               const p = l.people as unknown as P;
               const mins = Math.round((Date.now() - new Date(l.created_at).getTime()) / 60000);
@@ -69,7 +77,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           </Section>
         )}
         {(intros?.length ?? 0) > 0 && (
-          <Section icon={<CalendarClock size={18} />} title="Intros today">
+          <Section k="intros" icon={<CalendarClock size={18} />} title="Intros today">
             {intros!.map((a) => {
               const p = a.people as unknown as P;
               return <Row key={a.id} p={p} href={href(p.id)} why={`Intro at ${fmtTime(a.starts_at, tz)}`} action={<IntroButtons id={a.id} />} />;
@@ -77,7 +85,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           </Section>
         )}
         {taskRows.length > 0 && (
-          <Section icon={<ListChecks size={18} />} title="Follow-ups" subtitle={everyone ? "Everyone's follow-ups due today or overdue" : "Yours and unassigned, due today or overdue"}>
+          <Section k="follow" icon={<ListChecks size={18} />} title="Follow-ups" subtitle={everyone ? "Everyone's follow-ups due today or overdue" : "Yours and unassigned, due today or overdue"}>
             {taskRows.map((t) => {
               const p = t.people as unknown as P;
               const late = !!t.due_at && t.due_at < startToday;
@@ -86,7 +94,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           </Section>
         )}
         {atRisk.length > 0 && (
-          <Section icon={<HeartPulse size={18} />} title="Members to check on" subtitle="Slipping or not coming in, and nobody's reached out in the last week.">
+          <Section k="checkon" icon={<HeartPulse size={18} />} title="Members to check on" subtitle="Slipping or not coming in, and nobody's reached out in the last week.">
             {atRisk.map((p) => (
               <Row key={p.id} p={p} href={`/admin/people/${p.id}`} dot={p.risk}
                 why={p.last_visit_at ? `Last in ${Math.round((Date.now() - new Date(p.last_visit_at).getTime()) / 86400000)} days ago` : "No visits yet"}
@@ -95,7 +103,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           </Section>
         )}
         {payments.length > 0 && (
-          <Section icon={<CreditCard size={18} />} title="Failed payments" subtitle="Their card didn't go through. A friendly call fixes most of these.">
+          <Section k="payments" icon={<CreditCard size={18} />} title="Failed payments" subtitle="Their card didn't go through. A friendly call fixes most of these.">
             {payments.map((m) => {
               const p = m.people as unknown as P;
               const days = m.dunning_started_at ? Math.round((Date.now() - new Date(m.dunning_started_at).getTime()) / 86400000) : null;
@@ -105,31 +113,31 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             })}
           </Section>
         )}
-      </div>
+      </TaskSections>
     </div>
   );
 }
 
-function Section({ icon, title, subtitle, children }: { icon: React.ReactNode; title: string; subtitle?: string; children: React.ReactNode }) {
+function Section({ k, icon, title, subtitle, children }: { k: string; icon: React.ReactNode; title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <Card>
-      <CardHeader title={<span className="inline-flex items-center gap-2">{icon}{title}</span>} subtitle={subtitle} />
-      <ul className="divide-y divide-line">{children}</ul>
+    <Card data-sec={k}>
+      <CardHeader title={<span className="inline-flex items-center gap-2">{icon}{title}</span>} subtitle={subtitle && <span className="max-sm:hidden">{subtitle}</span>} />
+      <ShowMore className="divide-y divide-line" first={5} noun="more">{children}</ShowMore>
     </Card>
   );
 }
 
 function Row({ p, href, why, action, late, dot }: { p: P; href: string; why: string; action: React.ReactNode; late?: boolean; dot?: string }) {
   return (
-    <li className={cn("px-5 py-3 flex flex-wrap items-center gap-3", late && "bg-red-50/60")}>
+    <li className={cn("px-4 sm:px-5 py-2.5 sm:py-3 flex flex-wrap items-center gap-x-3 gap-y-2", late && "bg-red-50/60")}>
       <Avatar name={`${p.first_name} ${p.last_name}`} src={p.photo_url} />
-      <div className="flex-1 min-w-48">
+      <div className="flex-1 min-w-[180px]">
         <Link href={href} className="font-medium hover:underline inline-flex items-center gap-2">{p.first_name} {p.last_name}{dot && <RiskDot risk={dot} />}</Link>
         <p className={cn("text-sm", late ? "text-red-700 font-medium" : "text-muted")}>{late && "Overdue · "}{why}</p>
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {p.phone && <a href={`tel:${p.phone}`} className="size-11 sm:size-9 rounded-lg border border-line-strong inline-flex items-center justify-center hover:bg-subtle" aria-label={`Call ${p.first_name} at ${prettyPhone(p.phone)}`}><Phone size={16} /></a>}
-        {p.phone && <a href={`sms:${p.phone}`} className="size-9 rounded-lg border border-line inline-flex items-center justify-center hover:bg-bg" aria-label={`Text ${p.first_name}`}><MessageSquareText size={16} /></a>}
+        {p.phone && <a href={`sms:${p.phone}`} className="size-11 sm:size-9 rounded-lg border border-line-strong inline-flex items-center justify-center hover:bg-bg" aria-label={`Text ${p.first_name}`}><MessageSquareText size={16} /></a>}
         {action}
       </div>
     </li>

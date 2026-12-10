@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useBackToClose } from "@/lib/use-back-close";
 import { Button, Input, Badge, Avatar } from "@/components/ui";
 import { Result } from "@/components/form-bits";
 import { money, cn } from "@/lib/utils";
@@ -17,6 +18,7 @@ export function Pos({ products, today, stripe, tabOn, isAdmin }: { products: Pro
   const router = useRouter();
   const [cat, setCat] = useState<string>("all");
   const [pick, setPick] = useState<Product | null>(null);
+  useBackToClose(!!pick, () => setPick(null));
   const [cart, setCart] = useState<Line[]>([]);
   const [who, setWho] = useState<Who>(null);
   const [state, setState] = useState<{ error?: string; ok?: string } | null>(null);
@@ -40,12 +42,20 @@ export function Pos({ products, today, stripe, tabOn, isAdmin }: { products: Pro
   const qty = (id: string, d: number) => setCart((c) => c.flatMap((l) => (l.variant !== id ? [l] : l.qty + d <= 0 ? [] : [{ ...l, qty: l.qty + d }])));
   const over = cart.find((l) => l.stock != null && l.qty > l.stock);
 
-  const pay = (method: string) => start(async () => {
-    const r = await sell(cart.map((l) => ({ variant: l.variant, qty: l.qty })), who?.id ?? null, method);
-    if (r.checkoutUrl) { window.location.href = r.checkoutUrl; return; }
-    setState(r);
-    if (r.ok) { setCart([]); setWho(null); router.refresh(); }
-  });
+  // one sale per tap: a fast double tap can't charge twice
+  const paying = useRef(false);
+  const pay = (method: string) => {
+    if (paying.current) return;
+    paying.current = true;
+    start(async () => {
+      try {
+        const r = await sell(cart.map((l) => ({ variant: l.variant, qty: l.qty })), who?.id ?? null, method);
+        if (r.checkoutUrl) { window.location.href = r.checkoutUrl; return; }
+        setState(r);
+        if (r.ok) { setCart([]); setWho(null); router.refresh(); }
+      } finally { paying.current = false; }
+    });
+  };
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_380px] items-start">

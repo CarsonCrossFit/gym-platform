@@ -1,5 +1,6 @@
 import { requireContext, ADMIN } from "@/lib/context";
-import { Card, CardHeader, Badge } from "@/components/ui";
+import { Card, Badge } from "@/components/ui";
+import { PhoneFold } from "@/components/phone-fold";
 import { siteUrl } from "@/lib/site";
 import { membersWithoutLogin } from "@/lib/member-access";
 import { GoLiveTabs } from "../tabs";
@@ -27,8 +28,7 @@ export default async function LaunchKitPage() {
         <p className="text-sm text-muted">Everything to tell members about the new app, in the order to do it. Send it a few days before the switch date, together with (or just after) the card links.</p>
       </Card>
 
-      <Card>
-        <CardHeader title="1. Let every member sign in" subtitle="Creates a login for each current member with an email. Nothing is emailed; they sign in with &quot;Email me a link&quot; when they get your announcement." />
+      <PhoneFold header title="1. Let every member sign in" subtitle="Creates a login for each current member with an email. Nothing is emailed; they sign in with &quot;Email me a link&quot; when they get your announcement." defaultOpen>
         <div className="px-5 pb-5 flex flex-wrap items-center gap-4">
           {noLogin === 0 ? <Badge tone="green">Every current member can sign in</Badge> : (
             <>
@@ -37,10 +37,9 @@ export default async function LaunchKitPage() {
             </>
           )}
         </div>
-      </Card>
+      </PhoneFold>
 
-      <Card>
-        <CardHeader title="2. Announce it" subtitle="Ready to send. Make a draft campaign to all current members, check it, and send it from Marketing. Or copy the text." />
+      <PhoneFold header title="2. Announce it" subtitle="Ready to send. Make a draft campaign to all current members, check it, and send it from Marketing. Or copy the text.">
         <div className="px-5 pb-5 space-y-4">
           <div className="flex flex-wrap gap-3">
             <Run action={draftLaunchCampaign.bind(null, "email")} label="Make the email campaign" testId="launch-email-draft" />
@@ -50,18 +49,16 @@ export default async function LaunchKitPage() {
           <CopyText title="Text message" text={show(t.text)} />
           <p className="text-xs text-muted">Shown here with a sample name. Campaigns fill in each member&apos;s own first name and the app link. Texts only go to members who agreed to texts.</p>
         </div>
-      </Card>
+      </PhoneFold>
 
-      <Card>
-        <CardHeader title="3. Print the QR poster" subtitle="For the front desk, the whiteboard and the door. Members scan it to open the app." />
+      <PhoneFold header title="3. Print the QR poster" subtitle="For the front desk, the whiteboard and the door. Members scan it to open the app.">
         <div className="px-5 pb-5 flex flex-wrap items-center gap-3">
           <a href="/api/golive/poster" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-line-strong bg-surface text-ink font-medium hover:bg-subtle px-4 h-11" data-testid="poster-link"><FileDown size={18} />Open the poster (PDF)</a>
           <span className="text-sm text-muted">Letter size, in your brand color.</span>
         </div>
-      </Card>
+      </PhoneFold>
 
-      <Card>
-        <CardHeader title="Install steps (for the front desk)" />
+      <PhoneFold header title="Install steps (for the front desk)">
         <div className="px-5 pb-5 grid sm:grid-cols-2 gap-4 text-sm">
           <div className="rounded-lg bg-subtle p-4 space-y-2">
             <p className="font-semibold inline-flex items-center gap-2"><Smartphone size={16} />iPhone (Safari)</p>
@@ -82,10 +79,9 @@ export default async function LaunchKitPage() {
             </ol>
           </div>
         </div>
-      </Card>
+      </PhoneFold>
 
-      <Card>
-        <CardHeader title="FAQ" subtitle="For the front desk, or paste it into an email or your website." />
+      <PhoneFold header title="FAQ" subtitle="For the front desk, or paste it into an email or your website.">
         <div className="px-5 pb-5 space-y-4">
           <dl className="space-y-3 text-sm">
             {FAQ.map((f) => (
@@ -94,7 +90,7 @@ export default async function LaunchKitPage() {
           </dl>
           <CopyText title="Copy the whole FAQ" text={faqText} />
         </div>
-      </Card>
+      </PhoneFold>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireContext, ADMIN } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Card, CardHeader, PageHeader, Avatar, Badge, Notice } from "@/components/ui";
+import { PhoneFold } from "@/components/phone-fold";
 import { SetCrumb } from "@/components/breadcrumbs";
 import { money } from "@/lib/utils";
 import { localDate, fmtYmd, addDays } from "@/lib/time";
@@ -43,10 +44,9 @@ export default async function StaffProfile({ params }: { params: Promise<{ perso
         subtitle={[login.data ? login.data.role.replace("_", " ") : "No login yet", person.email].filter(Boolean).join(" · ")}
         actions={<Link href={`/admin/people/${personId}`} className="text-sm font-medium text-brand-strong">Open their member profile</Link>} />
 
-      <Card><CardHeader title="Profile & availability" /><ProfileForm personId={personId} p={{ title: p.title, employment: p.employment, payroll_id: p.payroll_id, is_active: p.is_active, availability: (p.availability ?? {}) as Record<string, string> }} /></Card>
+      <PhoneFold header title="Profile & availability"><ProfileForm personId={personId} p={{ title: p.title, employment: p.employment, payroll_id: p.payroll_id, is_active: p.is_active, availability: (p.availability ?? {}) as Record<string, string> }} /></PhoneFold>
 
-      <Card>
-        <CardHeader title="Certifications" subtitle="They get a reminder 30 days before one expires and again when it does; so do you." />
+      <PhoneFold header title="Certifications" subtitle="They get a reminder 30 days before one expires and again when it does; so do you.">
         <ul className="divide-y divide-line border-t border-line mb-4">
           {(certs.data ?? []).length === 0 && <li className="px-5 py-3 text-sm text-muted">None on file yet.</li>}
           {(certs.data ?? []).map((c) => {
@@ -61,11 +61,10 @@ export default async function StaffProfile({ params }: { params: Promise<{ perso
           })}
         </ul>
         <CertForm personId={personId} />
-      </Card>
+      </PhoneFold>
 
       {seesPay ? (
-        <Card>
-          <CardHeader title="Pay rates" subtitle="A new rate with a later start date takes over from that day; past pay periods keep the old rate." />
+        <PhoneFold header title="Pay rates" subtitle="A new rate with a later start date takes over from that day; past pay periods keep the old rate.">
           <ul className="divide-y divide-line border-t border-line mb-4">
             {(rates.data ?? []).length === 0 && <li className="px-5 py-3 text-sm text-muted">No rates yet. Their classes are counted but not priced until you add one.</li>}
             {(rates.data ?? []).map((r) => (
@@ -77,14 +76,13 @@ export default async function StaffProfile({ params }: { params: Promise<{ perso
             ))}
           </ul>
           <RateForm personId={personId} today={today} />
-        </Card>
+        </PhoneFold>
       ) : (
         <Notice tone="blue" title="Pay rates are hidden">The owner can let managers see staff pay in Staff &gt; Pay settings.</Notice>
       )}
 
-      <Card>
-        <CardHeader title="Hours, last 30 days" subtitle={mine && seesPay ? `This pay period so far: ${hoursLabel(mine.minutes)} · ${money(mine.amount_cents ?? 0)}` : undefined}
-          action={<Link href="/admin/staff?tab=payroll" className="text-sm font-medium text-brand-strong">Payroll</Link>} />
+      <PhoneFold header title="Hours, last 30 days" subtitle={mine && seesPay ? `This pay period so far: ${hoursLabel(mine.minutes)} · ${money(mine.amount_cents ?? 0)}` : undefined}
+          action={<Link href="/admin/staff?tab=payroll" className="text-sm font-medium text-brand-strong">Payroll</Link>}>
         <ul className="divide-y divide-line border-t border-line">
           {(entries.data ?? []).length === 0 && <li className="px-5 py-3 text-sm text-muted">No hours in the last 30 days.</li>}
           {(entries.data ?? []).map((e) => (
@@ -97,7 +95,7 @@ export default async function StaffProfile({ params }: { params: Promise<{ perso
             </li>
           ))}
         </ul>
-      </Card>
+      </PhoneFold>
     </div>
   );
 }

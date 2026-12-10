@@ -1,5 +1,6 @@
 import { supabaseServer } from "@/lib/supabase/server";
-import { Card, CardHeader, PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
+import { PhoneFold } from "@/components/phone-fold";
 import { PlanForm, type PlanRow } from "../forms";
 
 export const dynamic = "force-dynamic";
@@ -13,9 +14,9 @@ export default async function PlatformPlans() {
     <div className="space-y-5">
       <PageHeader title="Plans" subtitle="What gyms pay for the software and what each plan includes. The prices are placeholders until you set them. Gyms already on a plan see changes right away." />
       {plans.map((p) => (
-        <Card key={p.key}><CardHeader title={p.name} subtitle={p.is_public ? "On the pricing page" : "Hidden (special deals only)"} /><div className="px-5 pb-5"><PlanForm plan={p} /></div></Card>
+        <PhoneFold key={p.key} header title={p.name} summary={p.is_public ? "On the pricing page" : "Hidden (special deals only)"} subtitle={p.is_public ? "On the pricing page" : "Hidden (special deals only)"}><div className="px-5 pb-5 max-sm:px-4 max-sm:pt-3"><PlanForm plan={p} /></div></PhoneFold>
       ))}
-      <Card><CardHeader title="Add a plan" /><div className="px-5 pb-5"><PlanForm plan={blank} isNew /></div></Card>
+      <PhoneFold header title="Add a plan"><div className="px-5 pb-5 max-sm:px-4 max-sm:pt-3"><PlanForm plan={blank} isNew /></div></PhoneFold>
     </div>
   );
 }

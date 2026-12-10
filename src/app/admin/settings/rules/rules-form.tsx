@@ -1,7 +1,7 @@
 "use client";
 import { useActionState } from "react";
 import { Card, CardHeader, Input, Toggle } from "@/components/ui";
-import { SubmitButton, Result } from "@/components/form-bits";
+import { SubmitButton, Result, FormActions } from "@/components/form-bits";
 import { saveRules } from "../actions";
 import type { Rules } from "@/lib/types";
 
@@ -65,7 +65,7 @@ export function RulesForm({ rules: r }: { rules: Rules }) {
           </div>
         </div>
       </Card>
-      <div className="flex items-center gap-3"><SubmitButton>Save rules</SubmitButton><Result state={state} /></div>
+      <FormActions state={state}><SubmitButton>Save rules</SubmitButton></FormActions>
     </form>
   );
 }

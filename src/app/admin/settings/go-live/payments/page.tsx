@@ -1,5 +1,6 @@
 import { requireContext, ADMIN } from "@/lib/context";
 import { Card, CardHeader, Badge, Notice } from "@/components/ui";
+import { PhoneFold } from "@/components/phone-fold";
 import { StatCard } from "@/components/stat-card";
 import { switchProgress, type SwitchStatus } from "@/lib/billing-switch";
 import { cardsReady } from "@/lib/stripe";
@@ -35,8 +36,7 @@ export default async function PaymentsPage() {
     <div className="space-y-5">
       <GoLiveTabs active="payments" />
 
-      <Card>
-        <CardHeader title="How moving payments works" subtitle="Members keep their plan, price and billing day. Nobody is charged twice." />
+      <PhoneFold header title="How moving payments works" subtitle="Members keep their plan, price and billing day. Nobody is charged twice.">
         <div className="px-5 pb-5 space-y-4 text-sm">
           <p>Kilo takes card payments through <b>Stripe</b>, so your members&apos; cards already sit in a Stripe account Kilo set up for you. This app uses its own Stripe account. There are two ways to get members paying here:</p>
           <details open className="rounded-xl border border-line bg-bg">
@@ -62,7 +62,7 @@ export default async function PaymentsPage() {
           </details>
           <p><b>Either way:</b> pick a switch date at the start of a billing cycle (the 1st is easiest). Kilo bills everything due before it; this app bills everything from it on, on each member&apos;s usual day. Then stop auto-billing in Kilo from that date. Kilo support can tell you the quickest way to do that for everyone at once.</p>
         </div>
-      </Card>
+      </PhoneFold>
 
       {!stripeOn && <Notice tone="yellow" title="Card payments aren't connected yet">You can pick the date and build the list now. Moving cards needs Stripe (Settings &gt; Connections).</Notice>}
       {kiloOffSoon && open > 0 && <Notice tone="red" title={`The switch date is ${md(p.switchDate)}`}>{open} membership{open === 1 ? " hasn't" : "s haven't"} moved yet. If Kilo stops billing on the switch date, they won&apos;t be charged anywhere until they add a card here. Send reminders, or take cards at the desk.</Notice>}

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useBackToClose, leaveOnLinkClick, leaveSheetTo } from "@/lib/use-back-close";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   House, Users, Target, CalendarDays, CreditCard, MessageSquare, Megaphone, ShoppingBag, IdCard, BarChart3, Settings,
@@ -59,6 +60,7 @@ export function AdminShell({ gymName, logo, role, userName, children, locked = [
   const router = useRouter();
   const [drawerAt, setDrawerAt] = useState<string | null>(null);
   const drawer = drawerAt === path; // closes by itself when the page changes
+  useBackToClose(drawer, () => setDrawerAt(null));
   const [collapsed, setCollapsed] = useCollapsed();
   const [palette, setPalette] = useState(false);
   const [menu, setMenu] = useState<null | "new" | "alerts" | "me">(null);
@@ -134,7 +136,7 @@ export function AdminShell({ gymName, logo, role, userName, children, locked = [
 
       {/* phone / tablet drawer */}
       {drawer && (
-        <div className="lg:hidden fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label="Menu">
+        <div className="lg:hidden fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label="Menu" onClickCapture={leaveOnLinkClick(router)}>
           <div className="sheet-panel w-72 max-w-[85vw] bg-subtle border-r border-line py-4 flex flex-col pt-safe shadow-[var(--shadow-float)]">
             <div className="flex items-center justify-between px-5 mb-4">
               <div className="flex items-center gap-3 min-w-0">
@@ -151,18 +153,18 @@ export function AdminShell({ gymName, logo, role, userName, children, locked = [
       )}
 
       <header className="sticky top-0 z-30 bg-bg/90 backdrop-blur border-b border-line pt-safe">
-        <div className="flex items-center gap-2 px-3 sm:px-4 lg:px-8 h-14">
-          <button type="button" className="lg:hidden grid h-11 w-11 place-items-center rounded-lg hover:bg-black/5" onClick={() => setDrawerAt(path)} aria-label="Open menu"><Menu size={22} /></button>
+        <div className="flex items-center gap-2 px-3 sm:px-4 lg:px-8 min-h-14">
+          <button type="button" className="lg:hidden grid size-[44px] shrink-0 place-items-center rounded-lg hover:bg-black/5" onClick={() => setDrawerAt(path)} aria-label="Open menu"><Menu size={22} /></button>
           <button type="button" onClick={() => setPalette(true)} aria-label="Search people, pages and actions" data-testid="open-search"
             className="flex min-w-0 flex-1 max-w-xl items-center gap-2 h-11 sm:h-10 rounded-lg border border-line-strong bg-surface px-3 text-left text-muted hover:border-zinc-400">
             <Search size={18} className="shrink-0" aria-hidden />
             <span className="truncate text-base sm:text-sm">Search<span className="hidden sm:inline"> people, pages and actions</span></span>
             <kbd className="ml-auto hidden md:inline rounded border border-line px-1.5 py-0.5 text-xs">Ctrl K</kbd>
           </button>
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             <Popover open={menu === "new"} onClose={() => setMenu(null)} label="New" align="right"
               trigger={<button type="button" onClick={() => setMenu(menu === "new" ? null : "new")} aria-haspopup="menu" aria-expanded={menu === "new"} data-testid="new-menu"
-                className="inline-flex h-11 sm:h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink hover:bg-subtle"><Plus size={18} aria-hidden /><span className="hidden sm:inline">New</span><span className="sr-only sm:hidden">New</span></button>}>
+                className="inline-flex h-[44px] sm:h-[40px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-surface px-[12px] text-sm font-medium text-ink hover:bg-subtle"><Plus size={18} aria-hidden /><span className="hidden sm:inline">New</span><span className="sr-only sm:hidden">New</span></button>}>
               {NEW_ITEMS.map(({ label, href, icon: Icon }) => (
                 <Link key={href} href={href} role="menuitem" onClick={() => setMenu(null)} className="flex items-center gap-3 rounded-md px-3 h-11 sm:h-9 text-sm hover:bg-subtle">
                   <Icon size={18} className="text-muted" aria-hidden />{label}
@@ -172,8 +174,8 @@ export function AdminShell({ gymName, logo, role, userName, children, locked = [
             </Popover>
             <Popover open={menu === "alerts"} onClose={() => setMenu(null)} label="Notifications" align="right" wide
               trigger={<button type="button" onClick={() => setMenu(menu === "alerts" ? null : "alerts")} aria-label={alertCount ? `Notifications, ${alertCount} new` : "Notifications"} aria-expanded={menu === "alerts"}
-                className="relative grid h-11 w-11 sm:h-10 sm:w-10 place-items-center rounded-lg hover:bg-black/5"><Bell size={20} aria-hidden />
-                {alertCount > 0 && <span className="absolute right-1.5 top-1.5 min-w-4 h-4 rounded-full bg-brand px-1 text-xs leading-4 font-medium text-brand-fg tabular-nums" aria-hidden>{alertCount > 99 ? "99+" : alertCount}</span>}
+                className="relative grid size-[44px] sm:size-[40px] place-items-center rounded-lg hover:bg-black/5"><Bell size={20} aria-hidden />
+                {alertCount > 0 && <span className="absolute right-1.5 top-1.5 min-w-[16px] h-[16px] rounded-full bg-brand px-[4px] text-[11px] leading-[16px] font-medium text-brand-fg tabular-nums" aria-hidden>{alertCount > 99 ? "99+" : alertCount}</span>}
               </button>}>
               <AlertRow href="/admin/tasks" icon={ListChecks} n={alerts?.tasks ?? 0} one="task due today" many="tasks due today" onGo={() => setMenu(null)} />
               <AlertRow href="/admin/messages?f=unread" icon={MessageSquare} n={alerts?.unread ?? 0} one="unread conversation" many="unread conversations" onGo={() => setMenu(null)} />
@@ -182,8 +184,8 @@ export function AdminShell({ gymName, logo, role, userName, children, locked = [
             </Popover>
             <Popover open={menu === "me"} onClose={() => setMenu(null)} label="Your account" align="right"
               trigger={<button type="button" onClick={() => setMenu(menu === "me" ? null : "me")} aria-label="Your account" aria-expanded={menu === "me"}
-                className="grid h-11 w-11 sm:h-10 sm:w-10 place-items-center rounded-lg hover:bg-black/5">
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-ink text-xs font-medium text-white">{userName.split(/\s+/).map((s) => s[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "?"}</span>
+                className="grid size-[44px] sm:size-[40px] place-items-center rounded-lg hover:bg-black/5">
+                <span className="grid size-[32px] place-items-center rounded-full bg-ink text-[12px] font-medium text-white">{userName.split(/\s+/).map((s) => s[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "?"}</span>
               </button>}>
               <div className="px-3 py-2 border-b border-line mb-1">
                 <p className="text-sm font-medium truncate">{userName}</p>
@@ -196,7 +198,7 @@ export function AdminShell({ gymName, logo, role, userName, children, locked = [
         </div>
       </header>
       <main className="px-4 lg:px-8 py-5 lg:py-7 max-w-[1400px]"><CrumbProvider>{banner}<Breadcrumbs className="mb-3" />{children}</CrumbProvider></main>
-      {palette && <CommandPalette role={role} onClose={() => setPalette(false)} go={(href) => { setPalette(false); router.push(href); }} />}
+      {palette && <CommandPalette role={role} onClose={() => setPalette(false)} go={(href) => { leaveSheetTo(router, href); setPalette(false); }} />}
     </div>
   );
 }
@@ -214,6 +216,8 @@ function AlertRow({ href, icon: Icon, n, one, many, onGo }: { href: string; icon
 /** A small floating menu under a top-bar button. Closes on outside click or Esc. */
 function Popover({ open, onClose, trigger, children, label, align = "left", wide }: { open: boolean; onClose: () => void; trigger: React.ReactNode; children: React.ReactNode; label: string; align?: "left" | "right"; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  useBackToClose(open, onClose);
   useEffect(() => {
     if (!open) return;
     const down = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
@@ -224,7 +228,7 @@ function Popover({ open, onClose, trigger, children, label, align = "left", wide
     <div ref={ref} className="relative">
       {trigger}
       {open && (
-        <div role="menu" aria-label={label} className={cn("pop absolute top-full mt-2 z-40 rounded-lg border border-line bg-surface p-1 shadow-[var(--shadow-float)]", wide ? "w-72" : "w-56", align === "right" ? "right-0" : "left-0")}>
+        <div role="menu" aria-label={label} onClickCapture={leaveOnLinkClick(router)} className={cn("pop absolute top-full mt-2 z-40 rounded-lg border border-line bg-surface p-1 shadow-[var(--shadow-float)]", wide ? "w-72" : "w-56", align === "right" ? "right-0" : "left-0")}>
           {children}
         </div>
       )}
@@ -248,6 +252,7 @@ type Row = { key: string; group: "People" | "Pages" | "Actions"; label: string; 
 /** Ctrl/Cmd K: find any person, page or action. Arrow keys + Enter, Esc to close. */
 function CommandPalette({ role, onClose, go }: { role: Role; onClose: () => void; go: (href: string) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  useBackToClose(true, onClose);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
   const [idx, setIdx] = useState(0);

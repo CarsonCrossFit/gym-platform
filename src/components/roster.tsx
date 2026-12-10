@@ -1,4 +1,5 @@
 "use client";
+import { buzz } from "@/components/phone-helpers";
 import { useState, useTransition, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -9,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { Check, UserPlus, Loader2, MoreHorizontal, Search } from "lucide-react";
 import type { RosterRow } from "@/lib/roster";
 
+const TONE: Record<string, string> = { red: "text-red-700", yellow: "text-amber-700", green: "text-emerald-700", blue: "text-blue-700", violet: "text-violet-700", gray: "text-muted", pink: "text-pink-700", outline: "text-muted" };
 const STATUS: Record<string, { label: string; tone: "green" | "gray" | "red" | "yellow" | "blue" }> = {
   attended: { label: "Checked in", tone: "green" }, booked: { label: "Booked", tone: "blue" }, waitlisted: { label: "Waitlist", tone: "yellow" },
   no_show: { label: "No-show", tone: "red" }, late_cancelled: { label: "Late cancel", tone: "yellow" }, cancelled: { label: "Cancelled", tone: "gray" },
@@ -30,31 +32,35 @@ export function Roster({ sessionId, rows, profileBase, canWaive, started }: { se
   const gone = rows.filter((r) => ["cancelled", "late_cancelled"].includes(r.status));
 
   const toggle = (r: RosterRow) => {
+    if (busy === r.booking_id) return; // a quick second tap doesn't undo the first
     setBusy(r.booking_id); setMsg(null);
     start(async () => {
       const res = r.status === "attended" ? await undoCheckIn(r.booking_id) : await checkIn(r.person_id, sessionId, "coach");
-      if (!res.ok) setMsg(res);
+      if (!res.ok) setMsg(res); else if (r.status !== "attended") buzz();
       setBusy(null); router.refresh();
     });
   };
 
   const Row = ({ r }: { r: RosterRow }) => (
-    <li className="flex items-center gap-3 px-4 py-2.5">
-      <Link href={`${profileBase}/${r.person_id}`} className="shrink-0"><Avatar name={r.name} src={r.photo} size={44} /></Link>
+    // one compact row (about 48px), so a class of 12 fits on one phone screen; flags are one line of colored words
+    <li className="flex items-center gap-2.5 pl-3 pr-1.5 py-px min-h-[46px]">
+      <Link href={`${profileBase}/${r.person_id}`} className="shrink-0 min-h-0" tabIndex={-1} aria-hidden><Avatar name={r.name} src={r.photo} size={32} /></Link>
       <div className="flex-1 min-w-0">
-        <Link href={`${profileBase}/${r.person_id}`} className="font-medium leading-tight block truncate">{r.name}</Link>
-        <div className="mt-1 flex flex-wrap gap-1">
-          {r.status !== "booked" && r.status !== "attended" && <Badge tone={STATUS[r.status]?.tone}>{r.position ? `#${r.position} on waitlist` : STATUS[r.status]?.label}</Badge>}
-          {r.flags.slice(0, 4).map((f) => <Badge key={f.label} tone={f.tone}>{f.label}</Badge>)}
-        </div>
+        <Link href={`${profileBase}/${r.person_id}`} className="font-medium leading-5 block truncate min-h-0">{r.name}</Link>
+        {(r.flags.length > 0 || (r.status !== "booked" && r.status !== "attended")) && (
+          <p className="truncate text-xs leading-4">
+            {r.status !== "booked" && r.status !== "attended" && <span className={TONE[STATUS[r.status]?.tone ?? "gray"]}>{r.position ? `#${r.position} on waitlist` : STATUS[r.status]?.label}{r.flags.length ? " · " : ""}</span>}
+            {r.flags.slice(0, 4).map((f, i) => <span key={f.label} className={TONE[f.tone] ?? "text-muted"}>{i ? " · " : ""}{f.label}</span>)}
+          </p>
+        )}
       </div>
-      <button type="button" onClick={() => setMenu(r)} className="h-11 w-11 -mx-1 grid place-items-center rounded-lg text-muted hover:bg-black/5" aria-label={`More for ${r.name}`}><MoreHorizontal size={18} /></button>
+      <button type="button" onClick={() => setMenu(r)} className="h-11 w-11 shrink-0 grid place-items-center rounded-lg text-muted hover:bg-black/5" aria-label={`More for ${r.name}`}><MoreHorizontal size={18} /></button>
       {["booked", "attended", "no_show"].includes(r.status) && (
         <button onClick={() => toggle(r)} disabled={busy === r.booking_id} aria-pressed={r.status === "attended"}
           aria-label={r.status === "attended" ? `Undo check-in for ${r.name}` : `Check in ${r.name}`}
-          className={cn("h-12 w-12 shrink-0 rounded-full border-2 grid place-items-center transition active:scale-95",
+          className={cn("h-11 w-11 shrink-0 rounded-full border-2 grid place-items-center transition active:scale-95",
             r.status === "attended" ? "bg-emerald-500 border-emerald-500 text-white" : "border-zinc-300 text-transparent hover:border-emerald-400")}>
-          {busy === r.booking_id ? <Loader2 size={20} className="animate-spin text-muted" /> : <Check size={22} strokeWidth={3} />}
+          {busy === r.booking_id ? <Loader2 size={20} className="animate-spin text-muted" /> : <Check size={20} strokeWidth={3} />}
         </button>
       )}
     </li>
@@ -64,7 +70,7 @@ export function Roster({ sessionId, rows, profileBase, canWaive, started }: { se
     <div className="space-y-4">
       {msg && !msg.ok && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">{msg.message}</div>}
       <div className="rounded-[var(--radius-card)] border border-line bg-surface">
-        <div className="px-4 pt-3 pb-1 flex items-center justify-between">
+        <div className="pl-3 pr-1.5 py-px flex items-center justify-between border-b border-line">
           <p className="font-semibold">In class <span className="text-muted font-normal">· {active.filter((r) => r.status === "attended").length} of {active.length} checked in</span></p>
           <Button size="sm" variant="outline" onClick={() => setAdding(true)}><UserPlus size={14} />Add</Button>
         </div>

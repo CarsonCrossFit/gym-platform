@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Dialog } from "@/components/dialog";
 import { Button, Input, Select, Field, Toggle, Textarea, Badge, Card } from "@/components/ui";
-import { SubmitButton, Result } from "@/components/form-bits";
+import { SubmitButton, Result, FormActions } from "@/components/form-bits";
 import { parseTimes, hhmmLabel, DAY_SHORT } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { addTemplates, updateTemplate, endTemplate, addOneOff, addClosure, removeClosure, coverSub, saveResource, copyDay } from "./actions";
@@ -98,7 +98,7 @@ function AddWeekly({ programs, coaches, today }: { programs: Program[]; coaches:
       <AgeFields />
       <Field label="Coach"><CoachPicker coaches={coaches} /></Field>
       <Field label="Starts on"><Input name="starts_on" type="date" defaultValue={today} /></Field>
-      <div className="flex items-center gap-3"><SubmitButton>Add classes</SubmitButton><Result state={state} /></div>
+      <FormActions state={state}><SubmitButton>Add classes</SubmitButton></FormActions>
     </form>
   );
 }
@@ -122,7 +122,7 @@ function OneOff({ programs, coaches, today }: { programs: Program[]; coaches: Co
       <AgeFields />
       <Field label="Coach"><CoachPicker coaches={coaches} /></Field>
       <Field label="Note for members (optional)"><Input name="note" placeholder="Bring a friend!" /></Field>
-      <div className="flex items-center gap-3"><SubmitButton>Add class</SubmitButton><Result state={state} /></div>
+      <FormActions state={state}><SubmitButton>Add class</SubmitButton></FormActions>
     </form>
   );
 }
@@ -134,7 +134,7 @@ function Closure({ today }: { today: string }) {
       <p className="text-sm text-muted">Every class that day is cancelled. Everyone booked gets a text, push and email, and pack credits go back.</p>
       <Field label="Date"><Input name="day" type="date" defaultValue={today} required /></Field>
       <Field label="Reason (members see this)"><Input name="reason" placeholder="Christmas Day" required /></Field>
-      <div className="flex items-center gap-3"><SubmitButton variant="danger">Close and notify</SubmitButton><Result state={state} /></div>
+      <FormActions state={state}><SubmitButton variant="danger">Close and notify</SubmitButton></FormActions>
     </form>
   );
 }
@@ -285,7 +285,7 @@ export function ResourceEditor({ r, coaches, isAdmin }: { r: Res | null; coaches
             )}
             <Toggle name="is_active" defaultChecked={r?.is_active ?? true} label="Members can book this" />
           </fieldset>
-          {isAdmin && <div className="flex items-center gap-3"><SubmitButton>Save</SubmitButton><Result state={state} /></div>}
+          {isAdmin && <FormActions state={state}><SubmitButton>Save</SubmitButton></FormActions>}
         </form>
       )}
     </Card>

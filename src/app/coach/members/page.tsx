@@ -5,6 +5,7 @@ import { Card, Avatar, Badge, RiskDot } from "@/components/ui";
 import { relDays } from "@/lib/utils";
 import { memberFlags } from "@/lib/flags";
 import { Search } from "lucide-react";
+import { ShowMore } from "@/components/show-more";
 
 export default async function CoachMembers({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const ctx = await requireContext(STAFF);
@@ -25,7 +26,7 @@ export default async function CoachMembers({ searchParams }: { searchParams: Pro
         <input name="q" defaultValue={q} placeholder="Search by name" className="w-full h-12 rounded-lg border border-line bg-surface pl-11 pr-4 text-[16px] focus:outline-none focus:ring-4 ring-brand focus:border-brand" />
       </form>
       <Card>
-        <ul className="divide-y divide-line">
+        <ShowMore className="divide-y divide-line" first={12} step={25} noun="people">
           {(people ?? []).map((p) => (
             <li key={p.id}>
               <Link href={`/coach/members/${p.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-bg">
@@ -39,7 +40,7 @@ export default async function CoachMembers({ searchParams }: { searchParams: Pro
             </li>
           ))}
           {!people?.length && <li className="p-4 text-sm text-muted">No one found.</li>}
-        </ul>
+        </ShowMore>
       </Card>
     </div>
   );

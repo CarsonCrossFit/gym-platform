@@ -1,5 +1,6 @@
 import { requireContext, ADMIN } from "@/lib/context";
 import { Card, CardHeader, Badge } from "@/components/ui";
+import { PhoneFold } from "@/components/phone-fold";
 import { serviceChecks, type Check } from "@/lib/monitor";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { fmtDate, fmtDateTime, plainDates } from "@/lib/utils";
@@ -57,8 +58,7 @@ export default async function StatusPage() {
       </Card>
 
       {isOwner && (
-        <Card>
-          <CardHeader title="Alerts and the weekly email" subtitle="Error alerts go to the owner's email straight away (at most once an hour per error). The health email goes out every Monday morning." />
+        <PhoneFold header title="Alerts and the weekly email" subtitle="Error alerts go to the owner's email straight away (at most once an hour per error). The health email goes out every Monday morning.">
           <div className="px-5 pb-5 flex flex-wrap gap-4">
             <Run action={sendTestAlert} label="Send a test alert" testId="test-alert" />
             <Run action={sendTestHealth} label="Send this week's health email now" testId="test-health" />
@@ -73,11 +73,10 @@ export default async function StatusPage() {
               ))}
             </ul>
           )}
-        </Card>
+        </PhoneFold>
       )}
 
-      <Card>
-        <CardHeader title="Nightly jobs" />
+      <PhoneFold header title="Nightly jobs">
         {!runs?.length ? <p className="px-5 pb-5 text-sm text-muted">No runs recorded yet. They run every night at about 4 AM Pacific.</p> : (
           <ul className="divide-y divide-line">
             {runs.map((r) => (
@@ -91,10 +90,9 @@ export default async function StatusPage() {
             ))}
           </ul>
         )}
-      </Card>
+      </PhoneFold>
 
-      {isOwner && <Card>
-        <CardHeader title="Recent errors" subtitle="Grouped: the same error counts up instead of repeating." action={isOwner && errors?.length ? <Run action={clearErrors} label="Clear list" size="sm" /> : undefined} />
+      {isOwner && <PhoneFold header title="Recent errors" subtitle="Grouped: the same error counts up instead of repeating." action={isOwner && errors?.length ? <Run action={clearErrors} label="Clear list" size="sm" /> : undefined}>
         {!errors?.length ? <p className="px-5 pb-5 text-sm text-muted">No errors recorded.</p> : (
           <ul className="divide-y divide-line" data-testid="error-list">
             {errors.map((e) => (
@@ -105,7 +103,7 @@ export default async function StatusPage() {
             ))}
           </ul>
         )}
-      </Card>}
+      </PhoneFold>}
     </div>
   );
 }

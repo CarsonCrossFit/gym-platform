@@ -1,7 +1,8 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, ExternalLink, Loader2, Check } from "lucide-react";
+import { Copy, ExternalLink, Loader2, Check, ChevronDown } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Button, Card, Field, Input, Select, Textarea } from "@/components/ui";
 import { savePage, type PageDraft } from "../../actions";
 import { Switch } from "../../client";
@@ -17,6 +18,7 @@ export function PageEditor({ id, gymSlug, base, events, initial }: {
   const [slugTouched, setSlugTouched] = useState(!!initial.slug);
   const [res, setRes] = useState<{ error?: string; ok?: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [more, setMore] = useState(false);
   const [pending, start] = useTransition();
   const set = <K extends keyof PageDraft>(k: K, v: PageDraft[K]) => { setD((x) => ({ ...x, [k]: v })); setRes(null); };
   const url = `${base}/p/${gymSlug}/${d.slug || "your-page"}`;
@@ -65,12 +67,16 @@ export function PageEditor({ id, gymSlug, base, events, initial }: {
       <Field label="Headline"><Input value={d.headline} onChange={(e) => set("headline", e.target.value)} placeholder="Try a free bootcamp this Saturday" /></Field>
       <Field label="Short line under the headline (optional)"><Input value={d.subhead} onChange={(e) => set("subhead", e.target.value)} placeholder="45 minutes, all levels, bring a friend." /></Field>
       <Field label="What they get" hint="One per line. Shows as a checklist."><Textarea rows={3} value={bullets} onChange={(e) => { setBullets(e.target.value); setRes(null); }} placeholder={"Coached the whole time\nNo experience needed\nFree smoothie after"} /></Field>
-      <Field label="More details (optional)"><Textarea rows={3} value={d.details} onChange={(e) => set("details", e.target.value)} /></Field>
-      <Field label="Photo link (optional)" hint="Paste an https:// image link"><Input value={d.image_url} onChange={(e) => set("image_url", e.target.value)} placeholder="https://…" /></Field>
       <div className="grid sm:grid-cols-2 gap-3">
         <Field label="Button text"><Input value={d.cta_label} onChange={(e) => set("cta_label", e.target.value)} /></Field>
         <Field label="Tag sign-ups as" hint="Use it in segments and automations"><Input value={d.tag} onChange={(e) => set("tag", e.target.value.toLowerCase())} placeholder="bootcamp" /></Field>
       </div>
+      <button type="button" onClick={() => setMore(!more)} aria-expanded={more} className="sm:hidden flex w-full items-center justify-between rounded-xl border border-line px-3 min-h-12 text-sm font-medium">
+        More options (photo, event, thank-you message)<ChevronDown size={16} aria-hidden className={cn("text-muted transition-transform", more && "rotate-180")} />
+      </button>
+      <div className={cn("space-y-4", !more && "max-sm:hidden")}>
+      <Field label="More details (optional)"><Textarea rows={3} value={d.details} onChange={(e) => set("details", e.target.value)} /></Field>
+      <Field label="Photo link (optional)" hint="Paste an https:// image link"><Input value={d.image_url} onChange={(e) => set("image_url", e.target.value)} placeholder="https://…" /></Field>
       <div className="grid sm:grid-cols-2 gap-3">
         <Field label="Linked event (optional)" hint="Counts guests, credits the member who invited them, and asks for a waiver">
           <Select value={d.event_id ?? ""} onChange={(e) => set("event_id", e.target.value || null)}>
@@ -82,6 +88,7 @@ export function PageEditor({ id, gymSlug, base, events, initial }: {
       </div>
       <Field label="Thank-you message (optional)"><Input value={d.success_message} onChange={(e) => set("success_message", e.target.value)} placeholder="See you Saturday at 9! We'll text you a reminder." /></Field>
       <label className="flex items-center gap-3 text-sm min-h-11"><input type="checkbox" className="size-5 accent-[var(--brand)]" checked={d.ask_phone} onChange={(e) => set("ask_phone", e.target.checked)} />Ask for a phone number</label>
+      </div>
 
       {res?.error && <p role="alert" className="rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-800">{res.error}</p>}
       {res?.ok && <p role="status" className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-sm text-emerald-800">{res.ok}</p>}

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Card, CardHeader, Badge, PageHeader } from "@/components/ui";
+import { PhoneFold } from "@/components/phone-fold";
 import { SetCrumb } from "@/components/breadcrumbs";
 import { money, relDays, fmtDate, fmtDateTime, cn } from "@/lib/utils";
 import { gymHealth, type PlatformGym } from "@/lib/platform-health";
@@ -33,7 +34,7 @@ export default async function PlatformGym({ params }: { params: Promise<{ id: st
       <SetCrumb id={id} label={g.name} />
       <PageHeader title={g.name} subtitle={<>{g.owner_email ?? "No owner email"} · joined {fmtDate(g.created_at)} · /g/{g.slug}</>} />
 
-      <div className="grid lg:grid-cols-4 gap-3">
+      <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 scrollbar-none sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4 [&>*]:w-[14rem] [&>*]:shrink-0 sm:[&>*]:w-auto">
         <Card className="p-4"><p className="text-xs text-muted font-medium">Plan</p><p className="text-xl font-semibold mt-1">{g.plan_name}</p><Badge tone={g.status === "active" || g.status === "comped" ? "green" : g.status === "trial" ? "blue" : "red"}>{STATUS_LABEL[g.status]}</Badge>{g.status === "trial" && g.trial_ends_at && <p className="text-xs text-muted mt-1">Trial ends {fmtDate(g.trial_ends_at)}</p>}</Card>
         <Card className="p-4"><p className="text-xs text-muted font-medium">Pays you</p><p className="text-xl font-semibold mt-1">{g.mrr_cents ? `${money(g.mrr_cents)}/mo` : "Nothing yet"}</p><p className="text-xs text-muted" data-testid="gym-billing">{g.status === "comped" ? "Free" : bill?.stripe_subscription_id ? <>{bill.card_label ?? "Card on file"} · {g.billing_interval === "year" ? "yearly" : "monthly"}{bill.cancel_at_period_end ? ` · cancels ${fmtDate(bill.current_period_end)}` : bill.current_period_end ? ` · next bill ${fmtDate(bill.current_period_end)}` : ""}{bill.stripe_customer_id && <> · <a className="underline" target="_blank" rel="noreferrer" href={`https://dashboard.stripe.com/customers/${bill.stripe_customer_id}`}>Stripe</a></>}</> : "No card yet"}</p>
           <p className="text-xs text-muted">Member payments: {bill?.uses_platform_stripe && !bill?.stripe_connect_id ? "your Stripe account" : bill?.stripe_connect_id ? (bill.stripe_connect_ready ? "their own Stripe" : "their Stripe, not ready") : "not set up"}</p></Card>
@@ -48,26 +49,24 @@ export default async function PlatformGym({ params }: { params: Promise<{ id: st
             <CardHeader title="Plan and status" subtitle={bill?.stripe_subscription_id ? "This gym pays by card. Changes here only change what the app unlocks, not what Stripe charges: for a price change, ask them to switch plans on their Plan & billing page." : "Changes here take effect right away."} />
             <div className="px-5 pb-5"><PlanStatus gym={id} plan={g.plan_key} interval={g.billing_interval} status={g.status} plans={(plans ?? []).map((p) => ({ key: p.key, name: p.name }))} /></div>
           </Card>
-          <Card>
-            <CardHeader title="Feature switches" subtitle="Turn one feature on or off for this gym only, whatever their plan says." />
+          <PhoneFold header title="Feature switches" subtitle="Turn one feature on or off for this gym only, whatever their plan says.">
             <ul className="divide-y divide-line">
               {FEATURES.map((f) => (
                 <FlagRow key={f.key} gym={id} feature={f.key} label={f.label} inPlan={g.status === "comped" || !!plan?.features.includes(f.key)} flag={g.flags?.[f.key]} />
               ))}
             </ul>
-          </Card>
+          </PhoneFold>
         </div>
         <div className="space-y-5">
           <Card className="p-5 space-y-3">
             <h3 className="font-semibold">Support</h3>
             <SupportButton gym={id} open={g.support_open} own={!!mine} />
           </Card>
-          <Card>
-            <CardHeader title="Getting started" subtitle={`${g.setup_done} of ${g.setup_total} done`} />
+          <PhoneFold header title="Getting started" subtitle={`${g.setup_done} of ${g.setup_total} done`}>
             <ul className="px-5 pb-4 space-y-1.5" data-testid="gym-setup">
               {items.map((i) => <li key={i.key} className="flex gap-2 text-sm">{i.done ? <CheckCircle2 size={18} className="text-emerald-600 shrink-0" /> : <Circle size={18} className="text-muted shrink-0" />}<span className={i.done ? "text-muted" : ""}>{i.label}</span></li>)}
             </ul>
-          </Card>
+          </PhoneFold>
           <Card className="p-5 space-y-2"><h3 className="font-semibold">Note</h3><NoteBox gym={id} note={g.note ?? ""} /></Card>
           {!bill?.uses_platform_stripe && g.status !== "comped" && (
             <Card className="p-5 space-y-2" data-testid="console-data">

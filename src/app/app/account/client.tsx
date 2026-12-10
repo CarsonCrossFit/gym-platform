@@ -13,7 +13,7 @@ export function ProfileForm({ person: p }: { person: Person }) {
     <form action={action} className="space-y-3">
       <Field label="Name"><Input value={`${p.first_name} ${p.last_name}`} disabled /></Field>
       <Field label="Goes by"><Input name="preferred_name" defaultValue={p.preferred_name ?? ""} /></Field>
-      <Field label="Mobile"><Input name="phone" type="tel" defaultValue={p.phone ?? ""} /></Field>
+      <Field label="Mobile"><Input name="phone" type="tel" autoComplete="tel" defaultValue={p.phone ?? ""} /></Field>
       <Field label="Email" hint="Ask the front desk to change your login email."><Input value={p.email ?? ""} disabled /></Field>
       <Field label="Emergency contact"><Input name="emergency_name" defaultValue={p.emergency_name ?? ""} /></Field>
       <div className="grid grid-cols-2 gap-2">

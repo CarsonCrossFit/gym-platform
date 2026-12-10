@@ -73,7 +73,7 @@ async function List({ sp, owners, stages, staff }: { sp: Sp; owners: Record<stri
     <div>
       <form className="flex flex-wrap gap-2 mb-4" action="/admin/leads">
         <input type="hidden" name="tab" value="list" />
-        <Input name="q" defaultValue={sp.q} placeholder="Search name, phone, email" className="w-56" />
+        <Input name="q" type="search" enterKeyHint="search" defaultValue={sp.q} placeholder="Search name, phone, email" className="w-56" />
         <Select name="stage" defaultValue={sp.stage ?? ""} className="w-40"><option value="">All stages</option>{stages.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}</Select>
         <Select name="source" defaultValue={sp.source ?? ""} className="w-44"><option value="">All sources</option>{LEAD_SOURCES.map((s) => <option key={s}>{s}</option>)}<option>Zapier / webhook</option></Select>
         <Select name="owner" defaultValue={sp.owner ?? ""} className="w-40"><option value="">Any owner</option><option value="none">No owner</option>{staff.map((s) => <option key={s.user_id} value={s.user_id}>{s.name}</option>)}</Select>

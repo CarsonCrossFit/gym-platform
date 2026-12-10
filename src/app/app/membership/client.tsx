@@ -1,32 +1,16 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Sheet } from "@/components/sheet";
 import { Button, Textarea } from "@/components/ui";
 import { Result } from "@/components/form-bits";
 import { FreezeForm, ChangePlan, type PlanLite } from "@/app/admin/people/[id]/membership-actions";
 import { CANCEL_REASONS, saveOfferFor } from "@/lib/billing-rules";
 import { memberFreeze, memberEndFreeze, memberCancel, memberUndoCancel, memberPreviewChange, memberChangePlan, memberUpdateCard } from "./actions";
-import { Snowflake, ArrowLeftRight, XCircle, Loader2, X, Sun } from "lucide-react";
+import { Snowflake, ArrowLeftRight, XCircle, Loader2, Sun } from "lucide-react";
 
 type R = { error?: string; ok?: string } | null;
 type M = { id: string; status: string; next_bill_date: string | null; cancel_effective_date: string | null; plan_name: string; price_cents: number | null };
-
-/** Bottom sheet: big, thumb-reachable, closes on backdrop tap. */
-function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
-  if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative w-full sm:max-w-md bg-surface rounded-t-3xl sm:rounded-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-h-[90dvh] overflow-y-auto">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <button onClick={onClose} className="h-10 w-10 grid place-items-center -mr-2 text-muted" aria-label="Close"><X size={20} /></button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
 
 export function MemberMembershipActions({ m, plans, maxWeeks }: { m: M; plans: PlanLite[]; maxWeeks: number }) {
   const router = useRouter();

@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
+import { useBackToClose } from "@/lib/use-back-close";
 
 export function Dialog({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
+  useBackToClose(open, onClose);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;

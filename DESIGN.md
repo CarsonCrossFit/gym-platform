@@ -64,10 +64,20 @@ components and rules, not one-off styles. You can see all of it in the app at
 - **Empty states** (`Empty`): simple icon, one sentence, one button.
 - **Loading**: skeletons shaped like the content (`Skeleton`, `PageSkeleton`, `loading.tsx`), not spinners.
   A small spinner inside a button while it works is fine.
-- **Feedback**: `toast("Saved")`, with `undo` where undoing is safe. Disabled buttons say why (`title`).
+- **Feedback**: `toast("Saved")`, with `undo` where undoing is safe (6 seconds). A disabled `Button` with a
+  `title` stays tappable and a tap shows the reason; `ActionButton` takes `disabledReason`.
+- **Button states**: normal, pressed (slight shrink), working (`busy`: spinner + "Saving…"), done (`done`: tick +
+  "Saved"), disabled (faded, says why). `SubmitButton` and `ActionButton` do this for you and ignore a second tap
+  while working, so nothing is booked or charged twice.
 - **Confirmations** only for money and deletes, stating the exact result:
   `ask({ title: "Charge Maria Lopez $159.00?", confirm: "Charge $159.00" })`. Never `window.confirm`.
-- **Phones**: bottom sheets (`Sheet`, `Dialog` and `ask` become sheets under 640px).
+- **Phones**: bottom sheets (`Sheet`, `Dialog` and `ask` become sheets under 640px). The phone Back button
+  closes the open sheet, menu or search first (`useBackToClose`).
+- **Long lists**: `ShowMore` shows the first few rows and "Show 10 more". **Long sections**: `PhoneFold` folds a
+  card to one tappable row on phones (always open on bigger screens). Groups of the same kind (My tasks) use
+  chips with counts on phones; the week schedule shows one day at a time with a day strip.
+- **Main action on phones**: `FormActions` makes Save a sticky bar at the bottom (above the tab bar);
+  editors with their own Save do the same (`data-actionbar`). Toasts sit above both.
 - **Formats**: dates "Thu, Dec 10" (year only when it isn't this year), times "6:00 PM",
   money "$1,234.00", relative "2 days ago". Never show raw ids, "null", "undefined" or 2026-12-10.
 
@@ -81,7 +91,14 @@ components and rules, not one-off styles. You can see all of it in the app at
 - Member app: bottom tabs Home, Schedule, Workout, Store, Me. Booking a class is 2 taps.
 - Coach app: big roster rows, one tap to check in. Kiosk: huge text, resets after 5 seconds.
   TV: high contrast. Public pages: one column, logo on top, one clear action.
-- No sideways scrolling on a 390px phone. Tap targets at least 44px.
+- No sideways scrolling on a 360px phone, also at the largest text size. Tap targets at least 44px.
+  Top bars and tab bars use fixed pixel sizes so big text can't push them off screen.
+- Screen budgets on a 390x844 phone: member Home, kiosk check-in and its confirmation, booking confirmation,
+  a coach roster of 12, and each step of a form fit one screen. Admin Today fits 1440x900. Every other
+  screen is at most about 3 phone screens with its main action visible. Long reading pages (terms,
+  privacy, the product page) are the exception.
+- Slow connections: a tab tap shows the loading outline at once; offline shows a banner and retries.
+  Check-in and booking give a short buzz.
 
 ## Words
 
@@ -92,4 +109,6 @@ No technical or database words on screen. Coaches never see dollar amounts.
 
 `/home/user/audit/audit.mjs` (in the build container) opens every screen at 390, 768, 1024 and 1440px
 and reports sideways scroll, small tap targets, small inputs, ALL CAPS, odd dates and an axe
-accessibility check.
+accessibility check. `measure2.mjs` measures every screen at 8 sizes (height in screens, main action visible,
+sideways scroll, keyboards; `BIG=1` for largest text), `bigcheck.mjs` finds overlap at the largest text size,
+`slow.mjs` times the loading outline on slow 3G, and `booktest.mjs` checks double taps and Undo.

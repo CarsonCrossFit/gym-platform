@@ -25,13 +25,13 @@ export default async function CoachClass({ params }: { params: Promise<{ id: str
   const mine = !!ctx.personId && s.coach_ids.includes(ctx.personId);
   const lift = ctx.settings.contact.lift_check_url;
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <SetCrumb id={id} label={`${s.name} · ${fmtTime(s.starts_at, tz)}`} />
-      <div className="flex items-start gap-3">
-        <span className="mt-2 h-3 w-3 rounded-full shrink-0" style={{ background: programColor(s.program_key) }} />
-        <div className="flex-1">
-          <h1 className="text-2xl font-bold tracking-tight leading-tight">{s.name} · {fmtTime(s.starts_at, tz)}</h1>
-          <p className="text-sm text-muted">{fmtDay(s.starts_at, tz)} · {coachNames(s.coach_ids, coaches, false) || "No coach"}{s.room ? ` · ${s.room}` : ""}</p>
+      <div className="flex items-start gap-2.5">
+        <span className="mt-2 h-2.5 w-2.5 rounded-full shrink-0" style={{ background: programColor(s.program_key) }} />
+        <div className="flex-1 min-w-0">
+          <h1 className="text-xl sm:text-2xl font-semibold leading-tight">{s.name} · {fmtTime(s.starts_at, tz)}</h1>
+          <p className="text-sm text-muted truncate">{fmtDay(s.starts_at, tz)} · {coachNames(s.coach_ids, coaches, false) || "No coach"}{s.room ? ` · ${s.room}` : ""}</p>
         </div>
       </div>
       {s.status === "cancelled" && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"><b>Cancelled.</b> {s.cancel_reason}</div>}

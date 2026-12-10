@@ -6,7 +6,7 @@ import { StatCard } from "@/components/stat-card";
 import { fmtDate, fmtDateTime, fmtTime, money, relDays } from "@/lib/utils";
 import { readableOn } from "@/lib/utils";
 import { Users, Plus, Trash2 } from "lucide-react";
-import { Demos } from "./demos";
+import { Demos, PhoneDemos } from "./demos";
 
 export const metadata = { title: "Style guide" };
 
@@ -160,6 +160,10 @@ export default async function StyleGuide() {
 
       <Section title="Asking, telling and menus" note="Ask only before money and deletes, saying exactly what will happen. A short message confirms saves (with Undo where possible). Phones get bottom sheets.">
         <Demos />
+      </Section>
+
+      <Section title="Phones" note="The main action sits at the bottom where a thumb reaches it. Buttons show pressed, working, done and disabled (and say why). Undo instead of “Are you sure?” for things that can be put back. Long lists show the first few with Show more; long sections fold to one row.">
+        <PhoneDemos />
       </Section>
 
       <Section title="Formats" note="The same everywhere.">

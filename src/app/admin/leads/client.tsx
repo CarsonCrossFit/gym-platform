@@ -1,4 +1,5 @@
 "use client";
+import { leaveSheetTo } from "@/lib/use-back-close";
 import { askText } from "@/components/confirm";
 import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -28,7 +29,7 @@ export function AddLeadButton({ staff, members, me, startOpen = false }: { staff
   const [source, setSource] = useState("Walk-in");
   const [state, action, pending] = useActionState(async (p: R, fd: FormData) => {
     const r = await addLead(p, fd);
-    if (r.leadId && !r.error) { setOpen(false); router.push(`/admin/leads/${r.leadId}`); }
+    if (r.leadId && !r.error) { leaveSheetTo(router, `/admin/leads/${r.leadId}`); setOpen(false); }
     return r;
   }, null);
   return (

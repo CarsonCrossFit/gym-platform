@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Sheet } from "@/components/sheet";
@@ -7,6 +7,8 @@ import { Button } from "@/components/ui";
 import { bookClass, cancelBooking, type BookResult } from "@/lib/booking-actions";
 import { spotsLabel, fmtTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { toast as showToast } from "@/components/toast";
+import { buzz } from "@/components/phone-helpers";
 import { Check, Clock, Loader2, CalendarPlus, AlertCircle, PartyPopper } from "lucide-react";
 
 export type ClassItem = {
@@ -24,13 +26,21 @@ export function ClassList({ items, personId, personName, tz }: { items: ClassIte
   const [toast, setToast] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<ClassItem | null>(null);
   const [, start] = useTransition();
+  // a second tap while the first is still on its way does nothing (no double booking or double cancel)
+  const lock = useRef(new Set<string>());
+  const once = (id: string, fn: () => Promise<void>) => {
+    if (lock.current.has(id)) return;
+    lock.current.add(id);
+    start(async () => { try { await fn(); } finally { lock.current.delete(id); } });
+  };
 
   const book = (c: ClassItem) => {
     setBusy(c.id); setToast(null);
-    start(async () => {
+    once(c.id, async () => {
       const r = await bookClass(c.id, personId);
       setBusy(null);
       if (!r.ok) { setBlocked(r); return; }
+      buzz();
       setToast(r.status === "waitlisted" ? `You're #${r.position} on the waitlist. We'll text you if a spot opens.`
         : r.status === "already" ? "Already booked." : `Booked${personName ? ` for ${personName}` : ""}! See you at ${fmtTime(c.starts_at, tz)}.${r.credits_left != null ? ` ${r.credits_left} class${r.credits_left === 1 ? "" : "es"} left on your pack.` : ""}`);
       router.refresh();
@@ -38,13 +48,23 @@ export function ClassList({ items, personId, personName, tz }: { items: ClassIte
   };
   const cancel = (c: ClassItem) => {
     if (!c.booking) return;
-    setConfirm(null); setBusy(c.id);
-    start(async () => {
+    const wasWaiting = c.booking.status === "waitlisted";
+    setConfirm(null); setBusy(c.id); setToast(null);
+    once(c.id, async () => {
       const r = await cancelBooking(c.booking!.id);
       setBusy(null);
       if (!r.ok) { setBlocked(r); return; }
-      setToast(r.status === "late_cancelled" ? "Cancelled. This counts as a late cancel." : `Cancelled.${r.credit_back ? " Your class credit is back." : ""}`);
       router.refresh();
+      if (r.status === "late_cancelled") { setToast("Cancelled. This counts as a late cancel."); return; }
+      // not late: no fee, so a 6-second Undo puts the spot straight back
+      showToast(wasWaiting ? "You left the waitlist." : `Cancelled.${r.credit_back ? " Your class credit is back." : ""}`, {
+        undo: () => once(c.id, async () => {
+          const b = await bookClass(c.id, personId);
+          if (!b.ok) { setBlocked(b); return; }
+          setToast(b.status === "waitlisted" ? `Someone on the waitlist got that spot first, so you're #${b.position} on the waitlist.` : "Back in. Your spot is booked again.");
+          router.refresh();
+        }),
+      });
     });
   };
 

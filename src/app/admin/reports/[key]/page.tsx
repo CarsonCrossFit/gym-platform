@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireContext, DESK } from "@/lib/context";
 import { Card, CardHeader, PageHeader, Notice, Empty, buttonClass } from "@/components/ui";
+import { ShowMore } from "@/components/show-more";
 import { BarChart, HeatMap, Funnel } from "@/components/report-charts";
 import { PRESETS, fmtCell, type Table } from "@/lib/reports";
 import { cn } from "@/lib/utils";
@@ -119,7 +120,7 @@ function ReportTable({ t, href }: { t: Table; href: string }) {
                 {t.columns.map((c) => <th key={c.key} scope="col" className={cn("px-5 py-2 font-medium whitespace-nowrap", c.fmt !== "text" && c.fmt !== "date" && c.fmt !== "datetime" && c.fmt !== "month" && "text-right")}>{c.label}</th>)}
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <ShowMore as="tbody" className="divide-y divide-line" first={10} step={25} noun="rows">
               {rows.map((r, i) => (
                 <tr key={i} className="hover:bg-bg">
                   {t.columns.map((c, ci) => {
@@ -133,7 +134,7 @@ function ReportTable({ t, href }: { t: Table; href: string }) {
                   })}
                 </tr>
               ))}
-            </tbody>
+            </ShowMore>
           </table>
         </div>
       )}

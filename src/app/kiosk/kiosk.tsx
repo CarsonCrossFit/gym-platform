@@ -1,4 +1,5 @@
 "use client";
+import { buzz } from "@/components/phone-helpers";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import jsQR from "jsqr";
@@ -27,6 +28,7 @@ export function Kiosk({ gymName, logo, tz }: { gymName: string; logo: string | n
   const reset = useCallback(() => { setResult(null); setQ(""); setHits([]); setBusy(false); setTimeout(() => input.current?.focus(), 50); }, []);
   const show = useCallback((r: KioskResult) => {
     setResult(r); setBusy(false); setScan(false);
+    if (r.kind === "welcome") buzz();
     if (resetTimer.current) clearTimeout(resetTimer.current);
     resetTimer.current = setTimeout(reset, r.kind === "welcome" ? 5000 : r.kind === "error" ? 8000 : 30000);
   }, [reset]);
@@ -47,11 +49,11 @@ export function Kiosk({ gymName, logo, tz }: { gymName: string; logo: string | n
 
   return (
     <div className="min-h-dvh bg-[#0f0f12] text-white flex flex-col select-none">
-      <header className="flex items-center gap-3 px-6 h-20">
+      <header className="flex items-center gap-3 px-4 sm:px-6 min-h-20">
         <Logo name={gymName} logo={logo} size={40} />
-        <p className="text-xl font-bold">{gymName}</p>
-        <p className="ml-auto text-2xl font-semibold tabular-nums text-white/80">{clock}</p>
-        <Link href="/admin/schedule" className="ml-4 h-10 w-10 grid place-items-center rounded-lg text-white/40 hover:text-white" aria-label="Exit kiosk" title="Exit kiosk"><LogOut size={18} /></Link>
+        <p className="min-w-0 truncate text-xl font-bold">{gymName}</p>
+        <p className="ml-auto shrink-0 text-2xl font-semibold tabular-nums text-white/80">{clock}</p>
+        <Link href="/admin/schedule" className="ml-2 sm:ml-4 shrink-0 size-[44px] grid place-items-center rounded-lg text-white/40 hover:text-white" aria-label="Exit kiosk" title="Exit kiosk"><LogOut size={18} /></Link>
       </header>
 
       <main className="flex-1 flex flex-col items-center px-6 pb-10">

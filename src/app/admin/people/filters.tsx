@@ -46,7 +46,7 @@ export function PeopleFiltersBar({ plans, tags }: { plans: { id: string; name: s
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by name, email, phone" className="w-full h-10 rounded-lg border border-line bg-surface pl-9 pr-3 text-sm focus:outline-none focus:ring-4 ring-brand focus:border-brand" />
         </div>
-        <select aria-label="Lifecycle stage" value={sp.get("life") ?? ""} onChange={(e) => set("life", e.target.value || null)} className="h-10 rounded-lg border border-line bg-surface px-3 text-sm">
+        <select aria-label="Lifecycle stage" value={sp.get("life") ?? ""} onChange={(e) => set("life", e.target.value || null)} className="h-10 max-w-full min-w-0 rounded-lg border border-line bg-surface px-3 text-sm max-sm:flex-1">
           <option value="">Any stage</option>
           <option value="onboarding">Onboarding (first 30 days)</option>
           <option value="active">Active</option>
@@ -55,26 +55,26 @@ export function PeopleFiltersBar({ plans, tags }: { plans: { id: string; name: s
           <option value="cancelled">Cancelled</option>
           <option value="former">Former (win-back)</option>
         </select>
-        <select aria-label="Risk" value={risk} onChange={(e) => set("risk", e.target.value || null)} className="h-10 rounded-lg border border-line bg-surface px-3 text-sm">
+        <select aria-label="Risk" value={risk} onChange={(e) => set("risk", e.target.value || null)} className="h-10 max-w-full min-w-0 rounded-lg border border-line bg-surface px-3 text-sm max-sm:flex-1">
           <option value="">Any risk</option>
           <option value="yellow,red">At risk (yellow or red)</option>
           <option value="red">Red only</option>
           <option value="yellow">Yellow only</option>
           <option value="green">On track</option>
         </select>
-        <select aria-label="Plan" value={sp.get("plan") ?? ""} onChange={(e) => set("plan", e.target.value || null)} className="h-10 rounded-lg border border-line bg-surface px-3 text-sm max-w-48">
+        <select aria-label="Plan" value={sp.get("plan") ?? ""} onChange={(e) => set("plan", e.target.value || null)} className="h-10 max-w-full min-w-0 rounded-lg border border-line bg-surface px-3 text-sm sm:max-w-48 max-sm:flex-1">
           <option value="">Any plan</option>
           {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        <select aria-label="Tag" value={sp.get("tag") ?? ""} onChange={(e) => set("tag", e.target.value || null)} className="h-10 rounded-lg border border-line bg-surface px-3 text-sm">
+        <select aria-label="Tag" value={sp.get("tag") ?? ""} onChange={(e) => set("tag", e.target.value || null)} className="h-10 max-w-full min-w-0 rounded-lg border border-line bg-surface px-3 text-sm max-sm:flex-1">
           <option value="">Any tag</option>
           {tags.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
-        <select aria-label="Waiver" value={sp.get("waiver") ?? ""} onChange={(e) => set("waiver", e.target.value || null)} className="h-10 rounded-lg border border-line bg-surface px-3 text-sm">
+        <select aria-label="Waiver" value={sp.get("waiver") ?? ""} onChange={(e) => set("waiver", e.target.value || null)} className="h-10 max-w-full min-w-0 rounded-lg border border-line bg-surface px-3 text-sm max-sm:flex-1">
           <option value="">Any waiver</option>
           <option value="needs">Waiver missing or out of date</option>
         </select>
-        <select aria-label="Sort" value={sp.get("sort") ?? ""} onChange={(e) => set("sort", e.target.value || null)} className="h-10 rounded-lg border border-line bg-surface px-3 text-sm">
+        <select aria-label="Sort" value={sp.get("sort") ?? ""} onChange={(e) => set("sort", e.target.value || null)} className="h-10 max-w-full min-w-0 rounded-lg border border-line bg-surface px-3 text-sm max-sm:flex-1">
           <option value="">Sort: Name</option>
           <option value="last_visit">Sort: Longest since visit</option>
           <option value="joined">Sort: Newest members</option>

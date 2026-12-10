@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { buttonClass } from "./ui";
+import { useBackToClose } from "@/lib/use-back-close";
 
 /**
  * Ask before a money step or a delete. Say exactly what will happen, and name the button after the action
@@ -35,6 +36,7 @@ function AskDialog({ title, body, confirm, cancel = "Cancel", danger, onDone }: 
     onDone(v);
   };
   useEffect(() => { ref.current?.showModal(); }, []);
+  useBackToClose(true, () => finish(false));
   return (
     <dialog
       ref={ref}
