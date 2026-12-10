@@ -62,13 +62,13 @@ export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initia
   const clone = (s: Section): Section => JSON.parse(JSON.stringify(s));
 
   // Unticking "side by side" only hides the other levels; they are dropped when you save (after a check), so ticking it again brings them back.
-  const finalSections = () => sections.map((s, i) => (levelsOpen[i] ? s : { ...s, levels: null }));
+  const finalSections = () => sections.map((s, i) => (levelsOpen[i] ? s : { ...s, levels: null, stack: null }));
   const hiddenLevels = sections.filter((s, i) => !levelsOpen[i] && hasLevels(s)).length;
   const save = async () => {
     if (hiddenLevels) {
       const ok = await ask({
         title: `Remove the ${names.scaled} and ${names.foundations} versions?`,
-        body: `${hiddenLevels === 1 ? "One part has" : `${hiddenLevels} parts have`} "side by side" turned off, so saving removes the ${names.scaled} and ${names.foundations} text there. Tick "side by side" again to keep it.`,
+        body: `${hiddenLevels === 1 ? "One part has" : `${hiddenLevels} parts have`} "Separate versions" turned off, so saving removes the ${names.scaled} and ${names.foundations} text there. Tick "Separate versions" again to keep it.`,
         confirm: "Remove and save", cancel: "Keep them", danger: true,
       });
       if (!ok) { setLevelsOpen(sections.map((s, i) => levelsOpen[i] || hasLevels(s))); return; }
@@ -168,15 +168,15 @@ export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initia
             </div>
             {naming?.kind === "section" && naming.index === i && nameBox}
 
-            <div className={lv ? "grid gap-2 md:grid-cols-3" : ""}>
+            <div className={lv ? (s.stack ? "grid gap-3" : "grid gap-2 md:grid-cols-3") : ""} data-editor-levels={lv ? (s.stack ? "stacked" : "side") : undefined}>
               <div>
                 {lv && <div className="text-xs font-bold text-muted mb-1">{names.rx}</div>}
-                <Textarea rows={4} value={s.body} onChange={(e) => set(i, { body: e.target.value })} placeholder={s.kind === "wod" ? "21-15-9\nThrusters 95/65\nPull-ups" : "What to do"} aria-label={`Part ${i + 1} workout`} className="py-2" />
+                <Textarea rows={lv && s.stack ? 6 : 4} value={s.body} onChange={(e) => set(i, { body: e.target.value })} placeholder={s.kind === "wod" ? "21-15-9\nThrusters 95/65\nPull-ups" : "What to do"} aria-label={`Part ${i + 1} workout`} className="py-2" />
               </div>
               {lv && (["scaled", "foundations"] as const).map((k) => (
                 <div key={k}>
                   <div className="text-xs font-bold text-muted mb-1">{k === "scaled" ? names.scaled : names.foundations}</div>
-                  <Textarea rows={4} value={s.levels?.[k] ?? ""} onChange={(e) => set(i, { levels: { ...(s.levels ?? {}), [k]: e.target.value } })} aria-label={`Part ${i + 1} ${k}`} className="py-2"
+                  <Textarea rows={s.stack ? 6 : 4} value={s.levels?.[k] ?? ""} onChange={(e) => set(i, { levels: { ...(s.levels ?? {}), [k]: e.target.value } })} aria-label={`Part ${i + 1} ${k}`} className="py-2"
                     placeholder={k === "scaled" ? "21-15-9\nThrusters 65/45\nBanded pull-ups" : "15-12-9\nPVC thrusters\nRing rows"} />
                 </div>
               ))}
@@ -214,11 +214,13 @@ export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initia
 
             <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
               <label className="inline-flex items-center gap-2"><input type="checkbox" className="h-5 w-5 accent-[var(--brand)]" checked={lv}
-                onChange={(e) => { const on = e.target.checked; setLevelsOpen((l) => { const c = [...l]; c[i] = on; return c; }); }} aria-label={`Part ${i + 1} levels`} />{names.rx} / {names.scaled} / {names.foundations} side by side</label>
+                onChange={(e) => { const on = e.target.checked; setLevelsOpen((l) => { const c = [...l]; c[i] = on; return c; }); }} aria-label={`Part ${i + 1} levels`} />Separate {names.scaled} / {names.foundations} versions</label>
+              {lv && <label className="inline-flex items-center gap-2"><input type="checkbox" className="h-5 w-5 accent-[var(--brand)]" checked={!s.stack}
+                onChange={(e) => set(i, { stack: e.target.checked ? null : true })} aria-label={`Part ${i + 1} side by side`} />Side by side (untick to stack them, each full width)</label>}
               <label className="inline-flex items-center gap-2"><input type="checkbox" className="h-5 w-5 accent-[var(--brand)]" checked={s.tv !== false}
                 onChange={(e) => set(i, { tv: e.target.checked ? null : false })} /><Tv size={14} />Show on the TV</label>
             </div>
-            {!lv && hasLevels(s) && <p className="text-sm text-muted" data-testid={`levels-hidden-${i}`}>{names.scaled} and {names.foundations} versions are hidden and will be removed when you save. Tick &quot;side by side&quot; to bring them back.</p>}
+            {!lv && hasLevels(s) && <p className="text-sm text-muted" data-testid={`levels-hidden-${i}`}>{names.scaled} and {names.foundations} versions are hidden and will be removed when you save. Tick &quot;Separate versions&quot; to bring them back.</p>}
             {!lv && <Field label="Scaling notes (optional)"><Textarea rows={2} value={s.scaling ?? ""} onChange={(e) => set(i, { scaling: e.target.value })} placeholder={`${names.scaled}: 65/45, banded pull-ups`} className="py-2" /></Field>}
           </div>
         );

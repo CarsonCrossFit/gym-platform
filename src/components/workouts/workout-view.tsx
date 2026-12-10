@@ -22,7 +22,7 @@ export function WorkoutView({ sections, notes, big, bare, className, cardClassNa
         const kindLabel = SECTION_KINDS.find((k) => k.key === s.kind)?.label ?? "Part";
         const fmt = formatLine(s);
         return (
-          <section key={i} data-view-part={i} className={cn(!bare && "rounded-2xl border border-line bg-surface", !bare && (big ? "p-6" : "p-4"), cardClassName, wideLevels && hasLevels(s) && "[grid-column:span_2]")}>
+          <section key={i} data-view-part={i} className={cn(!bare && "rounded-2xl border border-line bg-surface", !bare && (big ? "p-6" : "p-4"), cardClassName, wideLevels && hasLevels(s) && !s.stack && "[grid-column:span_2]")}>
             <div className="flex flex-wrap items-center gap-2">
               <span className={cn("font-bold text-brand-strong", big ? "text-[1.1em]" : "text-xs")}>{kindLabel}</span>
               {s.title && s.title !== kindLabel && <span className={cn("font-semibold", big ? "text-[1.5em]" : "")}>{sectionLabel(s)}</span>}
@@ -30,7 +30,7 @@ export function WorkoutView({ sections, notes, big, bare, className, cardClassNa
               {s.lift ? <Badge tone="violet" className={big ? "text-[0.8em] px-[0.6em] py-[0.15em] bg-violet-600 text-white ring-0" : ""}>{liftLabel(s.lift)}{s.reps && s.reps > 1 ? ` · ${s.reps}RM` : ""}</Badge> : null}
             </div>
             {hasLevels(s) ? (
-              <div className={cn("grid gap-3 mt-2", big ? "grid-cols-3" : "sm:grid-cols-3")} data-levels>
+              <div className={cn("grid gap-3 mt-2", s.stack ? "grid-cols-1" : big ? "grid-cols-3" : "sm:grid-cols-3")} data-levels={s.stack ? "stacked" : "side"}>
                 {[[names.rx, s.body], [names.scaled, s.levels?.scaled], [names.foundations, s.levels?.foundations]].map(([label, text]) => (
                   <div key={label} className={cn("rounded-xl bg-bg", big ? "p-[0.6em]" : "p-3")}>
                     <div className={cn("font-bold text-muted", big ? "text-[0.8em]" : "text-xs")}>{label}</div>

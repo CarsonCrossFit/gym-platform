@@ -90,10 +90,14 @@ export type Section = {
   format?: Format | null;
   /** Side-by-side versions. When set, body is the Rx version. */
   levels?: { scaled?: string | null; foundations?: string | null } | null;
+  /** Show the levels one under another (each full width) instead of side by side. */
+  stack?: boolean | null;
   /** Show this part on the gym TV (default yes). */
   tv?: boolean | null;
 };
 export const hasLevels = (s: Section) => !!(s.levels && (s.levels.scaled?.trim() || s.levels.foundations?.trim()));
+/** Long versions read better stacked: pick that when any version runs past 10 lines or 450 characters. */
+export const longLevels = (texts: (string | null | undefined)[]) => texts.some((t) => !!t && (t.split("\n").length > 10 || t.length > 450));
 /** "AMRAP 12" / "For time · 15 min cap" / "EMOM 10" */
 export function formatLine(s: Section) {
   const f = formatOf(s.format);

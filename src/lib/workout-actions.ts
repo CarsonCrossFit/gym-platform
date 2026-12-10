@@ -25,7 +25,7 @@ function cleanSections(input: Section[], keepEmpty = false): Section[] | { error
     const format = s.format && formats.includes(s.format) ? (s.format as Format) : null;
     const scaled = String(s.levels?.scaled ?? "").trim(), foundations = String(s.levels?.foundations ?? "").trim();
     const part: Section = { kind: s.kind, title, body, score: s.score, lift, reps, cap_min: cap, scaling: String(s.scaling ?? "").trim() || null, format };
-    if (scaled || foundations) part.levels = { scaled: scaled || null, foundations: foundations || null };
+    if (scaled || foundations) { part.levels = { scaled: scaled || null, foundations: foundations || null }; if (s.stack === true) part.stack = true; }
     if (s.tv === false) part.tv = false;
     out.push(part);
   }

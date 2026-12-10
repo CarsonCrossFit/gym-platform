@@ -4,7 +4,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { revalidatePath } from "next/cache";
 import { requireContext, STAFF } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
-import { workoutPrograms, levelNames, type Section } from "@/lib/workouts";
+import { workoutPrograms, levelNames, longLevels, type Section } from "@/lib/workouts";
 import { addDays } from "@/lib/time";
 import { Plan, programmingInstructions, parsePastedPlan, type PlanT } from "@/lib/programming-prompt";
 
@@ -83,6 +83,7 @@ async function savePlan(ctx: Awaited<ReturnType<typeof requireContext>>, program
       lift: s.score === "load" && s.lift ? s.lift : null, reps: s.score === "load" && s.lift ? Math.min(20, Math.max(1, s.reps || 1)) : null,
       cap_min: s.cap_min > 0 ? s.cap_min : null, scaling: s.scaling.trim() || null, format: (s.format || null) as Section["format"],
       levels: s.scaled?.trim() || s.foundations?.trim() ? { scaled: s.scaled?.trim() || null, foundations: s.foundations?.trim() || null } : null,
+      ...((s.scaled?.trim() || s.foundations?.trim()) && longLevels([s.body, s.scaled, s.foundations]) ? { stack: true } : {}),
     }));
     const row = { gym_id: ctx.gymId, program_key: program, day: d.date, title: d.title.trim() || null, sections, benchmark: d.benchmark.trim() || null, is_published: false, visible_from: null, created_by: ctx.userId };
     const { data: saved, error } = await supabase.from("workouts").upsert(row, { onConflict: "gym_id,program_key,day" }).select("id").single();
