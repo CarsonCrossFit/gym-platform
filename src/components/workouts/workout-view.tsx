@@ -3,8 +3,10 @@ import { Badge } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
 /** A workout's parts, read-only. Coach notes are passed in only on staff screens. */
-export function WorkoutView({ sections, notes, big, className, cardClassName, wideLevels, only, children }: {
+export function WorkoutView({ sections, notes, big, bare, className, cardClassName, wideLevels, only, children }: {
   sections: Section[]; notes?: string | null; big?: boolean; className?: string; cardClassName?: string;
+  /** No card frame (the TV board draws its own). */
+  bare?: boolean;
   /** In a grid, let a part with Rx/Scaled/Foundations take two columns. */
   wideLevels?: boolean;
   /** Show only these part numbers (the TV's show/hide chips). */
@@ -18,17 +20,17 @@ export function WorkoutView({ sections, notes, big, className, cardClassName, wi
         const kindLabel = SECTION_KINDS.find((k) => k.key === s.kind)?.label ?? "Part";
         const fmt = formatLine(s);
         return (
-          <section key={i} data-view-part={i} className={cn("rounded-2xl border border-line bg-surface", big ? "p-6" : "p-4", cardClassName, wideLevels && hasLevels(s) && "[grid-column:span_2]")}>
+          <section key={i} data-view-part={i} className={cn(!bare && "rounded-2xl border border-line bg-surface", !bare && (big ? "p-6" : "p-4"), cardClassName, wideLevels && hasLevels(s) && "[grid-column:span_2]")}>
             <div className="flex flex-wrap items-center gap-2">
               <span className={cn("uppercase tracking-wide font-bold text-brand-strong", big ? "text-[1.1em]" : "text-xs")}>{kindLabel}</span>
               {s.title && s.title !== kindLabel && <span className={cn("font-semibold", big ? "text-[1.5em]" : "")}>{sectionLabel(s)}</span>}
-              {fmt ? <Badge tone="brand" className={big ? "text-[0.9em] px-3 py-1" : ""}>{fmt}</Badge> : null}
-              {s.lift ? <Badge tone="violet" className={big ? "text-[0.9em] px-3 py-1" : ""}>{liftLabel(s.lift)}{s.reps && s.reps > 1 ? ` · ${s.reps}RM` : ""}</Badge> : null}
+              {fmt ? <Badge tone="brand" className={big ? "text-[0.8em] px-[0.6em] py-[0.15em] bg-brand text-white ring-0" : ""}>{fmt}</Badge> : null}
+              {s.lift ? <Badge tone="violet" className={big ? "text-[0.8em] px-[0.6em] py-[0.15em] bg-violet-600 text-white ring-0" : ""}>{liftLabel(s.lift)}{s.reps && s.reps > 1 ? ` · ${s.reps}RM` : ""}</Badge> : null}
             </div>
             {hasLevels(s) ? (
               <div className={cn("grid gap-3 mt-2", big ? "grid-cols-3" : "sm:grid-cols-3")} data-levels>
                 {[["Rx", s.body], ["Scaled", s.levels?.scaled], ["Foundations", s.levels?.foundations]].map(([label, text]) => (
-                  <div key={label} className={cn("rounded-xl bg-bg", big ? "p-4" : "p-3")}>
+                  <div key={label} className={cn("rounded-xl bg-bg", big ? "p-[0.6em]" : "p-3")}>
                     <div className={cn("font-bold uppercase tracking-wide text-muted", big ? "text-[0.8em]" : "text-xs")}>{label}</div>
                     <p className={cn("whitespace-pre-line mt-1 leading-relaxed", big ? "text-[1.45em] leading-snug" : "")}>{text || "Same as Rx"}</p>
                   </div>
