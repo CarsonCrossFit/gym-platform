@@ -1,27 +1,45 @@
-import { sectionLabel, liftLabel, SECTION_KINDS, type Section } from "@/lib/workouts";
+import { sectionLabel, liftLabel, SECTION_KINDS, formatLine, hasLevels, type Section } from "@/lib/workouts";
 import { Badge } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
 /** A workout's parts, read-only. Coach notes are passed in only on staff screens. */
-export function WorkoutView({ sections, notes, big, className, children }: {
-  sections: Section[]; notes?: string | null; big?: boolean; className?: string;
+export function WorkoutView({ sections, notes, big, className, cardClassName, wideLevels, only, children }: {
+  sections: Section[]; notes?: string | null; big?: boolean; className?: string; cardClassName?: string;
+  /** In a grid, let a part with Rx/Scaled/Foundations take two columns. */
+  wideLevels?: boolean;
+  /** Show only these part numbers (the TV's show/hide chips). */
+  only?: number[];
   children?: (s: Section, i: number) => React.ReactNode;
 }) {
   return (
     <div className={cn("space-y-4", className)}>
-      {sections.map((s, i) => (
-        <section key={i} className={cn("rounded-2xl border border-line bg-surface", big ? "p-6" : "p-4")}>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={cn("uppercase tracking-wide font-bold text-brand-strong", big ? "text-lg" : "text-xs")}>{SECTION_KINDS.find((k) => k.key === s.kind)?.label}</span>
-            {s.title && s.title !== SECTION_KINDS.find((k) => k.key === s.kind)?.label && <span className={cn("font-semibold", big ? "text-2xl" : "")}>{sectionLabel(s)}</span>}
-            {s.cap_min ? <Badge>{s.cap_min} min cap</Badge> : null}
-            {s.lift ? <Badge tone="violet">{liftLabel(s.lift)}{s.reps && s.reps > 1 ? ` · ${s.reps}RM` : ""}</Badge> : null}
-          </div>
-          {s.body && <p className={cn("whitespace-pre-line mt-2 leading-relaxed", big ? "text-3xl leading-snug" : "")}>{s.body}</p>}
-          {s.scaling && <p className={cn("mt-2 text-muted whitespace-pre-line", big ? "text-xl" : "text-sm")}><span className="font-semibold text-ink">Scaling: </span>{s.scaling}</p>}
-          {children?.(s, i)}
-        </section>
-      ))}
+      {sections.map((s, i) => {
+        if (only && !only.includes(i)) return null;
+        const kindLabel = SECTION_KINDS.find((k) => k.key === s.kind)?.label ?? "Part";
+        const fmt = formatLine(s);
+        return (
+          <section key={i} data-view-part={i} className={cn("rounded-2xl border border-line bg-surface", big ? "p-6" : "p-4", cardClassName, wideLevels && hasLevels(s) && "[grid-column:span_2]")}>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={cn("uppercase tracking-wide font-bold text-brand-strong", big ? "text-[1.1em]" : "text-xs")}>{kindLabel}</span>
+              {s.title && s.title !== kindLabel && <span className={cn("font-semibold", big ? "text-[1.5em]" : "")}>{sectionLabel(s)}</span>}
+              {fmt ? <Badge tone="brand" className={big ? "text-[0.9em] px-3 py-1" : ""}>{fmt}</Badge> : null}
+              {s.lift ? <Badge tone="violet" className={big ? "text-[0.9em] px-3 py-1" : ""}>{liftLabel(s.lift)}{s.reps && s.reps > 1 ? ` · ${s.reps}RM` : ""}</Badge> : null}
+            </div>
+            {hasLevels(s) ? (
+              <div className={cn("grid gap-3 mt-2", big ? "grid-cols-3" : "sm:grid-cols-3")} data-levels>
+                {[["Rx", s.body], ["Scaled", s.levels?.scaled], ["Foundations", s.levels?.foundations]].map(([label, text]) => (
+                  <div key={label} className={cn("rounded-xl bg-bg", big ? "p-4" : "p-3")}>
+                    <div className={cn("font-bold uppercase tracking-wide text-muted", big ? "text-[0.8em]" : "text-xs")}>{label}</div>
+                    <p className={cn("whitespace-pre-line mt-1 leading-relaxed", big ? "text-[1.45em] leading-snug" : "")}>{text || "Same as Rx"}</p>
+                  </div>
+                ))}
+              </div>
+            ) : s.body ? <p className={cn("whitespace-pre-line mt-2 leading-relaxed", big ? "text-[2em] leading-snug" : "")}>{s.body}</p> : null}
+            {s.scaling && <p className={cn("mt-2 text-muted whitespace-pre-line", big ? "text-[1.25em]" : "text-sm")}><span className="font-semibold text-ink">Scaling: </span>{s.scaling}</p>}
+            {children?.(s, i)}
+          </section>
+        );
+      })}
       {notes ? (
         <section className="rounded-2xl border border-amber-300 bg-amber-50 p-4">
           <div className="text-xs font-bold uppercase tracking-wide text-amber-800">Coach notes (members don&apos;t see these)</div>

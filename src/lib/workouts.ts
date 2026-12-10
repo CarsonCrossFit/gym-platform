@@ -4,7 +4,10 @@ export const SECTION_KINDS = [
   { key: "warmup", label: "Warm-up" },
   { key: "skill", label: "Skill" },
   { key: "strength", label: "Strength" },
+  { key: "gymnastics", label: "Gymnastics" },
   { key: "wod", label: "WOD" },
+  { key: "interval", label: "Intervals" },
+  { key: "accessory", label: "Accessory" },
   { key: "cooldown", label: "Cool-down" },
   { key: "other", label: "Other" },
 ] as const;
@@ -18,6 +21,33 @@ export const SCORE_TYPES = [
   { key: "reps", label: "Reps" },
 ] as const;
 export type ScoreType = (typeof SCORE_TYPES)[number]["key"];
+
+/** How a part is run. Picking one fills in a sensible score type; the coach can still change it. */
+export const FORMATS = [
+  { key: "", label: "No format", score: null, minutes: "" },
+  { key: "for_time", label: "For time", score: "time", minutes: "Time cap (min)" },
+  { key: "amrap", label: "AMRAP", score: "rounds_reps", minutes: "AMRAP minutes" },
+  { key: "emom", label: "EMOM", score: "none", minutes: "EMOM minutes" },
+  { key: "intervals", label: "Intervals", score: "reps", minutes: "Total minutes" },
+  { key: "tabata", label: "Tabata", score: "reps", minutes: "Total minutes" },
+  { key: "sets_reps", label: "Sets x reps", score: "load", minutes: "" },
+  { key: "max_reps", label: "Max reps", score: "reps", minutes: "Time cap (min)" },
+  { key: "practice", label: "Skill work", score: "none", minutes: "Minutes" },
+] as const;
+export type Format = (typeof FORMATS)[number]["key"];
+export const formatOf = (k: string | null | undefined) => FORMATS.find((f) => f.key === (k ?? "")) ?? FORMATS[0];
+export function minutesLabel(s: { format?: string | null; score: string }) {
+  const f = formatOf(s.format);
+  if (f.minutes) return f.minutes;
+  return s.score === "time" || s.score === "rounds_reps" || s.score === "reps" ? "Time cap (min)" : "";
+}
+
+/** Rx / Scaled / Foundations line up with the score divisions members pick. */
+export const LEVELS = [
+  { key: "rx", label: "Rx" },
+  { key: "scaled", label: "Scaled" },
+  { key: "foundations", label: "Foundations" },
+] as const;
 
 export const LIFTS = [
   { key: "snatch", label: "Snatch", oly: true },
@@ -46,7 +76,22 @@ export type Division = (typeof DIVISIONS)[number]["key"];
 export type Section = {
   kind: SectionKind; title: string; body: string; score: ScoreType;
   lift?: string | null; reps?: number | null; cap_min?: number | null; scaling?: string | null;
+  /** How it's run (AMRAP, EMOM...). cap_min holds its minutes. */
+  format?: Format | null;
+  /** Side-by-side versions. When set, body is the Rx version. */
+  levels?: { scaled?: string | null; foundations?: string | null } | null;
+  /** Show this part on the gym TV (default yes). */
+  tv?: boolean | null;
 };
+export const hasLevels = (s: Section) => !!(s.levels && (s.levels.scaled?.trim() || s.levels.foundations?.trim()));
+/** "AMRAP 12" / "For time · 15 min cap" / "EMOM 10" */
+export function formatLine(s: Section) {
+  const f = formatOf(s.format);
+  if (!f.key) return s.cap_min ? `${s.cap_min} min cap` : "";
+  if (!s.cap_min) return f.label;
+  if (f.key === "for_time" || f.key === "max_reps") return `${f.label} · ${s.cap_min} min cap`;
+  return `${f.label} ${s.cap_min}${f.key === "amrap" || f.key === "emom" ? "" : " min"}`;
+}
 export type Workout = {
   id: string; gym_id: string; program_key: string; day: string; title: string | null; sections: Section[];
   benchmark: string | null; is_published: boolean; visible_from: string | null;
@@ -116,5 +161,7 @@ export function workoutPrograms(programs: { key: string; name: string; enabled?:
 }
 
 export function emptySection(kind: SectionKind = "wod"): Section {
-  return { kind, title: "", body: "", score: kind === "wod" ? "time" : kind === "strength" ? "load" : "none", lift: null, reps: null, cap_min: null, scaling: "" };
+  const score: ScoreType = kind === "wod" ? "time" : kind === "strength" ? "load" : kind === "interval" ? "reps" : "none";
+  const format: Format = kind === "wod" ? "for_time" : kind === "strength" ? "sets_reps" : kind === "interval" ? "intervals" : kind === "skill" || kind === "gymnastics" ? "practice" : "";
+  return { kind, title: "", body: "", score, format, lift: null, reps: null, cap_min: null, scaling: "", levels: null };
 }

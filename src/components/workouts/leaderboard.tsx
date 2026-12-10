@@ -20,20 +20,20 @@ export async function Leaderboard({ workoutId, section, sessionId, big }: { work
 }
 
 export function BoardList({ rows, big }: { rows: Board; big?: boolean }) {
-  if (!rows.length) return <p className={cn("text-muted", big ? "text-2xl" : "text-sm")}>No scores yet.</p>;
+  if (!rows.length) return <p className={cn("text-muted", big ? "text-[1.5em]" : "text-sm")}>No scores yet.</p>;
   const ranked = rows.map((r, i) => ({ r, header: i === 0 || rows[i - 1].division !== r.division }))
     .map((x, i, all) => ({ ...x, rank: x.header ? 1 : all.slice(0, i).reverse().findIndex((y) => y.header) + 2 }));
   return (
-    <ol className={cn("divide-y divide-line", big && "text-2xl")} aria-label="Leaderboard">
+    <ol className={cn("divide-y divide-line", big && "text-[1.5em]")} aria-label="Leaderboard">
       {ranked.map(({ r, header, rank }) => {
         return (
           <li key={r.person_id} className={cn(header && "pt-1")}>
-            {header && <div className={cn("text-xs font-bold uppercase tracking-wide text-muted pt-2 pb-1", big && "text-base")}>{DIV[r.division] ?? r.division}</div>}
+            {header && <div className={cn("text-xs font-bold uppercase tracking-wide text-muted pt-2 pb-1", big && "text-[0.65em]")}>{DIV[r.division] ?? r.division}</div>}
             <div className={cn("flex items-center gap-3 py-2", r.me && "bg-brand-soft -mx-2 px-2 rounded-lg")}>
-              <span className={cn("w-6 text-right tabular-nums font-semibold", rank === 1 && "text-amber-600")}>{rank}</span>
+              <span className={cn("w-[1.5em] text-right tabular-nums font-semibold", rank === 1 && "text-amber-600")}>{rank}</span>
               <Avatar name={r.name} src={r.photo} size={big ? 44 : 28} />
               <span className="flex-1 min-w-0 truncate">{r.name}{r.me && <span className="text-muted text-sm"> (you)</span>}</span>
-              {r.is_pr && <Badge tone="yellow" className={big ? "text-lg" : ""}><Trophy size={big ? 18 : 12} />PR</Badge>}
+              {r.is_pr && <Badge tone="yellow" className={big ? "text-[0.75em]" : ""}><Trophy size={big ? 18 : 12} />PR</Badge>}
               <span className="font-semibold tabular-nums">{r.display}</span>
             </div>
           </li>

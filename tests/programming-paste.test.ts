@@ -50,3 +50,25 @@ test("drops days without a date or parts; explains a cut-off or empty answer", (
   assert.ok("error" in parsePastedPlan("   "));
   assert.ok("error" in parsePastedPlan("Sorry, I can't open that file."));
 });
+
+test("paste: format is read and unknown formats are dropped", async () => {
+  const { parsePastedPlan } = await import("../src/lib/programming-prompt.ts");
+  const r = parsePastedPlan(JSON.stringify({ days: [{ date: "2027-01-04", title: "", benchmark: "", coach_notes: "", sections: [
+    { kind: "wod", title: "", body: "10 burpees", score: "rounds_reps", format: "AMRAP", cap_min: 12 },
+    { kind: "gymnastics", title: "", body: "Kipping", score: "none", format: "zumba" },
+  ] }], skipped: "" }));
+  assert.ok("plan" in r);
+  if ("plan" in r) {
+    assert.equal(r.plan.days[0].sections[0].format, "amrap");
+    assert.equal(r.plan.days[0].sections[1].format, "");
+    assert.equal(r.plan.days[0].sections[1].kind, "gymnastics");
+  }
+});
+
+test("workout part labels: AMRAP 12, For time with a cap", async () => {
+  const { formatLine, emptySection } = await import("../src/lib/workouts.ts");
+  assert.equal(formatLine({ ...emptySection("wod"), format: "amrap", cap_min: 12 }), "AMRAP 12");
+  assert.equal(formatLine({ ...emptySection("wod"), format: "for_time", cap_min: 15 }), "For time · 15 min cap");
+  assert.equal(formatLine({ ...emptySection("wod"), format: "emom", cap_min: 10 }), "EMOM 10");
+  assert.equal(formatLine({ ...emptySection("warmup"), format: null, cap_min: null }), "");
+});

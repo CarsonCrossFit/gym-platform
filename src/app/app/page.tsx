@@ -12,6 +12,8 @@ import { tzOf } from "@/lib/schedule";
 import { fmtDay, fmtTime } from "@/lib/time";
 import { DismissNotes } from "./dismiss-notes";
 import { InstallHint } from "./install-hint";
+import { liveAnnouncements } from "@/lib/announcements";
+import { Megaphone } from "lucide-react";
 
 export default async function MemberHome() {
   const ctx = await requireContext();
@@ -28,9 +30,10 @@ export default async function MemberHome() {
   const tz = tzOf(ctx);
   const today = localDate(new Date(), tz);
   const wPrograms = workoutPrograms(ctx.settings.programs).map((p) => p.key);
-  const [{ data: todays }, { data: shout }] = await Promise.all([
+  const [{ data: todays }, { data: shout }, anns] = await Promise.all([
     supabase.from("workouts").select("id, program_key, title, sections, benchmark").eq("gym_id", ctx.gymId).eq("day", today),
     supabase.rpc("member_shoutouts", { p_gym: ctx.gymId }),
+    liveAnnouncements(ctx.gymId, today, "app"),
   ]);
   const wod = (todays ?? []).sort((a, b) => wPrograms.indexOf(a.program_key) - wPrograms.indexOf(b.program_key))[0];
   const wodPart = wod ? ((wod.sections as Section[]).find((x) => x.kind === "wod") ?? (wod.sections as Section[])[0]) : null;
@@ -55,6 +58,17 @@ export default async function MemberHome() {
           {me && <Link href="/app/checkin" className="h-10 px-3 rounded-xl border border-line bg-surface text-sm font-semibold inline-flex items-center gap-1.5"><QrCode size={16} />Check in</Link>}
         </div>
       </div>
+
+      {anns.length > 0 && (
+        <section className="rounded-2xl border border-line bg-surface p-4 space-y-3" data-testid="app-announcements">
+          {anns.map((a) => (
+            <div key={a.id} className="flex gap-3">
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-strong"><Megaphone size={18} /></div>
+              <div className="min-w-0"><p className="font-semibold">{a.title}</p>{a.body && <p className="text-sm text-muted whitespace-pre-line">{a.body}</p>}</div>
+            </div>
+          ))}
+        </section>
+      )}
 
       {(notes?.length ?? 0) > 0 && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 space-y-2">

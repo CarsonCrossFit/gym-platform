@@ -2,11 +2,35 @@
 import { revalidatePath } from "next/cache";
 import { requireContext, STAFF } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
-import { parseScore, SECTION_KINDS, SCORE_TYPES, LIFTS, type Section, type ScoreType } from "@/lib/workouts";
+import { parseScore, SECTION_KINDS, SCORE_TYPES, LIFTS, FORMATS, type Section, type ScoreType, type Format } from "@/lib/workouts";
 import { zonedTime } from "@/lib/time";
 
 export type R = { error?: string; ok?: string };
 type Blocked = { ok?: boolean; code?: string; message?: string; is_pr?: boolean; first?: boolean; previous?: string | number | null };
+
+/** Checks and tidies the parts a coach built. Shared by saving a workout and saving templates. */
+function cleanSections(input: Section[], keepEmpty = false): Section[] | { error: string } {
+  const kinds = SECTION_KINDS.map((k) => k.key) as string[];
+  const scores = SCORE_TYPES.map((k) => k.key) as string[];
+  const lifts = LIFTS.map((l) => l.key) as string[];
+  const formats = FORMATS.map((f) => f.key) as string[];
+  const out: Section[] = [];
+  for (const s of input ?? []) {
+    const body = String(s.body ?? "").trim(), title = String(s.title ?? "").trim();
+    if (!keepEmpty && !body && !title) continue;
+    if (!kinds.includes(s.kind) || !scores.includes(s.score)) return { error: "Something's off with a part. Pick its type again." };
+    const lift = s.score === "load" && s.lift && lifts.includes(s.lift) ? s.lift : null;
+    const reps = lift ? Math.min(20, Math.max(1, Math.round(Number(s.reps) || 1))) : null;
+    const cap = s.cap_min ? Math.min(600, Math.max(1, Math.round(Number(s.cap_min)))) : null;
+    const format = s.format && formats.includes(s.format) ? (s.format as Format) : null;
+    const scaled = String(s.levels?.scaled ?? "").trim(), foundations = String(s.levels?.foundations ?? "").trim();
+    const part: Section = { kind: s.kind, title, body, score: s.score, lift, reps, cap_min: cap, scaling: String(s.scaling ?? "").trim() || null, format };
+    if (scaled || foundations) part.levels = { scaled: scaled || null, foundations: foundations || null };
+    if (s.tv === false) part.tv = false;
+    out.push(part);
+  }
+  return out;
+}
 
 const refresh = () => { for (const p of ["/admin/workouts", "/coach/workouts", "/app/workout", "/app/lifts", "/tv", "/app"]) revalidatePath(p); };
 
@@ -18,18 +42,9 @@ export async function saveWorkout(input: {
   const ctx = await requireContext(STAFF);
   const supabase = await supabaseServer();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.day)) return { error: "Pick a day." };
-  const kinds = SECTION_KINDS.map((k) => k.key) as string[];
-  const scores = SCORE_TYPES.map((k) => k.key) as string[];
-  const lifts = LIFTS.map((l) => l.key) as string[];
-  const sections: Section[] = [];
-  for (const s of input.sections) {
-    if (!s.body.trim() && !s.title.trim()) continue;
-    if (!kinds.includes(s.kind) || !scores.includes(s.score)) return { error: "Something's off with a part. Pick its type again." };
-    const lift = s.score === "load" && s.lift && lifts.includes(s.lift) ? s.lift : null;
-    const reps = lift ? Math.min(20, Math.max(1, Math.round(Number(s.reps) || 1))) : null;
-    const cap = s.cap_min ? Math.max(1, Math.round(Number(s.cap_min))) : null;
-    sections.push({ kind: s.kind, title: s.title.trim(), body: s.body.trim(), score: s.score, lift, reps, cap_min: cap, scaling: (s.scaling ?? "").trim() || null });
-  }
+  const cleaned = cleanSections(input.sections);
+  if ("error" in cleaned) return cleaned;
+  const sections = cleaned;
   if (!sections.length) return { error: "Add at least one part with something in it." };
   const tz = ctx.settings.contact.timezone || "America/Los_Angeles";
   let visible_from: string | null = null;
@@ -117,4 +132,35 @@ export async function deleteLift(id: string): Promise<R> {
   if (error) return { error: error.message };
   refresh();
   return { ok: "Removed." };
+}
+
+// ---------------------------------------------------------------------
+// Templates: save a part (or a whole workout) once, load it into any day.
+// ---------------------------------------------------------------------
+export type Template = { id: string; kind: "section" | "workout"; name: string; data: { sections: Section[]; title?: string; benchmark?: string; notes?: string } };
+
+export async function saveTemplate(kind: "section" | "workout", name: string, data: Template["data"]): Promise<R & { template?: Template }> {
+  const ctx = await requireContext(STAFF);
+  const n = name.trim().slice(0, 80);
+  if (!n) return { error: "Give the template a name." };
+  const cleaned = cleanSections(data.sections, true);
+  if ("error" in cleaned) return cleaned;
+  if (!cleaned.length) return { error: "There's nothing to save yet." };
+  if (kind === "section" && cleaned.length !== 1) return { error: "A part template holds one part." };
+  const row = {
+    gym_id: ctx.gymId, kind, name: n, created_by: ctx.userId,
+    data: { sections: cleaned, title: (data.title ?? "").trim() || undefined, benchmark: (data.benchmark ?? "").trim() || undefined, notes: (data.notes ?? "").trim() || undefined },
+  };
+  const supabase = await supabaseServer();
+  const { data: t, error } = await supabase.from("workout_templates").upsert(row, { onConflict: "gym_id,kind,name" }).select("id, kind, name, data").single();
+  if (error || !t) return { error: error?.message ?? "Couldn't save the template." };
+  return { ok: `Saved “${n}”. Load it from Templates on any day.`, template: t as Template };
+}
+
+export async function deleteTemplate(id: string): Promise<R> {
+  await requireContext(STAFF);
+  const supabase = await supabaseServer();
+  const { error } = await supabase.from("workout_templates").delete().eq("id", id);
+  if (error) return { error: error.message };
+  return { ok: "Template deleted." };
 }

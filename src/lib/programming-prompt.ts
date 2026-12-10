@@ -4,21 +4,23 @@
 //      Claude's JSON answer back here. Free with any Claude plan, no API key.
 // Pure (no server imports), so the import card can build the prompt in the browser.
 import { z } from "zod";
-import { SECTION_KINDS, SCORE_TYPES, LIFTS } from "./workouts";
+import { SECTION_KINDS, SCORE_TYPES, LIFTS, FORMATS } from "./workouts";
 import { addDays } from "./time";
 
 const KIND_KEYS = SECTION_KINDS.map((k) => k.key);
 const SCORE_KEYS = SCORE_TYPES.map((k) => k.key);
 const LIFT_KEYS = LIFTS.map((l) => l.key);
+const FORMAT_KEYS = FORMATS.map((f) => f.key).filter(Boolean) as string[];
 
 export function programmingInstructions(weekStart: string) {
   return `You turn a gym's programming PDF into structured daily workouts for its member app.
 The week starts Monday ${weekStart}. When the PDF names weekdays without dates, map Monday to ${weekStart}, Tuesday to ${addDays(weekStart, 1)}, and so on through Sunday ${addDays(weekStart, 6)}. When it has real dates, use them.
-For each training day, split the day into parts in order: warmup, skill, strength, wod, cooldown, or other.
+For each training day, split the day into parts in order, each with a kind: ${KIND_KEYS.join(", ")}.
 - body: the workout as members should read it, one movement or instruction per line, keeping reps, loads (e.g. 95/65 lb), distances and time domains exactly as written.
 - score: how members log it. "time" for For Time, "rounds_reps" for AMRAPs, "load" for heavy sets or finding a max, "reps" for max reps, "none" for warm-ups, cool-downs, accessory and skill work.
 - lift and reps: only for a "load" part that builds to a heavy single lift, e.g. back_squat with reps 5 for "build to a heavy 5". Otherwise lift "" and reps 0.
-- cap_min: the time cap in minutes, else 0.
+- format: how the part is run: ${FORMAT_KEYS.join(", ")}, or "" if none fits.
+- cap_min: the minutes for the format (the time cap for For Time, the length of an AMRAP or EMOM), else 0.
 - scaling: the scaled / beginner / intermediate options written in the PDF, shortened. Empty if none.
 - title: short heading for the part (e.g. the workout's name), or empty.
 Put stimulus, intent, coaching cues, timing plans and setup notes in coach_notes, not in the member-facing parts.
@@ -33,6 +35,7 @@ Allowed values:
 - kind: ${KIND_KEYS.join(", ")}
 - score: ${SCORE_KEYS.join(", ")}
 - lift: "" or one of ${LIFT_KEYS.join(", ")}
+- format: "" or one of ${FORMAT_KEYS.join(", ")}
 
 Reply with ONLY the JSON below, filled in, in a single code block in your reply (not a file or artifact), with no other text:
 {
@@ -42,7 +45,7 @@ Reply with ONLY the JSON below, filled in, in a single code block in your reply 
       "title": "",
       "benchmark": "named benchmark like Fran or Grace, else empty",
       "sections": [
-        { "kind": "wod", "title": "", "body": "line 1\\nline 2", "score": "time", "lift": "", "reps": 0, "cap_min": 0, "scaling": "" }
+        { "kind": "wod", "title": "", "body": "line 1\\nline 2", "score": "time", "format": "for_time", "lift": "", "reps": 0, "cap_min": 0, "scaling": "" }
       ],
       "coach_notes": ""
     }
@@ -59,6 +62,7 @@ export const PlanSection = z.object({
   score: z.enum(SCORE_KEYS as [string, ...string[]]),
   lift: z.enum(["", ...LIFT_KEYS] as [string, ...string[]]),
   reps: z.number().int(),
+  format: z.enum(["", ...FORMAT_KEYS] as [string, ...string[]]),
   cap_min: z.number().int(),
   scaling: z.string(),
 });
@@ -81,7 +85,7 @@ const int = z.preprocess((v) => { const n = Math.round(Number(String(v ?? 0).rep
 const pick = (keys: string[], fallback: string) => z.preprocess((v) => { const s = String(v ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_"); return keys.includes(s) ? s : fallback; }, z.string());
 const LooseSection = z.object({
   kind: pick(KIND_KEYS, "other"), title: str, body: str, score: pick(SCORE_KEYS, "none"),
-  lift: pick(LIFT_KEYS, ""), reps: int, cap_min: int, scaling: str,
+  lift: pick(LIFT_KEYS, ""), reps: int, cap_min: int, scaling: str, format: pick(FORMAT_KEYS, ""),
 });
 const LoosePlan = z.object({
   days: z.array(z.object({ date: str, title: str, benchmark: str, sections: z.array(LooseSection).catch([]), coach_notes: str })),

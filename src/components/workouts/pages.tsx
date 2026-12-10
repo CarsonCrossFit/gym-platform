@@ -4,13 +4,14 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { Badge, ButtonLink, Card } from "@/components/ui";
 import { SetCrumb } from "@/components/breadcrumbs";
 import { localDate, addDays, weekStart, fmtYmd, DAY_SHORT } from "@/lib/time";
-import { workoutPrograms, sectionLabel, type Workout, type Section } from "@/lib/workouts";
+import { workoutPrograms, sectionLabel, formatLine, type Workout, type Section } from "@/lib/workouts";
 import { cn } from "@/lib/utils";
 import { WorkoutView } from "./workout-view";
 import { WorkoutEditor } from "./workout-editor";
 import { Leaderboard } from "./leaderboard";
 import { ImportCard, PublishWeekButton } from "./import-card";
-import { ChevronLeft, ChevronRight, Plus, Tv } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Tv, Megaphone } from "lucide-react";
+import type { Template } from "@/lib/workout-actions";
 
 const ymd = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null);
 
@@ -34,7 +35,8 @@ export async function WorkoutWeek({ ctx, base, sp }: { ctx: GymContext; base: st
           <Link key={p.key} href={`${base}?program=${p.key}&week=${start}`}
             className={cn("h-9 px-3 inline-flex items-center rounded-full text-sm font-medium border", p.key === program ? "bg-ink text-white border-ink" : "bg-surface border-line hover:bg-bg")}>{p.name}</Link>
         ))}
-        <ButtonLink href={`/tv?program=${program}`} target="_blank" variant="ghost" size="sm" className="ml-auto h-9"><Tv size={16} />TV mode</ButtonLink>
+        <ButtonLink href={`${base}/announcements`} variant="ghost" size="sm" className="ml-auto h-9"><Megaphone size={16} />Announcements</ButtonLink>
+        <ButtonLink href={`/tv?program=${program}`} target="_blank" variant="ghost" size="sm" className="h-9"><Tv size={16} />TV mode</ButtonLink>
       </div>
       <ImportCard programs={programs} program={program} nextMonday={addDays(weekStart(today), 7)} keyReady={!!process.env.ANTHROPIC_API_KEY} />
       <div className="flex items-center gap-2">
@@ -59,7 +61,7 @@ export async function WorkoutWeek({ ctx, base, sp }: { ctx: GymContext; base: st
               {w ? (
                 <div className="mt-2 text-sm space-y-1">
                   {w.title && <div className="font-semibold">{w.title}</div>}
-                  {(w.sections as Section[]).map((s, j) => <div key={j} className="text-muted truncate"><span className="text-ink font-medium">{sectionLabel(s)}:</span> {s.body.split("\n")[0]}</div>)}
+                  {(w.sections as Section[]).map((s, j) => <div key={j} className="text-muted truncate"><span className="text-ink font-medium">{sectionLabel(s)}:</span> {formatLine(s) ? `${formatLine(s)} · ` : ""}{s.body.split("\n")[0]}</div>)}
                 </div>
               ) : <div className="mt-3 text-sm text-muted inline-flex items-center gap-1"><Plus size={14} />Add workout</div>}
             </Link>
@@ -78,6 +80,7 @@ export async function WorkoutDay({ ctx, base, day, sp }: { ctx: GymContext; base
   const program = programs.find((p) => p.key === sp.program) ?? programs[0];
   const { data: w } = await supabase.from("workouts").select("*").eq("gym_id", ctx.gymId).eq("program_key", program.key).eq("day", day).maybeSingle();
   const { data: n } = w ? await supabase.from("workout_notes").select("notes").eq("workout_id", w.id).maybeSingle() : { data: null };
+  const { data: tpls } = !w || sp.edit ? await supabase.from("workout_templates").select("id, kind, name, data").eq("gym_id", ctx.gymId).order("name") : { data: null };
   const label = `${program.name} · ${fmtYmd(day)}`;
   const back = `${base}?program=${program.key}&week=${weekStart(day)}`;
   const releaseHour = Number(ctx.settings.rules.workout_release_hour ?? 18);
@@ -91,7 +94,7 @@ export async function WorkoutDay({ ctx, base, day, sp }: { ctx: GymContext; base
       <>
         <SetCrumb id={day} label={label} />
         <h1 className="text-xl font-bold mb-4">{w ? "Edit" : "New"} workout: {label}</h1>
-        <WorkoutEditor back={back} releaseHour={releaseHour} nextDay={addDays(day, 1)} w={{
+        <WorkoutEditor back={back} releaseHour={releaseHour} nextDay={addDays(day, 1)} templates={(tpls ?? []) as Template[]} w={{
           id: w?.id ?? null, program_key: program.key, day, title: w?.title ?? "", sections: (w?.sections as Section[]) ?? [], benchmark: w?.benchmark ?? "",
           notes: n?.notes ?? "", is_published: w?.is_published ?? true, visible_from: localIso(w?.visible_from ?? null),
         }} />
