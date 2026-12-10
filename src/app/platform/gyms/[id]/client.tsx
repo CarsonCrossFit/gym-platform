@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button, Select, Textarea } from "@/components/ui";
 import { Result } from "@/components/form-bits";
-import { setGymPlan, setGymStatus, extendTrial, setGymFlag, saveGymNote, openSupport } from "@/lib/platform-actions";
+import { setGymPlan, setGymStatus, extendTrial, setGymFlag, saveGymNote, openSupport, deleteGymForGood } from "@/lib/platform-actions";
 import { STATUS_LABEL } from "@/lib/plan";
 
 type R = { ok?: string; error?: string; url?: string } | null;
@@ -89,6 +89,23 @@ export function SupportButton({ gym, open, own }: { gym: string; open: boolean; 
       </Button>
       {!open && !own && <p className="text-xs text-muted">The owner has to allow it first, in their Settings &gt; Plan &amp; billing.</p>}
       <Result state={r.state} />
+    </div>
+  );
+}
+
+export function DeleteGym({ gym, name }: { gym: string; name: string }) {
+  const { pending, state, run } = useRun();
+  const [typed, setTyped] = useState("");
+  return (
+    <div className="space-y-2" data-testid="console-delete">
+      <p className="text-sm text-muted">Removes the gym, its members, logins that belong only to it, and all its history. This can&apos;t be undone. Suggest the owner downloads their data first (Settings &gt; Your data).</p>
+      <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={`Type "${name}" to confirm`} aria-label="Gym name to confirm"
+        className="w-full h-10 rounded-xl border border-line bg-surface px-3 text-sm" data-testid="console-delete-name" />
+      <Button type="button" variant="danger" disabled={pending || typed.trim().toLowerCase() !== name.trim().toLowerCase()} data-testid="console-delete-go"
+        onClick={() => run(() => deleteGymForGood(gym, typed))}>
+        {pending && <Loader2 size={14} className="animate-spin" />}Delete this gym for good
+      </Button>
+      <Result state={state} />
     </div>
   );
 }

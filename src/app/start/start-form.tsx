@@ -61,7 +61,7 @@ export function StartForm({ byAdmin, trialDays, plans }: { byAdmin?: boolean; tr
         {!byAdmin && (
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" name="terms" required className="mt-0.5 size-4 accent-[var(--brand)]" />
-            <span>I agree to the terms of service and privacy policy.</span>
+            <span>I agree to the <a href="/terms" target="_blank" className="underline">terms of service</a> and <a href="/privacy" target="_blank" className="underline">privacy policy</a>.</span>
           </label>
         )}
         <div aria-hidden className="absolute -left-[9999px] h-0 overflow-hidden">

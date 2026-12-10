@@ -57,7 +57,8 @@ export function PlanForm({ plan, isNew }: { plan: PlanRow; isNew?: boolean }) {
   );
 }
 
-export type PlatformSettings = { signups_open: boolean; trial_days: number; default_plan: string; banner: string | null; banner_until: string | null; support_email: string | null; platform_fee_bps: number; grace_days: number };
+export type PlatformSettings = { signups_open: boolean; trial_days: number; default_plan: string; banner: string | null; banner_until: string | null; support_email: string | null; platform_fee_bps: number; grace_days: number;
+  product_name: string | null; legal_name: string | null; legal_state: string; legal_reviewed: boolean; legal_updated: string };
 
 export function SettingsForm({ s, plans }: { s: PlatformSettings; plans: { key: string; name: string }[] }) {
   const f = useSubmit(savePlatformSettings);
@@ -79,6 +80,17 @@ export function SettingsForm({ s, plans }: { s: PlatformSettings; plans: { key: 
         <Textarea name="banner" rows={2} maxLength={280} defaultValue={s.banner ?? ""} />
       </Field>
       <Field label="Show the notice until (optional)"><Input name="banner_until" type="date" defaultValue={s.banner_until ? s.banner_until.slice(0, 10) : ""} className="w-48" /></Field>
+      <fieldset className="border-t border-line pt-4 space-y-3">
+        <legend className="text-sm font-semibold pr-2">Product page, terms and privacy</legend>
+        <p className="text-sm text-muted">Shown on the <a href="/software" target="_blank" className="underline">product page</a>, the <a href="/terms" target="_blank" className="underline">terms</a> and the <a href="/privacy" target="_blank" className="underline">privacy policy</a>.</p>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <Field label="Product name" hint="Until you pick one: Gym Platform"><Input name="product_name" maxLength={40} defaultValue={s.product_name ?? ""} placeholder="e.g. Barpath" /></Field>
+          <Field label="Company name in the terms" hint="Your business's legal name, e.g. ... LLC"><Input name="legal_name" maxLength={120} defaultValue={s.legal_name ?? ""} /></Field>
+          <Field label="State whose law applies"><Input name="legal_state" maxLength={40} defaultValue={s.legal_state ?? "California"} /></Field>
+          <Field label="Terms last updated"><Input name="legal_updated" type="date" defaultValue={s.legal_updated ?? ""} /></Field>
+        </div>
+        <Toggle name="legal_reviewed" defaultChecked={s.legal_reviewed} label="A lawyer has read the terms and privacy policy" hint="Until this is on, both pages say they're a draft. Turn it on before opening sign-ups." />
+      </fieldset>
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={f.pending}>{f.pending && <Loader2 size={14} className="animate-spin" />}Save settings</Button>
         <Result state={f.state} />

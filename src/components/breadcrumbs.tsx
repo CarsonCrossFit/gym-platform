@@ -45,6 +45,7 @@ const LABELS: Record<string, string | null> = {
   "/admin/settings/go-live/launch-kit": "Launch kit",
   "/admin/settings/status": "Status",
   "/admin/settings/plan": "Plan & billing",
+  "/admin/settings/data": "Your data",
   "/platform": "Owner console",
   "/platform/gyms": "Gyms",
   "/platform/plans": "Plans",

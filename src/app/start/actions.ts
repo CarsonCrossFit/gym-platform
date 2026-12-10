@@ -78,9 +78,15 @@ export async function startGym(_: R, fd: FormData): Promise<R> {
     }
   }
   if (attempt) await admin.from("signup_attempts").update({ ok: true }).eq("id", attempt);
-  await admin.from("platform_audit").insert({ actor: byAdmin ? me!.id : created.user.id, actor_email: byAdmin ? me!.email : email, gym_id: gymId, action: byAdmin ? "gym_added" : "gym_signed_up", detail: { slug, members } });
+  await admin.from("platform_audit").insert({ actor: byAdmin ? me!.id : created.user.id, actor_email: byAdmin ? me!.email : email, gym_id: gymId, action: byAdmin ? "gym_added" : "gym_signed_up", detail: { slug, members, ...(byAdmin ? {} : { terms_version: await termsVersion(admin) }) } });
 
   if (byAdmin) redirect(`/platform/gyms/${gymId}?added=1`);
   await supabase.auth.signInWithPassword({ email, password });
   redirect("/admin?welcome=1");
+}
+
+/** Which version of the terms the owner agreed to (their "last updated" date). */
+async function termsVersion(admin: ReturnType<typeof supabaseAdmin>) {
+  const { data } = await admin.from("platform_settings").select("legal_updated").eq("id", true).maybeSingle();
+  return data?.legal_updated ?? null;
 }

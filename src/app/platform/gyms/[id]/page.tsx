@@ -6,7 +6,7 @@ import { money, relDays, fmtDate, fmtDateTime, cn } from "@/lib/utils";
 import { gymHealth, type PlatformGym } from "@/lib/platform-health";
 import { FEATURES, STATUS_LABEL } from "@/lib/plan";
 import { CheckCircle2, Circle } from "lucide-react";
-import { PlanStatus, FlagRow, NoteBox, SupportButton } from "./client";
+import { PlanStatus, FlagRow, NoteBox, SupportButton, DeleteGym } from "./client";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,7 @@ export default async function PlatformGym({ params }: { params: Promise<{ id: st
     supabase.rpc("gym_setup_progress", { p_gym: id }),
     supabase.from("platform_audit").select("at, action, actor_email, detail").eq("gym_id", id).order("at", { ascending: false }).limit(20),
     supabase.from("gym_users").select("role").eq("gym_id", id).eq("user_id", user?.id ?? "").maybeSingle(),
-    supabase.from("gym_accounts").select("stripe_customer_id, stripe_subscription_id, card_label, current_period_end, cancel_at_period_end, past_due_since, stripe_connect_id, stripe_connect_ready, uses_platform_stripe").eq("gym_id", id).maybeSingle(),
+    supabase.from("gym_accounts").select("stripe_customer_id, stripe_subscription_id, card_label, current_period_end, cancel_at_period_end, past_due_since, stripe_connect_id, stripe_connect_ready, uses_platform_stripe, delete_requested_at, exported_at").eq("gym_id", id).maybeSingle(),
   ]);
   const g = ((all ?? []) as PlatformGym[]).find((x) => x.id === id);
   if (!g) notFound();
@@ -69,6 +69,16 @@ export default async function PlatformGym({ params }: { params: Promise<{ id: st
             </ul>
           </Card>
           <Card className="p-5 space-y-2"><h3 className="font-semibold">Note</h3><NoteBox gym={id} note={g.note ?? ""} /></Card>
+          {!bill?.uses_platform_stripe && g.status !== "comped" && (
+            <Card className="p-5 space-y-2" data-testid="console-data">
+              <h3 className="font-semibold">Delete gym</h3>
+              {bill?.delete_requested_at && <p className="text-sm font-medium text-red-700" data-testid="delete-requested">The owner asked for deletion on {fmtDate(bill.delete_requested_at)}. The terms promise it within 30 days.</p>}
+              {bill?.exported_at && <p className="text-xs text-muted">Owner last downloaded their data {fmtDateTime(bill.exported_at)}.</p>}
+              {g.status === "cancelled" || ((g.status === "trial" || g.status === "read_only") && !bill?.stripe_subscription_id)
+                ? <DeleteGym gym={id} name={g.name} />
+                : <p className="text-sm text-muted">Only a cancelled gym (or a trial with no card) can be deleted. This one is {STATUS_LABEL[g.status].toLowerCase()}.</p>}
+            </Card>
+          )}
           <Card>
             <CardHeader title="Activity" />
             <ul className="divide-y divide-line text-sm">

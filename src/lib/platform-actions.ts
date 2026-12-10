@@ -157,8 +157,12 @@ export async function savePlatformSettings(_: R, fd: FormData): Promise<R> {
   if (!(grace >= 0 && grace <= 60)) return { error: "Days to fix a failed payment must be 0 to 60." };
   const feePct = Number(String(fd.get("platform_fee") ?? "0").replace("%", "").trim() || 0);
   if (!(feePct >= 0 && feePct <= 10)) return { error: "Your cut must be between 0% and 10%." };
+  const legalUpdated = String(fd.get("legal_updated") || "").trim();
+  if (legalUpdated && !/^\d{4}-\d{2}-\d{2}$/.test(legalUpdated)) return { error: "Pick the date the terms were last updated." };
+  const legalReviewed = fd.get("legal_reviewed") === "on";
+  const signupsOpen = fd.get("signups_open") === "on";
   const row = {
-    signups_open: fd.get("signups_open") === "on",
+    signups_open: signupsOpen,
     trial_days: trial,
     default_plan: plan,
     banner: String(fd.get("banner") || "").trim().slice(0, 280) || null,
@@ -166,11 +170,29 @@ export async function savePlatformSettings(_: R, fd: FormData): Promise<R> {
     support_email: email || null,
     platform_fee_bps: Math.round(feePct * 100),
     grace_days: grace,
+    product_name: String(fd.get("product_name") || "").trim().slice(0, 40) || null,
+    legal_name: String(fd.get("legal_name") || "").trim().slice(0, 120) || null,
+    legal_state: String(fd.get("legal_state") || "").trim().slice(0, 40) || "California",
+    legal_reviewed: legalReviewed,
+    ...(legalUpdated ? { legal_updated: legalUpdated } : {}),
     updated_at: new Date().toISOString(),
   };
   const { error } = await admin.from("platform_settings").update(row).eq("id", true);
   if (error) return { error: error.message };
   await audit(admin, user, null, "settings_saved", { signups_open: row.signups_open, trial_days: trial, default_plan: plan, banner: !!row.banner, fee_pct: feePct });
   revalidatePath("/", "layout");
-  return { ok: "Saved." };
+  return { ok: signupsOpen && !legalReviewed ? "Saved. Sign-ups are open while the terms still say draft: have them reviewed soon." : "Saved." };
+}
+
+/** Delete a cancelled gym and everything in it. The person types the gym's name; the database does the safety checks. */
+export async function deleteGymForGood(gym: string, typed: string): Promise<R> {
+  const { user, admin } = await requirePlatform();
+  const { data: g } = await admin.from("gyms").select("name").eq("id", gym).maybeSingle();
+  if (!g) return { error: "That gym is already gone." };
+  if (typed.trim().toLowerCase() !== g.name.trim().toLowerCase()) return { error: `Type the gym's name exactly ("${g.name}") to confirm.` };
+  const { deleteGym } = await import("@/lib/gym-data");
+  const r = await deleteGym(gym, user);
+  if ("error" in r) return { error: r.error };
+  revalidatePath("/platform", "layout");
+  redirect(`/platform/gyms?deleted=${encodeURIComponent(g.name)}&people=${r.people}`);
 }

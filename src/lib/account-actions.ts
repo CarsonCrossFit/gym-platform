@@ -8,6 +8,7 @@ import type { Role } from "@/lib/types";
 import { friendlyStripeError } from "@/lib/stripe";
 import { startSoftwareCheckout, changeSoftwarePlan, setSoftwareCancel, softwarePortal, type Interval } from "@/lib/software-billing";
 import { fmtDate } from "@/lib/utils";
+import { sendEmail } from "@/lib/email";
 
 const COOKIE = { httpOnly: true, sameSite: "lax" as const, path: "/", secure: process.env.NODE_ENV === "production" };
 
@@ -118,3 +119,36 @@ export async function cancelSoftware(cancel: boolean) {
     return { ok: cancel ? `Cancelled. Everything keeps working until ${end ? fmtDate(end.toISOString(), tz) : "the end of this period"}; nothing more is charged.` : "Your subscription carries on as normal." };
   } catch (e) { return { error: friendlyStripeError(e) }; }
 }
+
+/** Why this gym's data can't be deleted yet (null = it can). Never while it pays or is comped, never the platform's own gym. */
+async function deleteBlocker(gymId: string): Promise<string | null> {
+  const admin = supabaseAdmin();
+  const { data: a } = await admin.from("gym_accounts").select("status, stripe_subscription_id, uses_platform_stripe").eq("gym_id", gymId).maybeSingle();
+  if (!a || a.uses_platform_stripe || a.status === "comped") return "This gym runs the platform, so it can't be deleted.";
+  if (!(a.status === "cancelled" || (["trial", "read_only"].includes(a.status) && !a.stripe_subscription_id))) return "Cancel your plan in Plan & billing first. Then you can ask for your data to be deleted.";
+  const { count } = await admin.from("memberships").select("id", { count: "exact", head: true }).eq("gym_id", gymId).eq("billing", "stripe").in("status", ["active", "past_due", "frozen", "pending"]);
+  if (count) return `${count} membership${count === 1 ? " still bills" : "s still bill"} members' cards through your Stripe account. Cancel ${count === 1 ? "it" : "them"} first so nobody keeps getting charged.`;
+  return null;
+}
+
+/** The owner asks the platform team to delete the gym and all its data (done by the team within 30 days). */
+export async function requestDeletion(withdraw = false) {
+  const ctx = await requireContext(["owner"], { whilePaused: true });
+  if (ctx.support) return { error: "Support mode is read-only." };
+  const admin = supabaseAdmin();
+  const blocker = withdraw ? null : await deleteBlocker(ctx.gymId);
+  if (blocker) return { error: blocker };
+  await admin.from("gym_accounts").update({ delete_requested_at: withdraw ? null : new Date().toISOString() }).eq("gym_id", ctx.gymId);
+  await admin.from("platform_audit").insert({ actor: ctx.userId, actor_email: ctx.email, gym_id: ctx.gymId, action: withdraw ? "delete_withdrawn" : "delete_requested" });
+  if (!withdraw) {
+    const { data: s } = await admin.from("platform_settings").select("support_email").eq("id", true).maybeSingle();
+    if (s?.support_email) {
+      await sendEmail(s.support_email, `Delete request: ${ctx.gymName}`,
+        `<p>${esc(ctx.gymName)} (${esc(ctx.email ?? "owner")}) asked for their gym and all its data to be deleted.</p><p>Open the gym in the owner console to do it. The terms promise it within 30 days.</p>`);
+    }
+  }
+  revalidatePath("/admin/settings/data");
+  return { ok: withdraw ? "Request withdrawn. Nothing will be deleted." : "Request sent. Your gym and its data will be deleted within 30 days. Download anything you want to keep before then." };
+}
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);

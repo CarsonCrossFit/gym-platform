@@ -23,6 +23,7 @@ const AUDIT_WORD: Record<string, string> = {
   flags_changed: "Feature switched on or off", subscribed: "Card added, plan started", cancel_requested: "Cancelled at the end of the period",
   cancel_undone: "Cancellation undone", billing_active: "Payment went through", billing_past_due: "A payment didn't go through",
   billing_read_only: "Paused for an unpaid bill", billing_cancelled: "Subscription ended", billing_trial: "Trial with a card on file", trial_ended: "Free trial ended",
+  data_exported: "All data downloaded", delete_requested: "Asked to delete the gym and its data", delete_withdrawn: "Delete request withdrawn",
 };
 type Billing = { stripe_subscription_id: string | null; billing_interval: "month" | "year"; current_period_end: string | null; cancel_at_period_end: boolean; card_label: string | null; past_due_since: string | null; cancelled_at: string | null };
 

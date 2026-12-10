@@ -17,10 +17,14 @@ const FILTERS = [
 
 const inFilter = (s: string, f: string) => f === "all" || (f === "past_due" ? s === "past_due" || s === "read_only" : s === f);
 
-export default async function PlatformGyms({ searchParams }: { searchParams: Promise<{ status?: string; tab?: string; q?: string }> }) {
+export default async function PlatformGyms({ searchParams }: { searchParams: Promise<{ status?: string; tab?: string; q?: string; deleted?: string; people?: string }> }) {
   const sp = await searchParams;
   const supabase = await supabaseServer();
-  const { data } = await supabase.rpc("platform_gyms");
+  const [{ data }, { data: asks }] = await Promise.all([
+    supabase.rpc("platform_gyms"),
+    supabase.from("gym_accounts").select("gym_id").not("delete_requested_at", "is", null),
+  ]);
+  const askedDelete = new Set((asks ?? []).map((a) => a.gym_id));
   const all = (data ?? []) as PlatformGym[];
   const status = sp.tab ?? sp.status ?? "all";
   const q = (sp.q ?? "").trim().toLowerCase();
@@ -32,6 +36,7 @@ export default async function PlatformGyms({ searchParams }: { searchParams: Pro
   return (
     <div className="space-y-4">
       <PageHeader title="Gyms" subtitle={`${all.length} gym${all.length === 1 ? "" : "s"} on the platform.`} actions={<ButtonLink href="/start" data-testid="add-gym">Add a gym</ButtonLink>} />
+      {sp.deleted && <p className="rounded-xl bg-emerald-50 text-emerald-800 px-4 py-3 text-sm" role="status" data-testid="gym-deleted">Deleted {sp.deleted} and all its data{sp.people ? ` (${sp.people} people)` : ""}.</p>}
       <div className="flex flex-wrap items-center gap-3 justify-between">
         <Tabs base="/platform/gyms" active={status} tabs={FILTERS.map((f) => ({ ...f, count: count(f.key) }))} />
         <form className="flex gap-2"><input type="hidden" name="tab" value={status} /><input name="q" defaultValue={sp.q ?? ""} placeholder="Search gym or owner email" className="h-10 rounded-xl border border-line bg-surface px-3 text-sm w-64" aria-label="Search gyms" /></form>
@@ -49,7 +54,7 @@ export default async function PlatformGyms({ searchParams }: { searchParams: Pro
               const h = gymHealth(g);
               return (
                 <tr key={g.id} className="hover:bg-bg" data-gym={g.slug} data-status={g.status}>
-                  <td className="px-4 py-3"><Link href={`/platform/gyms/${g.id}`} className="font-semibold hover:underline">{g.name}</Link><p className="text-xs text-muted">{g.owner_email ?? "No owner email"}</p></td>
+                  <td className="px-4 py-3"><Link href={`/platform/gyms/${g.id}`} className="font-semibold hover:underline">{g.name}</Link><p className="text-xs text-muted">{g.owner_email ?? "No owner email"}</p>{askedDelete.has(g.id) && <Badge tone="red">Asked to delete</Badge>}</td>
                   <td className="px-4 py-3"><p>{g.plan_name}</p><Badge tone={g.status === "active" || g.status === "comped" ? "green" : g.status === "trial" ? "blue" : "red"}>{STATUS_LABEL[g.status]}</Badge></td>
                   <td className="px-4 py-3 tabular-nums">{g.active_members}{g.member_limit && g.status !== "comped" ? <span className="text-muted"> / {g.member_limit}</span> : null}</td>
                   <td className="px-4 py-3 tabular-nums">{g.setup_done}/{g.setup_total}</td>
