@@ -54,6 +54,7 @@ const LABELS: Record<string, string | null> = {
   "/platform/audit": "Activity log",
   "/admin/help": "Help",
   "/coach/help": "Help",
+  "/coach/settings": "Settings",
   "/admin/staff": "Staff",
   "/admin/reports": "Reports",
   "/admin/settings": "Settings",

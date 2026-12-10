@@ -6,13 +6,19 @@ import { Card, Badge } from "@/components/ui";
 import { ageFrom } from "@/lib/utils";
 import { ProfileForm, SignOut, CommunityForm, BirthdayForm } from "./client";
 import { PushToggle } from "@/components/push-toggle";
-import { ChevronRight, QrCode, MessageCircle, BarChart3, Trophy, Gift, ShoppingBag } from "lucide-react";
+import { cookies } from "next/headers";
+import { DisplaySettings } from "@/components/display-settings";
+import { MEMBER_CHOICES, MEMBER_DEFAULT, MEMBER_MAX, THEME_COOKIE, pickTabs, themeOf } from "@/lib/app-tabs";
+import { Palette, ChevronRight, QrCode, MessageCircle, BarChart3, Trophy, Gift, ShoppingBag } from "lucide-react";
 
 export default async function Account() {
   const ctx = await requireContext();
   const supabase = await supabaseServer();
   const { me, family } = await myFamily(ctx);
   const { data: ms } = me ? await supabase.from("memberships").select("status, start_date, next_bill_date, classes_remaining, plans(name)").eq("person_id", me.id).in("status", ["active", "frozen", "past_due"]).limit(1).maybeSingle() : { data: null };
+  const jar = await cookies();
+  const choices = MEMBER_CHOICES.filter((c) => c.key !== "store" || ctx.settings.rules.store_app_enabled !== false).map(({ key, label, hint }) => ({ key, label, hint }));
+  const picked = pickTabs(jar.get("ui_tabs_app")?.value, choices.map((c) => ({ ...c, href: "", icon: "home" as const })), MEMBER_DEFAULT, MEMBER_MAX);
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-semibold tracking-tight">Me</h1>
@@ -35,6 +41,7 @@ export default async function Account() {
       <Card>
         <ul className="divide-y divide-line">
           {[
+            { href: "/app/account#display", label: "Display", hint: "Dark mode and your bottom tabs", icon: <Palette size={18} /> },
             { href: "/app/messages", label: "Messages", hint: "Chat with the gym team", icon: <MessageCircle size={18} /> },
             { href: "/app/stats", label: "My stats", hint: "Streak, calendar and PR charts", icon: <BarChart3 size={18} /> },
             ...(ctx.settings.rules.store_app_enabled !== false ? [{ href: "/app/store", label: "Store", hint: "Shirts, drinks and gear", icon: <ShoppingBag size={18} /> }] : []),
@@ -52,6 +59,10 @@ export default async function Account() {
         </ul>
       </Card>
       <Card className="p-4"><PushToggle /></Card>
+      <section id="display">
+        <h2 className="font-semibold mb-2">Display</h2>
+        <Card className="p-4"><DisplaySettings theme={themeOf(jar.get(THEME_COOKIE)?.value)} choices={choices} picked={picked} defaults={MEMBER_DEFAULT.filter((k) => choices.some((c) => c.key === k))} max={MEMBER_MAX} cookie="ui_tabs_app" fixed="Home and Me" /></Card>
+      </section>
       <section>
         <h2 className="font-semibold mb-2">{family.length > 1 ? "Your family" : "Waiver"}</h2>
         <Card>

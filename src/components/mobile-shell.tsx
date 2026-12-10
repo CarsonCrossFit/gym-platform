@@ -1,23 +1,41 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PageSkeleton } from "./ui";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Logo } from "./theme";
 import { Breadcrumbs, CrumbProvider } from "./breadcrumbs";
-import { Home, CalendarDays, User, Users, Dumbbell, LayoutDashboard, ScanLine, MessageCircle, Clock, ClipboardList, ShoppingBag, Trophy } from "lucide-react";
+import { Home, CalendarDays, User, Users, Dumbbell, LayoutDashboard, ScanLine, MessageCircle, Clock, ClipboardList, ShoppingBag, Trophy, BarChart3, Gift, Megaphone, Medal } from "lucide-react";
+import type { TabIcon, ThemePref } from "@/lib/app-tabs";
 
-const ICONS = { home: Home, calendar: CalendarDays, user: User, users: Users, lift: Dumbbell, admin: LayoutDashboard, scan: ScanLine, chat: MessageCircle, clock: Clock, board: ClipboardList, store: ShoppingBag, trophy: Trophy };
+const ICONS = { home: Home, calendar: CalendarDays, user: User, users: Users, lift: Dumbbell, admin: LayoutDashboard, scan: ScanLine, chat: MessageCircle, clock: Clock, board: ClipboardList, store: ShoppingBag, trophy: Trophy, chart: BarChart3, gift: Gift, megaphone: Megaphone, medal: Medal } satisfies Record<TabIcon, unknown>;
 export type Tab = { href: string; label: string; icon: keyof typeof ICONS; external?: boolean };
 
-export function MobileShell({ gymName, logo, tabs, children, right }: { gymName: string; logo?: string | null; tabs: Tab[]; children: React.ReactNode; right?: React.ReactNode }) {
+/** Light, dark, or follow the phone. Also set on <html> so sheets and dialogs (drawn outside this box) match. */
+export function useAppTheme(theme: ThemePref) {
+  useEffect(() => {
+    const html = document.documentElement;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const dark = theme === "dark" || (theme === "auto" && mq.matches);
+      html.classList.toggle("app-dark", dark);
+      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0b0b0c" : "#ffffff");
+    };
+    apply();
+    mq.addEventListener("change", apply);
+    return () => { mq.removeEventListener("change", apply); html.classList.remove("app-dark"); };
+  }, [theme]);
+}
+
+export function MobileShell({ gymName, logo, tabs, children, right, theme = "light" }: { gymName: string; logo?: string | null; tabs: Tab[]; children: React.ReactNode; right?: React.ReactNode; theme?: ThemePref }) {
   const path = usePathname();
+  useAppTheme(theme);
   // a tab tap shows the loading outline straight away, even on a slow connection; it clears when the new screen arrives
   const [going, setGoing] = useState<{ from: string; to: string } | null>(null);
   const loading = !!going && going.from === path;
   return (
-    <div className="min-h-dvh bg-bg">
+    <div className={cn("min-h-dvh bg-bg text-ink", theme === "dark" && "app-dark", theme === "auto" && "app-auto")}>
       <header className="sticky top-0 z-20 bg-surface/90 backdrop-blur border-b border-line pt-safe">
         <div className="max-w-xl mx-auto flex items-center gap-3 pl-4 pr-2 min-h-14">
           <Logo name={gymName} logo={logo} size={30} />
