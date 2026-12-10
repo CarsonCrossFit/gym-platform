@@ -92,9 +92,9 @@ function ClassCard({ s, tz, coach, big, day }: { s: Session; tz: string; coach: 
   return (
     <Link href={`/coach/class/${s.id}`} className="block">
       <Card className={cn("flex items-center gap-3 px-4 transition", big ? "py-4" : "py-3")} style={{ borderLeft: `4px solid ${programColor(s.program_key)}` }}>
-        <div className="w-20 shrink-0">
+        <div className="w-24 shrink-0">
           {day && <p className="text-xs text-muted">{fmtYmd(s.local_date, { weekday: "short", month: "short", day: "numeric" })}</p>}
-          <p className={cn("font-semibold tabular-nums", big && "text-lg")}>{fmtTime(s.starts_at, tz)}</p>
+          <p className={cn("font-semibold tabular-nums whitespace-nowrap", big && "text-lg")}>{fmtTime(s.starts_at, tz)}</p>
         </div>
         <div className="flex-1 min-w-0">
           <p className="font-medium truncate">{s.name} {live && <Badge tone="green" className="ml-1">Now</Badge>}</p>
@@ -125,7 +125,7 @@ function PeopleSection({ title, subtitle, people }: { title: string; subtitle: s
                 <Link href={`/coach/members/${p.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-bg">
                   <Avatar name={`${p.first_name} ${p.last_name}`} src={p.photo_url} size={42} />
                   <div className="flex-1 min-w-0">
-                    <p className="font-medium flex items-center gap-2">{["active", "trial", "past_due"].includes(p.status) && <RiskDot risk={p.risk} />}{p.first_name} {p.last_name}</p>
+                    <p className="font-medium flex items-center gap-2">{p.first_name} {p.last_name}{["active", "trial", "past_due"].includes(p.status) && <RiskDot risk={p.risk} />}</p>
                     <p className="text-xs text-muted">Last visit {relDays(p.last_visit_at).toLowerCase()}</p>
                     <div className="mt-1 flex flex-wrap gap-1">{memberFlags(p).slice(0, 3).map((f) => <Badge key={f.label} tone={f.tone}>{f.label}</Badge>)}</div>
                   </div>

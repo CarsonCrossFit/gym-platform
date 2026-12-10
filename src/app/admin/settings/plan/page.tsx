@@ -96,7 +96,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         <Card>
           <CardHeader title="Plans" subtitle={a.status === "trial" && !subscribed ? "Try any plan during your trial. Add a card before it ends; nothing is charged until then." : "Prices are per gym. A year costs 10 months."}
             action={<div className="flex rounded-xl border border-line p-0.5 text-sm" data-testid="every">
-              {(["month", "year"] as const).map((e) => <Link key={e} href={`?every=${e}`} className={cn("px-3 h-8 inline-flex items-center rounded-lg font-medium", every === e ? "bg-brand text-white" : "text-muted")}>{e === "month" ? "Monthly" : "Yearly"}</Link>)}
+              {(["month", "year"] as const).map((e) => <Link key={e} href={`?every=${e}`} className={cn("px-3 h-8 inline-flex items-center rounded-lg font-medium", every === e ? "bg-brand text-brand-fg" : "text-muted")}>{e === "month" ? "Monthly" : "Yearly"}</Link>)}
             </div>} />
           <div className="grid md:grid-cols-3 gap-4 p-5 pt-0">
             {((plans ?? []) as Plan[]).map((p) => {

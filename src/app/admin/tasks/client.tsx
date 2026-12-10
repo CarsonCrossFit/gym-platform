@@ -26,14 +26,14 @@ export function TaskButtons({ id }: { id: string }) {
 export function ReachedOut({ personId, label, body }: { personId: string; label: string; body: string }) {
   const { pending, done, run } = useRun();
   if (done) return <span className="text-xs text-emerald-700">{done}</span>;
-  return <Button size="sm" disabled={pending} onClick={() => run(() => logContact(personId, "call", body, "reached"))}><Check size={14} />{label}</Button>;
+  return <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => logContact(personId, "call", body, "reached"))}><Check size={14} />{label}</Button>;
 }
 
 export function IntroButtons({ id }: { id: string }) {
   const { pending, run } = useRun();
   return (
     <div className="flex gap-1.5">
-      <Button size="sm" disabled={pending} onClick={() => run(() => markIntro(id, "attended"))}><Check size={14} />Showed</Button>
+      <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => markIntro(id, "attended"))}><Check size={14} />Showed</Button>
       <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => markIntro(id, "no_show"))}><X size={14} />No-show</Button>
     </div>
   );

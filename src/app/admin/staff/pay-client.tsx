@@ -75,7 +75,7 @@ export function AddHoursForm({ people, today }: { people?: { id: string; name: s
         <Field label="Hours"><Input type="number" name="hours" step="0.25" min="0.25" max="24" inputMode="decimal" required /></Field>
       )}
       <Field label="What it was for (optional)"><Input name="note" placeholder="e.g. Programming next week" /></Field>
-      <SubmitButton className="w-full">{people ? "Add hours" : "Send for approval"}</SubmitButton>
+      <SubmitButton className="w-full" variant="secondary">{people ? "Add hours" : "Send for approval"}</SubmitButton>
       <Result state={state} />
     </form>
   );
@@ -204,7 +204,7 @@ export function CertForm({ personId }: { personId: string }) {
       <Field label="Certification"><Input name="name" placeholder="CPR / First aid" required /></Field>
       <Field label="Issued"><Input type="date" name="issued_on" /></Field>
       <Field label="Expires"><Input type="date" name="expires_on" /></Field>
-      <SubmitButton>Add</SubmitButton>
+      <SubmitButton variant="secondary">Add</SubmitButton>
       <div className="sm:col-span-4"><Result state={state} /></div>
     </form>
   );
@@ -230,7 +230,7 @@ export function RateForm({ personId, today }: { personId: string; today: string 
       <Field label="Rate ($)"><Input name="rate" inputMode="decimal" placeholder="25" required /></Field>
       <Field label="Paid"><Select name="unit" value={unit} onChange={(e) => setUnit(e.target.value)}>{UNITS.map((u) => <option key={u.key} value={u.key}>{u.label}</option>)}</Select></Field>
       <Field label="Starting"><Input type="date" name="effective_from" defaultValue={today} /></Field>
-      <SubmitButton>Save</SubmitButton>
+      <SubmitButton variant="secondary">Save</SubmitButton>
       <div className="col-span-2 sm:col-span-5"><Result state={state} /></div>
     </form>
   );

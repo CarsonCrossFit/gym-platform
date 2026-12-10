@@ -24,7 +24,7 @@ export function WorkoutView({ sections, notes, big, bare, className, cardClassNa
             <div className="flex flex-wrap items-center gap-2">
               <span className={cn("font-bold text-brand-strong", big ? "text-[1.1em]" : "text-xs")}>{kindLabel}</span>
               {s.title && s.title !== kindLabel && <span className={cn("font-semibold", big ? "text-[1.5em]" : "")}>{sectionLabel(s)}</span>}
-              {fmt ? <Badge tone="brand" className={big ? "text-[0.8em] px-[0.6em] py-[0.15em] bg-brand text-white ring-0" : ""}>{fmt}</Badge> : null}
+              {fmt ? <Badge tone="brand" className={big ? "text-[0.8em] px-[0.6em] py-[0.15em] bg-brand text-brand-fg ring-0" : ""}>{fmt}</Badge> : null}
               {s.lift ? <Badge tone="violet" className={big ? "text-[0.8em] px-[0.6em] py-[0.15em] bg-violet-600 text-white ring-0" : ""}>{liftLabel(s.lift)}{s.reps && s.reps > 1 ? ` · ${s.reps}RM` : ""}</Badge> : null}
             </div>
             {hasLevels(s) ? (

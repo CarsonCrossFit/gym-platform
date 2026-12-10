@@ -88,7 +88,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight">{name}</h1>
               <Badge tone={statusTone[person.status]}>{STATUS_LABEL[person.status as PersonStatus]}</Badge>
-              {["active", "past_due", "trial"].includes(person.status) && <span className="inline-flex items-center gap-1.5 text-xs text-muted"><RiskDot risk={person.risk} />{person.risk === "green" ? "On track" : person.risk === "yellow" ? "Watch" : "At risk"}</span>}
+              {["active", "past_due", "trial"].includes(person.status) && <RiskDot risk={person.risk} />}
               {life && person.status !== "lead" && <Badge tone={life.tone}>{life.label}</Badge>}
               {leadRow && <a href={`/admin/leads/${leadRow.id}`} className="text-xs font-medium underline text-muted">{person.status === "lead" ? "Open in pipeline" : "Lead history"}</a>}
               {login.data && <Badge tone="violet">{login.data.role === "member" ? "Has app login" : `Staff: ${login.data.role.replace("_", " ")}`}</Badge>}

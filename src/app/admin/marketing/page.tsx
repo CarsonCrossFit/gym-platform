@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { requireContext, ADMIN } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
-import { PageHeader, Card, Tabs, Badge, Empty } from "@/components/ui";
+import { PageHeader, Card, Tabs, Badge, Empty, buttonClass } from "@/components/ui";
 import { StatCard, type SparkPoint } from "@/components/stat-card";
 import { siteUrl } from "@/lib/site";
 import { TRIGGERS, triggerLabel, channelLabel, describeFilter, type SegmentFilter, type Step } from "@/lib/comms-text";
 import { fmtDate, fmtDateTime } from "@/lib/utils";
 import { fmtYmd } from "@/lib/time";
-import { Megaphone, Workflow, Users2, LayoutTemplate, ChevronRight, CalendarHeart } from "lucide-react";
+import { Megaphone, Workflow, Users2, LayoutTemplate, ChevronRight, CalendarHeart, Plus } from "lucide-react";
 import { AutomationToggle, NewButton } from "./client";
 import { newCampaign, newAutomation } from "./actions";
 
@@ -139,7 +139,7 @@ async function Segments() {
     <div className="space-y-3">
       <div className="flex justify-between items-center gap-3">
         <p className="text-sm text-muted">Saved lists that update themselves. Use them for campaigns.</p>
-        <Link href="/admin/marketing/segments/new" className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-brand text-white font-semibold text-sm">New segment</Link>
+        <Link href="/admin/marketing/segments/new" className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-brand text-brand-fg font-semibold text-sm">New segment</Link>
       </div>
       {!rows?.length ? <Card><Empty icon={<Users2 size={20} />} title="No segments yet" /></Card> : (
         <Card className="divide-y divide-line">
@@ -176,9 +176,9 @@ async function Pages({ slug }: { slug: string }) {
       <section className="space-y-3">
         <div className="flex justify-between items-center gap-3">
           <h2 className="font-semibold">Landing pages</h2>
-          <Link href="/admin/marketing/pages/new" className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-brand text-white font-semibold text-sm">New page</Link>
+          <Link href="/admin/marketing/pages/new" className={buttonClass("secondary")}><Plus size={16} />New page</Link>
         </div>
-        {!pages?.length ? <Card><Empty icon={<LayoutTemplate size={20} />} title="No pages yet" /></Card> : (
+        {!pages?.length ? <Card><Empty icon={<LayoutTemplate size={20} />} title="No pages yet" body="A page for an offer or event, with its own sign-up form." /></Card> : (
           <Card className="divide-y divide-line">
             {pages.map((p) => (
               <Link key={p.id} href={`/admin/marketing/pages/${p.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-zinc-50 min-h-14">
@@ -196,9 +196,9 @@ async function Pages({ slug }: { slug: string }) {
       <section className="space-y-3">
         <div className="flex justify-between items-center gap-3">
           <h2 className="font-semibold">Events</h2>
-          <Link href="/admin/marketing/events/new" className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-brand text-white font-semibold text-sm">New event</Link>
+          <Link href="/admin/marketing/events/new" className={buttonClass("secondary")}><Plus size={16} />New event</Link>
         </div>
-        {!events?.length ? <Card><Empty icon={<CalendarHeart size={20} />} title="No events yet" /></Card> : (
+        {!events?.length ? <Card><Empty icon={<CalendarHeart size={20} />} title="No events yet" body="Like a bring-a-friend week: members invite friends while it runs." /></Card> : (
           <Card className="divide-y divide-line">
             {events.map((e) => (
               <Link key={e.id} href={`/admin/marketing/events/${e.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-zinc-50 min-h-14">

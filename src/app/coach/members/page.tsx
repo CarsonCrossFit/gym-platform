@@ -31,7 +31,7 @@ export default async function CoachMembers({ searchParams }: { searchParams: Pro
               <Link href={`/coach/members/${p.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-bg">
                 <Avatar name={`${p.first_name} ${p.last_name}`} src={p.photo_url} size={42} />
                 <div className="flex-1 min-w-0">
-                  <p className="font-medium flex items-center gap-2">{["active", "trial", "past_due"].includes(p.status) && <RiskDot risk={p.risk} />}{p.preferred_name || p.first_name} {p.last_name}</p>
+                  <p className="font-medium flex items-center gap-2">{p.preferred_name || p.first_name} {p.last_name}{["active", "trial", "past_due"].includes(p.status) && <RiskDot risk={p.risk} />}</p>
                   <p className="text-xs text-muted">Last visit {relDays(p.last_visit_at).toLowerCase()}</p>
                 </div>
                 <div className="flex flex-wrap justify-end gap-1 max-w-[45%]">{memberFlags(p).slice(0, 2).map((f) => <Badge key={f.label} tone={f.tone}>{f.label}</Badge>)}</div>

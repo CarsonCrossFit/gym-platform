@@ -50,7 +50,7 @@ export default async function SwitchPage({ params, searchParams }: { params: Pro
             ))}
           </ul>
           <p className="text-sm text-muted mt-4">Kilo stops charging you from then, so you&apos;re never charged twice for the same month.</p>
-          <a href="/app" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand text-white font-semibold px-5 h-12"><Smartphone size={18} />Open the new app</a>
+          <a href="/app" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand text-brand-fg font-semibold px-5 h-12"><Smartphone size={18} />Open the new app</a>
         </div>
       ) : d.open.length === 0 ? (
         <div className="py-8 text-center">

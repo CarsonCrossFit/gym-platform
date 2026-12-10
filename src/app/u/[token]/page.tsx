@@ -15,8 +15,8 @@ export default async function Page({ params }: { params: Promise<{ token: string
   return (
     <div className="min-h-dvh bg-bg grid place-items-center p-4">
       <Card className="max-w-md w-full p-6 space-y-4 text-center">
-        <h1 className="text-xl font-bold">Email from {name}</h1>
-        <p className="text-sm text-muted">Hi {p.first_name}. This controls news and offers sent to <span className="font-medium text-ink">{p.email}</span>. You&apos;ll still get receipts and booking emails.</p>
+        <h1 className="text-2xl font-semibold">Email from {name}</h1>
+        <p className="text-sm text-muted">Hi {p.first_name}. This controls news and offers sent to <span className="font-medium text-ink [overflow-wrap:anywhere]">{p.email}</span>. You&apos;ll still get receipts and booking emails.</p>
         <UnsubButtons token={token} unsubscribed={!!p.email_unsubscribed_at} gymName={name} />
       </Card>
     </div>

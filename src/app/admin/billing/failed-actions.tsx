@@ -27,7 +27,7 @@ export function FailedActions({ membershipId, canSimulate }: { membershipId: str
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex flex-wrap gap-2 justify-end">
-        <Button size="sm" onClick={text} disabled={pending}><MessageSquareText size={15} />Text update link</Button>
+        <Button size="sm" variant="secondary" onClick={text} disabled={pending}><MessageSquareText size={15} />Text update link</Button>
         <Button size="sm" variant="outline" onClick={copy} disabled={pending} aria-label="Copy update-card link">{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? "Copied" : "Copy link"}</Button>
         {canSimulate && <Button size="sm" variant="ghost" onClick={sim} disabled={pending} title="Test mode: jump one day ahead in the follow-up">{pending ? <Loader2 size={15} className="animate-spin" /> : <FastForward size={15} />}Simulate next day</Button>}
       </div>

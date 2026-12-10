@@ -40,7 +40,7 @@ export async function WorkoutWeek({ ctx, base, sp }: { ctx: GymContext; base: st
         <ButtonLink href={`/tv?program=${program}`} target="_blank" variant="ghost" size="sm" className="h-9"><Tv size={16} />TV mode</ButtonLink>
       </div>
       <ImportCard programs={programs} program={program} nextMonday={addDays(weekStart(today), 7)} keyReady={!!process.env.ANTHROPIC_API_KEY} />
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <ButtonLink href={q({ week: addDays(start, -7) })} variant="outline" size="sm" aria-label="Last week"><ChevronLeft size={16} /></ButtonLink>
         <span className="font-semibold">{fmtYmd(days[0], { month: "short", day: "numeric" })} – {fmtYmd(days[6], { month: "short", day: "numeric" })}</span>
         <ButtonLink href={q({ week: addDays(start, 7) })} variant="outline" size="sm" aria-label="Next week"><ChevronRight size={16} /></ButtonLink>

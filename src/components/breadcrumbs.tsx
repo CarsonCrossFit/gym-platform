@@ -46,6 +46,7 @@ const LABELS: Record<string, string | null> = {
   "/admin/settings/status": "Status",
   "/admin/settings/plan": "Plan & billing",
   "/admin/settings/data": "Your data",
+  "/admin/settings/style": "Style guide",
   "/platform": "Owner console",
   "/platform/gyms": "Gyms",
   "/platform/plans": "Plans",

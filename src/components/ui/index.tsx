@@ -141,10 +141,16 @@ export function statusLabel(s: string | null | undefined) {
 export function StatusBadge({ status, className }: { status: string | null | undefined; className?: string }) {
   return <Badge tone={statusTone[status ?? ""] ?? "gray"} className={className}>{statusLabel(status)}</Badge>;
 }
-export function RiskDot({ risk }: { risk: string }) {
+/** Green / yellow / red attendance risk. Always shown with a word (never color alone) unless `word={false}` where the word is already next to it. */
+export function RiskDot({ risk, word = true }: { risk: string; word?: boolean }) {
   const c = risk === "red" ? "bg-red-500" : risk === "yellow" ? "bg-amber-400" : "bg-emerald-500";
-  const label = risk === "red" ? "At risk (red)" : risk === "yellow" ? "Watch (yellow)" : "On track";
-  return <span role="img" title={label} aria-label={label} className={cn("inline-block h-2.5 w-2.5 shrink-0 rounded-full", c)} />;
+  const label = risk === "red" ? "At risk" : risk === "yellow" ? "Watch" : "On track";
+  if (!word) return <span role="img" title={label} aria-label={label} className={cn("inline-block h-2.5 w-2.5 shrink-0 rounded-full", c)} />;
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-normal text-muted">
+      <span aria-hidden className={cn("inline-block h-2.5 w-2.5 shrink-0 rounded-full", c)} />{label}
+    </span>
+  );
 }
 
 /* ---------- Avatar ---------- */

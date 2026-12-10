@@ -18,7 +18,7 @@ export function BrandingForm({ brand, contact }: { brand: Brand; contact: Contac
     <form action={action} className="space-y-6">
       <Card>
         <CardHeader title="Brand" subtitle="Changing these updates the admin, coach app, member app and sign-in page." />
-        <div className="grid md:grid-cols-[1fr_280px] gap-6 px-5 pb-5">
+        <div className="grid xl:grid-cols-[1fr_280px] gap-6 px-5 pb-5">
           <div className="space-y-4">
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Gym name"><Input name="name" value={name} onChange={(e) => setName(e.target.value)} required /></Field>

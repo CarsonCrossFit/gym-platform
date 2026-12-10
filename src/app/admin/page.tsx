@@ -137,7 +137,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <li key={p.id} className="flex items-center gap-3 px-5 py-3">
                     <Avatar name={`${p.first_name} ${p.last_name}`} src={p.photo_url} />
                     <Link href={`/admin/people/${p.id}`} className="flex-1 min-w-0">
-                      <p className="font-medium truncate flex items-center gap-2"><RiskDot risk={p.risk} />{p.first_name} {p.last_name}</p>
+                      <p className="font-medium truncate flex items-center gap-2">{p.first_name} {p.last_name}<RiskDot risk={p.risk} /></p>
                       <p className="text-sm text-muted">Last visit {relDays(p.last_visit_at).toLowerCase()}{p.status === "past_due" ? " · payment issue" : ""}</p>
                     </Link>
                     {p.phone && (

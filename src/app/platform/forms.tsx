@@ -50,7 +50,7 @@ export function PlanForm({ plan, isNew }: { plan: PlanRow; isNew?: boolean }) {
       </fieldset>
       <Toggle name="is_public" defaultChecked={plan.is_public} label="Show on the pricing page and to gyms choosing a plan" hint="Turn off to keep a plan for special deals only." />
       <div className="flex items-center gap-3">
-        <Button type="submit" disabled={f.pending}>{f.pending && <Loader2 size={14} className="animate-spin" />}{isNew ? "Add plan" : "Save plan"}</Button>
+        <Button type="submit" variant={isNew ? "primary" : "secondary"} disabled={f.pending}>{f.pending && <Loader2 size={14} className="animate-spin" />}{isNew ? "Add plan" : "Save plan"}</Button>
         <Result state={f.state} />
       </div>
     </form>

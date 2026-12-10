@@ -59,7 +59,7 @@ export function AutomationBuilder({ id, enabled, prebuilt, me, draft: d0, stages
   const save = () => start(async () => { const r = await saveAutomation(id, d); setRes(r); if (!r.error) setDirty(false); router.refresh(); });
 
   return (
-    <div className="grid lg:grid-cols-[1fr_340px] gap-4 items-start">
+    <div className="grid xl:grid-cols-[1fr_340px] gap-4 items-start">
       <div className="space-y-3">
         <Card className="p-5 space-y-4">
           <div className="flex items-start gap-3">
@@ -167,7 +167,7 @@ function Rail({ day, icon: Icon, tone, end }: { day: string; icon: typeof Mail |
     <>
       {!end && <span className="absolute left-[19px] top-10 bottom-0 w-0.5 bg-line" aria-hidden />}
       <span className={cn("absolute left-1.5 top-2 h-8 w-8 rounded-full grid place-items-center",
-        tone === "brand" ? "bg-brand text-white" : tone === "amber" ? "bg-amber-100 text-amber-800" : tone === "muted" ? "bg-zinc-100 text-muted" : "bg-ink text-white")} aria-hidden>
+        tone === "brand" ? "bg-brand text-brand-fg" : tone === "amber" ? "bg-amber-100 text-amber-800" : tone === "muted" ? "bg-zinc-100 text-muted" : "bg-ink text-white")} aria-hidden>
         {Icon ? <Icon size={16} /> : <span className="h-2 w-2 rounded-full bg-zinc-400" />}
       </span>
       {day && <span className="absolute -left-1 top-11 w-12 text-center text-xs font-semibold text-muted leading-tight">{day}</span>}
@@ -248,7 +248,7 @@ function StepFields({ s, onChange, stages, extra }: { s: Step; onChange: (s: Ste
     }
     case "task":
       return (
-        <div className="grid sm:grid-cols-[1fr_200px_110px] gap-2">
+        <div className="grid md:grid-cols-[1fr_200px_110px] gap-2">
           <Input aria-label="Task" placeholder="e.g. Call to check in" value={s.title} onChange={(e) => onChange({ ...s, title: e.target.value })} />
           <Select aria-label="Who" value={s.assign ?? "owner"} onChange={(e) => onChange({ ...s, assign: e.target.value })}>{ASSIGNEES.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</Select>
           <Select aria-label="Due" value={String(s.due_days ?? 0)} onChange={(e) => onChange({ ...s, due_days: Number(e.target.value) })}><option value="0">Due today</option><option value="1">Tomorrow</option><option value="2">In 2 days</option><option value="7">In a week</option></Select>

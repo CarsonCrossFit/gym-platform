@@ -162,7 +162,7 @@ export function AdminShell({ gymName, logo, role, userName, children, locked = [
           <div className="ml-auto flex items-center gap-1">
             <Popover open={menu === "new"} onClose={() => setMenu(null)} label="New" align="right"
               trigger={<button type="button" onClick={() => setMenu(menu === "new" ? null : "new")} aria-haspopup="menu" aria-expanded={menu === "new"} data-testid="new-menu"
-                className="inline-flex h-11 sm:h-10 items-center gap-1.5 rounded-lg bg-brand px-3 text-sm font-medium text-brand-fg hover:brightness-95"><Plus size={18} aria-hidden /><span className="hidden sm:inline">New</span><span className="sr-only sm:hidden">New</span></button>}>
+                className="inline-flex h-11 sm:h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink hover:bg-subtle"><Plus size={18} aria-hidden /><span className="hidden sm:inline">New</span><span className="sr-only sm:hidden">New</span></button>}>
               {NEW_ITEMS.map(({ label, href, icon: Icon }) => (
                 <Link key={href} href={href} role="menuitem" onClick={() => setMenu(null)} className="flex items-center gap-3 rounded-md px-3 h-11 sm:h-9 text-sm hover:bg-subtle">
                   <Icon size={18} className="text-muted" aria-hidden />{label}

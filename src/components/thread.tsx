@@ -71,7 +71,7 @@ export function MessageList({ messages: saved, tz, className, personId }: { mess
           <div key={m.id} className={cn("flex", mine ? "justify-end" : "justify-start")}>
             <div className={cn("max-w-[85%] sm:max-w-[70%]")}>
               <div className={cn("rounded-2xl px-3.5 py-2.5 text-sm whitespace-pre-wrap break-words",
-                mine ? "bg-brand text-white rounded-br-md" : "bg-surface border border-line rounded-bl-md",
+                mine ? "bg-brand text-brand-fg rounded-br-md" : "bg-surface border border-line rounded-bl-md",
                 mine && (m.status === "failed" || m.status === "not_sent") && "bg-zinc-200 text-ink")}>
                 {m.subject && m.kind === "email" && <p className={cn("font-semibold mb-1", mine ? "text-white" : "")}>{m.subject}</p>}
                 {m.body}

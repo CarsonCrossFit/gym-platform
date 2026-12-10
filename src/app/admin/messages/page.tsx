@@ -114,7 +114,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
                       <div className="mt-1 flex items-center gap-1.5">
                         <Badge tone={statusTone[c.person_status] ?? "gray"}>{STATUS_LABEL[c.person_status as PersonStatus] ?? c.person_status}</Badge>
                         {c.assigned_to && <span className="text-xs text-muted">→ {staffName.get(c.assigned_to) ?? "Staff"}</span>}
-                        {c.unread > 0 && <span className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-brand text-white text-xs font-bold grid place-items-center" aria-label={`${c.unread} unread`}>{c.unread}</span>}
+                        {c.unread > 0 && <span className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-brand text-brand-fg text-xs font-bold grid place-items-center" aria-label={`${c.unread} unread`}>{c.unread}</span>}
                       </div>
                     </div>
                   </Link>

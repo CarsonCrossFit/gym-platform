@@ -55,7 +55,7 @@ export default async function LaunchKitPage() {
       <Card>
         <CardHeader title="3. Print the QR poster" subtitle="For the front desk, the whiteboard and the door. Members scan it to open the app." />
         <div className="px-5 pb-5 flex flex-wrap items-center gap-3">
-          <a href="/api/golive/poster" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-brand text-white font-semibold px-4 h-11" data-testid="poster-link"><FileDown size={18} />Open the poster (PDF)</a>
+          <a href="/api/golive/poster" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-brand text-brand-fg font-semibold px-4 h-11" data-testid="poster-link"><FileDown size={18} />Open the poster (PDF)</a>
           <span className="text-sm text-muted">Letter size, in your brand color.</span>
         </div>
       </Card>

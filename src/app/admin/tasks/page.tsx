@@ -124,7 +124,7 @@ function Row({ p, href, why, action, late, dot }: { p: P; href: string; why: str
     <li className={cn("px-5 py-3 flex flex-wrap items-center gap-3", late && "bg-red-50/60")}>
       <Avatar name={`${p.first_name} ${p.last_name}`} src={p.photo_url} />
       <div className="flex-1 min-w-48">
-        <Link href={href} className="font-medium hover:underline inline-flex items-center gap-2">{dot && <RiskDot risk={dot} />}{p.first_name} {p.last_name}</Link>
+        <Link href={href} className="font-medium hover:underline inline-flex items-center gap-2">{p.first_name} {p.last_name}{dot && <RiskDot risk={dot} />}</Link>
         <p className={cn("text-sm", late ? "text-red-700 font-medium" : "text-muted")}>{late && "Overdue · "}{why}</p>
       </div>
       <div className="flex items-center gap-1.5">

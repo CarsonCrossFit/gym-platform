@@ -48,7 +48,7 @@ export function Roster({ sessionId, rows, profileBase, canWaive, started }: { se
           {r.flags.slice(0, 4).map((f) => <Badge key={f.label} tone={f.tone}>{f.label}</Badge>)}
         </div>
       </div>
-      <button onClick={() => setMenu(r)} className="h-10 w-8 grid place-items-center text-muted" aria-label={`More for ${r.name}`}><MoreHorizontal size={18} /></button>
+      <button type="button" onClick={() => setMenu(r)} className="h-11 w-11 -mx-1 grid place-items-center rounded-lg text-muted hover:bg-black/5" aria-label={`More for ${r.name}`}><MoreHorizontal size={18} /></button>
       {["booked", "attended", "no_show"].includes(r.status) && (
         <button onClick={() => toggle(r)} disabled={busy === r.booking_id} aria-pressed={r.status === "attended"}
           aria-label={r.status === "attended" ? `Undo check-in for ${r.name}` : `Check in ${r.name}`}

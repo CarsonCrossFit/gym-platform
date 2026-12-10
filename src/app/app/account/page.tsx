@@ -6,7 +6,7 @@ import { Card, Badge } from "@/components/ui";
 import { ageFrom } from "@/lib/utils";
 import { ProfileForm, SignOut, CommunityForm, BirthdayForm } from "./client";
 import { PushToggle } from "@/components/push-toggle";
-import { ChevronRight, QrCode } from "lucide-react";
+import { ChevronRight, QrCode, MessageCircle, BarChart3, Dumbbell, Trophy, Gift } from "lucide-react";
 
 export default async function Account() {
   const ctx = await requireContext();
@@ -15,7 +15,7 @@ export default async function Account() {
   const { data: ms } = me ? await supabase.from("memberships").select("status, start_date, next_bill_date, classes_remaining, plans(name)").eq("person_id", me.id).in("status", ["active", "frozen", "past_due"]).limit(1).maybeSingle() : { data: null };
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold tracking-tight">Account</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Me</h1>
       <Link href="/app/membership" className="block rounded-2xl border border-line bg-surface p-4 active:bg-bg">
         <div className="flex items-center gap-3">
           <div className="flex-1">
@@ -32,6 +32,25 @@ export default async function Account() {
         <div className="flex-1"><p className="font-medium">My check-in code</p><p className="text-xs text-muted">Scan it at the front desk tablet</p></div>
         <ChevronRight size={18} className="text-muted" />
       </Link>
+      <Card>
+        <ul className="divide-y divide-line">
+          {[
+            { href: "/app/messages", label: "Messages", hint: "Chat with the gym team", icon: <MessageCircle size={18} /> },
+            { href: "/app/stats", label: "My stats", hint: "Streak, calendar and PR charts", icon: <BarChart3 size={18} /> },
+            { href: "/app/lifts", label: "Lifts & PRs", hint: "Your best lifts and percentages", icon: <Dumbbell size={18} /> },
+            { href: "/app/challenges", label: "Challenges", hint: "Points and standings", icon: <Trophy size={18} /> },
+            { href: "/app/refer", label: "Bring a friend", hint: "Share your invite link", icon: <Gift size={18} /> },
+          ].map((r) => (
+            <li key={r.href}>
+              <Link href={r.href} className="flex items-center gap-3 px-4 min-h-14 py-2 active:bg-subtle">
+                <span className="grid h-9 w-9 place-items-center rounded-lg bg-subtle text-muted" aria-hidden>{r.icon}</span>
+                <span className="flex-1"><span className="block font-medium">{r.label}</span><span className="block text-sm text-muted">{r.hint}</span></span>
+                <ChevronRight size={18} className="text-muted" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Card>
       <Card className="p-4"><PushToggle /></Card>
       <section>
         <h2 className="font-semibold mb-2">{family.length > 1 ? "Your family" : "Waiver"}</h2>
