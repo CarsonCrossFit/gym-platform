@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import Papa from "papaparse";
 import Link from "next/link";
-import { Card, Button, Badge, Select } from "@/components/ui";
+import { Card, Button, Badge, Select, buttonClass } from "@/components/ui";
 import { FIELDS, autoMap, type ImportKind } from "@/lib/import-fields";
 import { runImport, type ImportSummary } from "./actions";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -242,7 +242,7 @@ export function ImportWizard({ gymId }: { gymId: string }) {
             )}
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => { setStep(1); setResult(null); setRaw([]); }}>Import another file</Button>
-              <Link href="/admin/people" className="inline-flex items-center h-10 px-4 rounded-lg bg-ink text-white text-sm font-semibold">See people</Link>
+              <Link href="/admin/people" className={buttonClass("primary", "md")}>See people</Link>
             </div>
           </div>
         )}

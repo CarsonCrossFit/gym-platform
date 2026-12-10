@@ -80,6 +80,7 @@
 
 /* bold text is 600 like everything else (weights 400, 500, 600 only) */
 b, strong { font-weight: 600; }
+@layer base { th { font-weight: 600; } }
 
 /* phones and touch screens: everything you tap is at least 44px. Inline text links are left alone
    (min-height doesn't apply to them); a switch keeps its shape. */

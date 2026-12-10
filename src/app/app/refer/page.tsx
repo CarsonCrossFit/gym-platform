@@ -52,7 +52,7 @@ export default async function Refer() {
             {e.guests.length > 0 && (
               <ul className="mt-3 space-y-1.5">
                 {e.guests.map((g, i) => (
-                  <li key={i} className="flex items-center justify-between rounded-xl bg-surface border border-line px-3 py-2 text-sm">
+                  <li key={i} className="flex items-center justify-between rounded-lg bg-subtle px-3 py-2 text-sm">
                     <span className="font-medium">{g.first_name}</span>
                     {g.came ? <Badge tone="green">Came 🎉</Badge> : g.waiver ? <Badge tone="blue">Ready to go</Badge> : <Badge tone="gray">Signed up</Badge>}
                   </li>

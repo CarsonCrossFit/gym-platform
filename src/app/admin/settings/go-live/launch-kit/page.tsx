@@ -55,7 +55,7 @@ export default async function LaunchKitPage() {
       <Card>
         <CardHeader title="3. Print the QR poster" subtitle="For the front desk, the whiteboard and the door. Members scan it to open the app." />
         <div className="px-5 pb-5 flex flex-wrap items-center gap-3">
-          <a href="/api/golive/poster" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-brand text-brand-fg font-semibold px-4 h-11" data-testid="poster-link"><FileDown size={18} />Open the poster (PDF)</a>
+          <a href="/api/golive/poster" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-line-strong bg-surface text-ink font-medium hover:bg-subtle px-4 h-11" data-testid="poster-link"><FileDown size={18} />Open the poster (PDF)</a>
           <span className="text-sm text-muted">Letter size, in your brand color.</span>
         </div>
       </Card>
@@ -63,7 +63,7 @@ export default async function LaunchKitPage() {
       <Card>
         <CardHeader title="Install steps (for the front desk)" />
         <div className="px-5 pb-5 grid sm:grid-cols-2 gap-4 text-sm">
-          <div className="rounded-xl border border-line p-4 space-y-2">
+          <div className="rounded-lg bg-subtle p-4 space-y-2">
             <p className="font-semibold inline-flex items-center gap-2"><Smartphone size={16} />iPhone (Safari)</p>
             <ol className="list-decimal pl-5 space-y-1 text-ink/90">
               <li>Open <span className="font-medium break-all">{app}</span> in Safari.</li>
@@ -72,7 +72,7 @@ export default async function LaunchKitPage() {
               <li>Open it from the home screen and allow notifications when asked.</li>
             </ol>
           </div>
-          <div className="rounded-xl border border-line p-4 space-y-2">
+          <div className="rounded-lg bg-subtle p-4 space-y-2">
             <p className="font-semibold inline-flex items-center gap-2"><Smartphone size={16} />Android (Chrome)</p>
             <ol className="list-decimal pl-5 space-y-1 text-ink/90">
               <li>Open <span className="font-medium break-all">{app}</span> in Chrome.</li>

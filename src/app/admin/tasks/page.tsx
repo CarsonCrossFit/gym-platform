@@ -3,7 +3,7 @@ import { requireContext, DESK } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { PageHeader, Card, CardHeader, Avatar, Empty, RiskDot } from "@/components/ui";
 import { localDate, zonedTime, addDays, fmtTime, fmtDay } from "@/lib/time";
-import { prettyPhone, money, cn } from "@/lib/utils";
+import { prettyPhone, money, cn, plainDates } from "@/lib/utils";
 import { TaskButtons, ReachedOut, IntroButtons } from "./client";
 import { Phone, MessageSquareText, PartyPopper, CalendarClock, UserPlus, HeartPulse, CreditCard, ListChecks } from "lucide-react";
 
@@ -81,7 +81,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             {taskRows.map((t) => {
               const p = t.people as unknown as P;
               const late = !!t.due_at && t.due_at < startToday;
-              return <Row key={t.id} p={p} href={href(p.id)} late={late} why={`${t.body}${late && t.due_at ? ` · due ${fmtDay(t.due_at, tz)}` : ""}`} action={<TaskButtons id={t.id} />} />;
+              return <Row key={t.id} p={p} href={href(p.id)} late={late} why={`${plainDates(t.body, tz)}${late && t.due_at ? ` · due ${fmtDay(t.due_at, tz)}` : ""}`} action={<TaskButtons id={t.id} />} />;
             })}
           </Section>
         )}
@@ -129,7 +129,7 @@ function Row({ p, href, why, action, late, dot }: { p: P; href: string; why: str
       </div>
       <div className="flex items-center gap-1.5">
         {p.phone && <a href={`tel:${p.phone}`} className="size-11 sm:size-9 rounded-lg border border-line-strong inline-flex items-center justify-center hover:bg-subtle" aria-label={`Call ${p.first_name} at ${prettyPhone(p.phone)}`}><Phone size={16} /></a>}
-        {p.phone && <a href={`sms:${p.phone}`} className="size-9 rounded-xl border border-line inline-flex items-center justify-center hover:bg-bg" aria-label={`Text ${p.first_name}`}><MessageSquareText size={16} /></a>}
+        {p.phone && <a href={`sms:${p.phone}`} className="size-9 rounded-lg border border-line inline-flex items-center justify-center hover:bg-bg" aria-label={`Text ${p.first_name}`}><MessageSquareText size={16} /></a>}
         {action}
       </div>
     </li>

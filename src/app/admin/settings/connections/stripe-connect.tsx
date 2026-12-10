@@ -48,7 +48,7 @@ export function StripeConnect({ connected, ready, via, name, due, oauth, owner }
       <div className="flex flex-wrap gap-2">
         {!ready && via === "onboarding" && <Button type="button" disabled={pending} onClick={() => run("cont", startStripeSignup)} data-testid="stripe-continue">{spin("cont")}Finish Stripe sign-up</Button>}
         <Button type="button" variant="outline" disabled={pending} onClick={() => run("check", checkStripe)} data-testid="stripe-check">{spin("check")}Check again</Button>
-        <a href="https://dashboard.stripe.com" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl text-sm font-medium text-ink hover:bg-bg">Open Stripe <ExternalLink size={14} /></a>
+        <a href="https://dashboard.stripe.com" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 h-10 px-3 rounded-lg text-sm font-medium text-ink hover:bg-bg">Open Stripe <ExternalLink size={14} /></a>
         <Button type="button" variant="outline" disabled={pending} onClick={() => run("off", disconnectStripe, "Disconnect this Stripe account from the app? Members can't pay by card until you connect one again.")} data-testid="stripe-disconnect">{spin("off")}Disconnect</Button>
       </div>
       <Result state={state} />

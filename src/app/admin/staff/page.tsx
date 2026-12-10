@@ -157,9 +157,9 @@ async function Payroll({ gymId, day, today, isOwner }: { gymId: string; day: str
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Link href={`/admin/staff?tab=payroll&day=${addDays(p.starts_on, -1)}`} scroll={false} className="grid h-10 w-10 place-items-center rounded-xl border border-line hover:bg-bg" aria-label="Previous pay period"><ChevronLeft size={18} /></Link>
+        <Link href={`/admin/staff?tab=payroll&day=${addDays(p.starts_on, -1)}`} scroll={false} className="grid h-10 w-10 place-items-center rounded-lg border border-line hover:bg-bg" aria-label="Previous pay period"><ChevronLeft size={18} /></Link>
         <p className="font-semibold text-lg">{range}</p>
-        <Link href={`/admin/staff?tab=payroll&day=${addDays(p.ends_on, 1)}`} scroll={false} className="grid h-10 w-10 place-items-center rounded-xl border border-line hover:bg-bg" aria-label="Next pay period"><ChevronRight size={18} /></Link>
+        <Link href={`/admin/staff?tab=payroll&day=${addDays(p.ends_on, 1)}`} scroll={false} className="grid h-10 w-10 place-items-center rounded-lg border border-line hover:bg-bg" aria-label="Next pay period"><ChevronRight size={18} /></Link>
         <Badge tone={p.status === "open" ? (ended ? "yellow" : "gray") : p.status === "approved" ? "green" : "blue"}>
           {p.status === "open" ? (ended ? "Ready to approve" : "In progress") : p.status === "approved" ? "Approved" : "Sent to payroll"}
         </Badge>

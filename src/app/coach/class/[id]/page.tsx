@@ -39,7 +39,7 @@ export default async function CoachClass({ params }: { params: Promise<{ id: str
       <Roster sessionId={s.id} rows={rows} profileBase="/coach/members" canWaive={DESK.includes(ctx.role)} started={new Date(s.starts_at) < new Date()} />
       <div className="grid grid-cols-2 gap-2">
         {mine && new Date(s.starts_at) > new Date() && <SubRequest sessionId={s.id} openId={sub?.coach_person_id === ctx.personId ? sub!.id : null} />}
-        {lift && <a href={lift} target="_blank" rel="noreferrer" className="h-12 rounded-xl border border-line bg-surface flex items-center justify-center gap-2 font-medium"><Dumbbell size={18} />Lift Check</a>}
+        {lift && <a href={lift} target="_blank" rel="noreferrer" className="h-12 rounded-lg border border-line bg-surface flex items-center justify-center gap-2 font-medium"><Dumbbell size={18} />Lift Check</a>}
       </div>
     </div>
   );

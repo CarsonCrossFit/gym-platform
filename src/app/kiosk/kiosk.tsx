@@ -51,7 +51,7 @@ export function Kiosk({ gymName, logo, tz }: { gymName: string; logo: string | n
         <Logo name={gymName} logo={logo} size={40} />
         <p className="text-xl font-bold">{gymName}</p>
         <p className="ml-auto text-2xl font-semibold tabular-nums text-white/80">{clock}</p>
-        <Link href="/admin/schedule" className="ml-4 h-10 w-10 grid place-items-center rounded-xl text-white/40 hover:text-white" aria-label="Exit kiosk" title="Exit kiosk"><LogOut size={18} /></Link>
+        <Link href="/admin/schedule" className="ml-4 h-10 w-10 grid place-items-center rounded-lg text-white/40 hover:text-white" aria-label="Exit kiosk" title="Exit kiosk"><LogOut size={18} /></Link>
       </header>
 
       <main className="flex-1 flex flex-col items-center px-6 pb-10">

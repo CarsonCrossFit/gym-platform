@@ -23,7 +23,7 @@ export default async function LandingDone({ params, searchParams }: { params: Pr
           <div className="mt-6 rounded-2xl border border-line bg-surface p-5 text-left">
             <p className="font-semibold">One more step: sign your waiver</p>
             <p className="text-sm text-muted mt-1">Do it now and you can walk straight in. It takes about a minute.</p>
-            <a href={`/p/${gym}/${page}/waiver/${waiver}`} className="mt-4 w-full min-h-12 rounded-2xl bg-brand text-brand-fg font-semibold flex items-center justify-center gap-2"><PenLine size={18} />Sign the waiver</a>
+            <a href={`/p/${gym}/${page}/waiver/${waiver}`} className="mt-4 w-full min-h-12 rounded-lg bg-brand text-brand-fg font-medium flex items-center justify-center gap-2"><PenLine size={18} />Sign the waiver</a>
           </div>
         )}
         {d.address && <p className="text-xs text-muted mt-6">{d.name} · {d.address}</p>}

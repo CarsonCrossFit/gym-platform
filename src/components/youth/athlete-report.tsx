@@ -21,7 +21,7 @@ export function AthleteReport({ name, age, gym, tests, rows, attended8wk, compac
         </div>
       )}
       {!rows.length ? <p className="text-sm text-muted">No test results yet. The first test happens at the start of each 8-week block.</p> : (
-        <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
+        <div className="overflow-x-auto rounded-xl border border-line bg-surface" tabIndex={0} role="region" aria-label="Test results">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-muted border-b border-line">

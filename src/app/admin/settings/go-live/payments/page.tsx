@@ -82,10 +82,10 @@ export default async function PaymentsPage() {
           {isOwner && <Run action={buildSwitchList} label={p.total ? "Refresh the list" : "Build the list"} testId="switch-build" />}
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <StatCard label="Moved" value={`${p.scheduled} of ${p.total}`} hint={`${money(p.monthlyScheduled)} of ${money(p.monthlyTotal)} a month`} />
-          <StatCard label="Link sent" value={p.invited} hint="Waiting for them to add a card" />
-          <StatCard label="Not started" value={p.waiting} hint="No card found and no link yet" />
-          <StatCard label="Problems" value={p.failed} tone={p.failed ? "down" : undefined} hint={p.failed ? "See the list below" : "None"} />
+          <StatCard className="border-0 bg-subtle" label="Moved" value={`${p.scheduled} of ${p.total}`} hint={`${money(p.monthlyScheduled)} of ${money(p.monthlyTotal)} a month`} />
+          <StatCard className="border-0 bg-subtle" label="Link sent" value={p.invited} hint="Waiting for them to add a card" />
+          <StatCard className="border-0 bg-subtle" label="Not started" value={p.waiting} hint="No card found and no link yet" />
+          <StatCard className="border-0 bg-subtle" label="Problems" value={p.failed} tone={p.failed ? "down" : undefined} hint={p.failed ? "See the list below" : "None"} />
         </div>
         {isOwner && p.total > 0 && (
           <div className="flex flex-wrap gap-4 items-start">

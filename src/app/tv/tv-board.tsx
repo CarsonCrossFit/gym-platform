@@ -152,7 +152,7 @@ export function TvBoard({ cards, storeKey, zoom }: { cards: TvCard[]; storeKey: 
             )}
             <FitText mult={b.m * (zoom / 100)} card={c.key} editing={editing}>{c.node}</FitText>
             {editing && (
-              <div className="absolute right-0 bottom-0 z-10 h-7 w-7 cursor-se-resize touch-none grid place-items-end p-1" onPointerDown={startDrag(c.key, "resize")} aria-label={`Resize ${c.label}`} data-tv-resize={c.key}>
+              <div className="absolute right-0 bottom-0 z-10 h-7 w-7 cursor-se-resize touch-none grid place-items-end p-1" onPointerDown={startDrag(c.key, "resize")} role="img" aria-label={`Resize ${c.label}`} title={`Drag to resize ${c.label}`} data-tv-resize={c.key}>
                 <svg width="14" height="14" viewBox="0 0 14 14" className="text-muted"><path d="M13 5v8H5M13 9v4H9" stroke="currentColor" strokeWidth="2" fill="none" /></svg>
               </div>
             )}

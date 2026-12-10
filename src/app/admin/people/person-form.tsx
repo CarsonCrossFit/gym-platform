@@ -45,7 +45,7 @@ export function PersonForm({ action, person, submitLabel = "Save" }: { action: A
         </div>
       </details>
 
-      <section className="rounded-xl border border-line p-4 space-y-2">
+      <section className="rounded-lg bg-subtle p-4 space-y-2">
         <p className="text-sm font-medium">Messaging consent</p>
         <p className="text-xs text-muted -mt-1">Only turn these on if the person agreed. We record the date and that staff entered it.</p>
         <Toggle name="email_opt_in" defaultChecked={p.email_opt_in} label="OK to email (marketing and updates)" />

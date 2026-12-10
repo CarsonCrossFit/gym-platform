@@ -36,7 +36,7 @@ export default async function PricingPage({ params }: { params: Promise<{ slug: 
                 {p.contract_months ? <li className="flex gap-2"><Check size={16} className="text-brand-strong shrink-0 mt-0.5" />{p.contract_months}-month commitment</li> : null}
                 {p.signup_fee_cents ? <li className="text-muted">One-time ${(p.signup_fee_cents / 100).toFixed(0)} sign-up fee</li> : null}
               </ul>
-              <a href={`/intro/${slug}`} className="mt-5 h-11 inline-flex items-center justify-center rounded-xl border border-line font-semibold hover:bg-bg">Book an intro</a>
+              <a href={`/intro/${slug}`} className="mt-5 h-11 inline-flex items-center justify-center rounded-lg border border-line font-medium hover:bg-bg">Book an intro</a>
             </div>
           ))}
         </div>

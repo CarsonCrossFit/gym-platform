@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Share, PlusSquare, X } from "lucide-react";
+import { buttonClass } from "@/components/ui";
 
 /** Tells phone users how to add the app to their home screen (iPhone needs Share > Add to Home Screen). */
 export function InstallHint() {
@@ -23,7 +24,7 @@ export function InstallHint() {
       {show === "ios" ? (
         <p className="text-sm text-muted mt-1 flex flex-wrap items-center gap-1">Tap <Share size={15} className="inline" /> <b>Share</b> at the bottom of Safari, then <PlusSquare size={15} className="inline" /> <b>Add to Home Screen</b>.</p>
       ) : (
-        <button onClick={() => prompt?.prompt?.()} className="mt-2 h-10 px-4 rounded-lg bg-ink text-white text-sm font-semibold">Install app</button>
+        <button onClick={() => prompt?.prompt?.()} className={buttonClass("secondary", "md", "mt-2")}>Install app</button>
       )}
     </div>
   );

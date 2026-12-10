@@ -76,7 +76,7 @@ export function ClassList({ items, personId, personName, tz }: { items: ClassIte
                 {st === "booked" || st === "attended" ? <>
                   <div className="flex-1 h-12 rounded-xl bg-emerald-50 text-emerald-800 font-semibold flex items-center justify-center gap-2"><Check size={18} />{st === "attended" ? "Checked in" : "Booked"}</div>
                   {st === "booked" && <Button variant="outline" size="lg" disabled={busy === c.id} onClick={() => (new Date() > new Date(c.lateAt) ? setConfirm(c) : cancel(c))}>Cancel</Button>}
-                  <a href={`/api/ics/booking/${c.booking!.id}`} className="h-12 w-12 shrink-0 rounded-xl border border-line grid place-items-center" aria-label="Add to calendar"><CalendarPlus size={18} /></a>
+                  <a href={`/api/ics/booking/${c.booking!.id}`} className="h-12 w-12 shrink-0 rounded-lg border border-line grid place-items-center" aria-label="Add to calendar"><CalendarPlus size={18} /></a>
                 </> : st === "waitlisted" ? <>
                   <div className="flex-1 h-12 rounded-xl bg-amber-50 text-amber-900 font-semibold flex items-center justify-center gap-2"><Clock size={18} />#{c.booking!.position ?? "?"} on waitlist</div>
                   <Button variant="outline" size="lg" disabled={busy === c.id} onClick={() => cancel(c)}>Leave</Button>
@@ -100,7 +100,7 @@ export function ClassList({ items, personId, personName, tz }: { items: ClassIte
           <p className="text-base">{blocked?.message}</p>
         </div>
         <div className="mt-5 space-y-2">
-          {blocked?.fix_href && <Link href={blocked.fix_href} className="h-12 w-full rounded-xl bg-brand text-brand-fg font-semibold flex items-center justify-center">{blocked.fix_label ?? "Fix it"}</Link>}
+          {blocked?.fix_href && <Link href={blocked.fix_href} className="h-12 w-full rounded-lg bg-brand text-brand-fg font-medium flex items-center justify-center">{blocked.fix_label ?? "Fix it"}</Link>}
           <Button variant="ghost" size="lg" className="w-full" onClick={() => setBlocked(null)}>Close</Button>
         </div>
       </Sheet>

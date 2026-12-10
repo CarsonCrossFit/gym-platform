@@ -133,7 +133,7 @@ export default async function GoLivePage({ searchParams }: { searchParams: Promi
             </>
           )}
           <div className="grid sm:grid-cols-2 gap-4 pt-1">
-            <div className="rounded-xl border border-line p-3 text-sm space-y-1">
+            <div className="rounded-lg bg-subtle p-3 text-sm space-y-1">
               <p><span className="text-muted">Paying members here:</span> <b data-testid="recon-paying">{recon.here.paying ?? 0}</b>{recon.kiloActive !== null && <> · <span className="text-muted">Kilo says:</span> <b>{recon.kiloActive}</b> {recon.kiloActive === recon.here.paying ? <Badge tone="green">Match</Badge> : <Badge tone="red">Differs</Badge>}</>}</p>
               <p><span className="text-muted">Visits imported:</span> {recon.here.attendance ?? 0} · <span className="text-muted">Leads:</span> {recon.here.leads ?? 0}</p>
               <p><span className="text-muted">Still billed in Kilo:</span> {recon.here.kilo_billed ?? 0}</p>

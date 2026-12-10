@@ -76,8 +76,8 @@ async function Week({ sp, coaches }: { sp: Sp; coaches: Awaited<ReturnType<typeo
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
-        <Link href={`/admin/schedule?w=${addDays(start, -7)}`} className="h-9 w-9 grid place-items-center rounded-xl border border-line bg-surface hover:bg-bg" aria-label="Previous week"><ChevronLeft size={18} /></Link>
-        <Link href={`/admin/schedule?w=${addDays(start, 7)}`} className="h-9 w-9 grid place-items-center rounded-xl border border-line bg-surface hover:bg-bg" aria-label="Next week"><ChevronRight size={18} /></Link>
+        <Link href={`/admin/schedule?w=${addDays(start, -7)}`} className="h-9 w-9 grid place-items-center rounded-lg border border-line bg-surface hover:bg-bg" aria-label="Previous week"><ChevronLeft size={18} /></Link>
+        <Link href={`/admin/schedule?w=${addDays(start, 7)}`} className="h-9 w-9 grid place-items-center rounded-lg border border-line bg-surface hover:bg-bg" aria-label="Next week"><ChevronRight size={18} /></Link>
         <p className="font-semibold ml-1">{fmtYmd(start, { month: "short", day: "numeric" })} – {fmtYmd(addDays(start, 6), { month: "short", day: "numeric", year: "numeric" })}</p>
         {start !== weekStart(today) && <Link href="/admin/schedule" className="text-sm text-brand-strong font-medium ml-2">This week</Link>}
       </div>

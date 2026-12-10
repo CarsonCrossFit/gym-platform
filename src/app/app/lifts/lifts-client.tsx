@@ -53,7 +53,7 @@ export function PercentCalc({ maxes }: { maxes: Record<string, number> }) {
       {n > 0 && n < 2000 ? (
         <div className="grid grid-cols-5 gap-2 text-center" data-testid="pct-table">
           {percentTable(n).map((r) => (
-            <div key={r.pct} className="rounded-xl border border-line py-2">
+            <div key={r.pct} className="rounded-lg bg-subtle py-2">
               <div className="text-xs text-muted">{r.pct}%</div>
               <div className="font-bold tabular-nums">{r.load}</div>
             </div>

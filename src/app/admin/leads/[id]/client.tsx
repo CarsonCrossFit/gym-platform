@@ -89,7 +89,7 @@ export function QuickActions({ personId, firstName, phone, email, smsOk, followU
       {res?.ok && !open && <p role="status" className="mt-2 text-sm text-emerald-700">{res.ok}</p>}
 
       <Dialog open={open === "call"} onClose={close} title={`Call ${firstName}`}>
-        {phone && <a href={`tel:${phone}`} className="flex items-center justify-center gap-2 h-12 rounded-xl bg-ink text-white font-semibold mb-4"><Phone size={18} />Call {phone}</a>}
+        {phone && <a href={`tel:${phone}`} className="flex items-center justify-center gap-2 h-12 rounded-lg border border-line-strong bg-surface text-ink font-medium hover:bg-subtle mb-4"><Phone size={18} />Call {phone}</a>}
         <Field label="Note (optional)"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What did you talk about?" /></Field>
         <p className="text-sm font-medium mt-3 mb-2">How did it go?</p>
         <div className="grid grid-cols-3 gap-2">

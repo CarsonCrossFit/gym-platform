@@ -78,7 +78,7 @@ export function KiloTotalsForm({ current }: { current: number | null }) {
 export function CopyText({ title, text, testId }: { title: string; text: string; testId?: string }) {
   const [done, setDone] = useState(false);
   return (
-    <div className="rounded-xl border border-line bg-bg">
+    <div className="rounded-lg bg-subtle">
       <div className="flex items-center justify-between gap-2 px-3 h-11 border-b border-line">
         <span className="text-sm font-semibold">{title}</span>
         <Button type="button" size="sm" variant="outline" data-testid={testId}

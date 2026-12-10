@@ -18,7 +18,7 @@ export function TaskButtons({ id }: { id: string }) {
   return (
     <div className="flex gap-1.5">
       <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => snoozeTask(id, 1))} title="Move to tomorrow"><Clock size={14} />Tomorrow</Button>
-      <Button size="sm" disabled={pending} onClick={() => run(() => completeTask(id))}>{pending ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}Done</Button>
+      <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => completeTask(id))}>{pending ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}Done</Button>
     </div>
   );
 }

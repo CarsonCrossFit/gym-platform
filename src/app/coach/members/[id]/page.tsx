@@ -36,8 +36,8 @@ export default async function CoachMember({ params }: { params: Promise<{ id: st
       {p.injury_note && <Notice tone="blue" title="Injury / health note">{p.injury_note}</Notice>}
       {p.phone && (
         <div className="grid grid-cols-2 gap-2">
-          <a href={`sms:${p.phone}`} className="h-12 rounded-xl bg-brand text-brand-fg font-semibold flex items-center justify-center gap-2"><MessageSquareText size={18} />Text</a>
-          <a href={`tel:${p.phone}`} className="h-12 rounded-xl border border-line bg-surface font-semibold flex items-center justify-center gap-2"><Phone size={18} />Call</a>
+          <a href={`sms:${p.phone}`} className="h-12 rounded-lg bg-brand text-brand-fg font-medium flex items-center justify-center gap-2"><MessageSquareText size={18} />Text</a>
+          <a href={`tel:${p.phone}`} className="h-12 rounded-lg border border-line bg-surface font-medium flex items-center justify-center gap-2"><Phone size={18} />Call</a>
         </div>
       )}
       <CoachNote personId={p.id} />

@@ -2,7 +2,7 @@ import { requireContext, ADMIN } from "@/lib/context";
 import { Card, CardHeader, Badge } from "@/components/ui";
 import { serviceChecks, type Check } from "@/lib/monitor";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { fmtDateTime } from "@/lib/utils";
+import { fmtDate, fmtDateTime, plainDates } from "@/lib/utils";
 import { CheckCircle2, AlertTriangle, XCircle, MinusCircle } from "lucide-react";
 import { Run } from "../go-live/client";
 import { clearErrors, sendTestAlert, sendTestHealth } from "../go-live/actions";
@@ -68,7 +68,7 @@ export default async function StatusPage() {
               {reports.map((r) => (
                 <li key={`${r.week_start}${r.is_test}`} className="flex flex-wrap gap-2 items-center">
                   <Badge tone={r.sent_at ? "green" : "red"}>{r.sent_at ? "Sent" : "Not sent"}</Badge>
-                  <span>Week from {r.week_start}{r.is_test ? " (test)" : ""}{r.sent_at ? `, ${fmtDateTime(r.sent_at, tz)}` : ""}{r.error ? `: ${r.error}` : ""}</span>
+                  <span>Week of {fmtDate(r.week_start, tz)}{r.is_test ? " (test)" : ""}{r.sent_at ? `, ${fmtDateTime(r.sent_at, tz)}` : ""}{r.error ? `: ${r.error}` : ""}</span>
                 </li>
               ))}
             </ul>
@@ -99,7 +99,7 @@ export default async function StatusPage() {
           <ul className="divide-y divide-line" data-testid="error-list">
             {errors.map((e) => (
               <li key={e.id} className="px-5 py-3 text-sm space-y-0.5">
-                <p className="font-medium break-words">{e.message}</p>
+                <p className="font-medium break-words">{plainDates(e.message, tz)}</p>
                 <p className="text-muted text-xs">{e.path || e.route || e.kind} · {e.count}× · last {fmtDateTime(e.last_at, tz)}{e.emailed_at ? " · emailed" : ""}</p>
               </li>
             ))}

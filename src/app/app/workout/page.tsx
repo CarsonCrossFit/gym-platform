@@ -37,9 +37,9 @@ export default async function WorkoutPage({ searchParams }: { searchParams: Prom
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <Link href={q({ day: addDays(day, -1) })} aria-label="Day before" className="h-10 w-10 grid place-items-center rounded-xl border border-line bg-surface"><ChevronLeft size={18} /></Link>
+        <Link href={q({ day: addDays(day, -1) })} aria-label="Day before" className="h-10 w-10 grid place-items-center rounded-lg border border-line bg-surface"><ChevronLeft size={18} /></Link>
         <h1 className="text-2xl font-black tracking-tight flex-1 text-center">{dayLabel}</h1>
-        <Link href={q({ day: addDays(day, 1) })} aria-label="Day after" className={cn("h-10 w-10 grid place-items-center rounded-xl border border-line bg-surface", day >= addDays(today, 1) && "pointer-events-none opacity-40")}><ChevronRight size={18} /></Link>
+        <Link href={q({ day: addDays(day, 1) })} aria-label="Day after" className={cn("h-10 w-10 grid place-items-center rounded-lg border border-line bg-surface", day >= addDays(today, 1) && "pointer-events-none opacity-40")}><ChevronRight size={18} /></Link>
       </div>
       {avail.length > 1 && (
         <div className="flex gap-2 overflow-x-auto -mx-4 px-4">

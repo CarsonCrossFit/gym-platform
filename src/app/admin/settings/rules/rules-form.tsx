@@ -59,8 +59,8 @@ export function RulesForm({ rules: r }: { rules: Rules }) {
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
             <div><p className="text-sm font-medium">Quiet hours for marketing texts</p><p className="text-xs text-muted">No marketing texts between these times</p></div>
             <div className="flex items-center gap-2 text-sm">
-              <Input type="time" name="quiet_hours_start" defaultValue={String(r.quiet_hours_start ?? "20:00")} className="w-32 h-10" /> to
-              <Input type="time" name="quiet_hours_end" defaultValue={String(r.quiet_hours_end ?? "08:00")} className="w-32 h-10" />
+              <Input type="time" name="quiet_hours_start" aria-label="Quiet hours start" defaultValue={String(r.quiet_hours_start ?? "20:00")} className="w-32 h-10" /> to
+              <Input type="time" name="quiet_hours_end" aria-label="Quiet hours end" defaultValue={String(r.quiet_hours_end ?? "08:00")} className="w-32 h-10" />
             </div>
           </div>
         </div>

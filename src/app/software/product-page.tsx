@@ -108,7 +108,7 @@ export async function ProductPage() {
                   <li className="flex gap-2"><Check size={16} className="text-brand-strong shrink-0 mt-0.5" />Memberships, booking, check-in and the member app</li>
                   {pl.features.filter((f) => !SOON.has(f)).map((f) => <li key={f} className="flex gap-2"><Check size={16} className="text-brand-strong shrink-0 mt-0.5" />{featureLabel(f)}</li>)}
                 </ul>
-                {cta && <a href={cta.href} className="mt-6 h-11 inline-flex items-center justify-center rounded-xl border border-line font-semibold hover:bg-bg">{p.signupsOpen ? "Start free trial" : "Ask for early access"}</a>}
+                {cta && <a href={cta.href} className="mt-6 h-11 inline-flex items-center justify-center rounded-lg border border-line font-medium hover:bg-bg">{p.signupsOpen ? "Start free trial" : "Ask for early access"}</a>}
               </div>
             ))}
           </div>

@@ -32,7 +32,7 @@ export default async function Book() {
             {upcoming!.map((a) => (
               <li key={a.id} className="px-4 py-3 flex items-center gap-3">
                 <div className="flex-1"><p className="font-medium">{(a.resources as unknown as { name: string }).name}</p><p className="text-sm text-muted">{fmtDay(a.starts_at, tz)} · {fmtTime(a.starts_at, tz)}{family.length > 1 ? ` · ${family.find((f) => f.id === a.person_id)?.first_name}` : ""}</p></div>
-                <a href={`/api/ics/appointment/${a.id}`} className="h-10 w-10 grid place-items-center rounded-xl border border-line" aria-label="Add to calendar"><CalendarPlus size={16} /></a>
+                <a href={`/api/ics/appointment/${a.id}`} className="h-10 w-10 grid place-items-center rounded-lg border border-line" aria-label="Add to calendar"><CalendarPlus size={16} /></a>
                 <CancelAppointment id={a.id} />
               </li>
             ))}

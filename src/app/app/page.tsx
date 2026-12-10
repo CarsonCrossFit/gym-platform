@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireContext } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { myFamily } from "@/lib/member";
-import { Card, Badge } from "@/components/ui";
+import { Card, Badge, buttonClass } from "@/components/ui";
 import { fmtDate } from "@/lib/utils";
 import { FileSignature, CalendarPlus, Dumbbell, Flame, ChevronRight, Sparkles, QrCode, Bell, Gift, ShoppingBag, Cake, PartyPopper, Salad } from "lucide-react";
 import { Avatar } from "@/components/ui";
@@ -126,7 +126,7 @@ export default async function MemberHome() {
               <p className="text-sm text-amber-900">You&apos;ll need this before booking classes. It takes about a minute.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {needs.map((n) => (
-                  <Link key={n.id} href={`/sign/${n.id}?back=/app`} className="h-10 px-4 rounded-lg bg-ink text-white text-sm font-semibold inline-flex items-center">Sign{n.isMe ? "" : ` for ${n.first_name}`}</Link>
+                  <Link key={n.id} href={`/sign/${n.id}?back=/app`} className={buttonClass("primary", "md")}>Sign{n.isMe ? "" : ` for ${n.first_name}`}</Link>
                 ))}
               </div>
             </div>

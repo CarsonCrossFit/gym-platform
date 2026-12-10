@@ -20,6 +20,11 @@ export function fmtDate(d: string | Date | null | undefined, tz = TZ_DEFAULT) {
   return date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", ...(withYear ? { year: "numeric" } : {}), timeZone: tz });
 }
 
+/** Older saved notes say "Last day 2027-01-09"; show those dates the normal way. */
+export function plainDates(text: string | null | undefined, tz = TZ_DEFAULT) {
+  return (text ?? "").replace(/\b(\d{4}-\d{2}-\d{2})(T[\d:.]+Z?)?\b/g, (_, ymd: string, t?: string) => (t ? fmtDateTime(ymd + t, tz) : fmtDate(ymd, tz)));
+}
+
 /** "Thu, Dec 10, 6:00 PM" (year added when it isn't this year). */
 export function fmtDateTime(d: string | Date | null | undefined, tz = TZ_DEFAULT) {
   if (!d) return "—";

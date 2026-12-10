@@ -104,9 +104,9 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
             </p>
           </div>
           <div className="flex gap-2">
-            {person.phone && <a href={`sms:${person.phone}`} className="grid h-11 w-11 place-items-center rounded-xl border border-line hover:bg-bg" aria-label="Text" title="Text"><MessageSquareText size={18} /></a>}
-            {person.phone && <a href={`tel:${person.phone}`} className="grid h-11 w-11 place-items-center rounded-xl border border-line hover:bg-bg" aria-label="Call" title="Call"><Phone size={18} /></a>}
-            {person.email && <a href={`mailto:${person.email}`} className="grid h-11 w-11 place-items-center rounded-xl border border-line hover:bg-bg" aria-label="Email" title="Email"><Mail size={18} /></a>}
+            {person.phone && <a href={`sms:${person.phone}`} className="grid h-11 w-11 place-items-center rounded-lg border border-line hover:bg-bg" aria-label="Text" title="Text"><MessageSquareText size={18} /></a>}
+            {person.phone && <a href={`tel:${person.phone}`} className="grid h-11 w-11 place-items-center rounded-lg border border-line hover:bg-bg" aria-label="Call" title="Call"><Phone size={18} /></a>}
+            {person.email && <a href={`mailto:${person.email}`} className="grid h-11 w-11 place-items-center rounded-lg border border-line hover:bg-bg" aria-label="Email" title="Email"><Mail size={18} /></a>}
             <ProfileActions personId={person.id} archived={!!person.archived_at} isAdmin={isAdmin} hasEmail={!!person.email} hasLogin={!!login.data || !!person.user_id} gymId={ctx.gymId} />
           </div>
         </div>

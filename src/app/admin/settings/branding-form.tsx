@@ -36,7 +36,7 @@ export function BrandingForm({ brand, contact }: { brand: Brand; contact: Contac
               </div>
             </Field>
             <Field label="Logo" hint="PNG, SVG, JPG or WebP under 600 KB. A square or wide logo on a transparent background looks best.">
-              <input type="file" name="logo" accept="image/png,image/jpeg,image/svg+xml,image/webp" className="block text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-ink file:px-3 file:py-2 file:text-white file:font-semibold" onChange={(e) => { const f = e.target.files?.[0]; if (f) setLogo(URL.createObjectURL(f)); }} />
+              <input type="file" name="logo" aria-label="Logo file" accept="image/png,image/jpeg,image/svg+xml,image/webp" className="block text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-ink file:px-3 file:py-2 file:text-white file:font-semibold" onChange={(e) => { const f = e.target.files?.[0]; if (f) setLogo(URL.createObjectURL(f)); }} />
               {brand.logo_url && <label className="mt-2 flex items-center gap-2 text-sm text-muted"><input type="checkbox" name="remove_logo" onChange={(e) => setLogo(e.target.checked ? null : brand.logo_url ?? null)} /> Remove current logo</label>}
             </Field>
           </div>

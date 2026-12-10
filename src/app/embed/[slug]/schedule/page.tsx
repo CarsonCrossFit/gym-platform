@@ -45,7 +45,7 @@ export default async function EmbedSchedule({ params, searchParams }: { params: 
         ))}
         {!list.length && <li className="px-4 py-6 text-center text-muted text-sm">No classes this day.</li>}
       </ul>
-      <a href={intro} target="_top" className="mt-3 flex h-12 items-center justify-center rounded-xl bg-brand text-brand-fg font-semibold">Book an intro</a>
+      <a href={intro} target="_top" className="mt-3 flex h-12 items-center justify-center rounded-lg bg-brand text-brand-fg font-medium">Book an intro</a>
       <p className="mt-2 text-center text-xs text-muted">New here? Start with a free intro. Members book in the app.</p>
     </div>
   );
