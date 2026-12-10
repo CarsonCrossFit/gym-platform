@@ -3,6 +3,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Field, Input, Select, Textarea, Badge } from "@/components/ui";
 import { Result } from "@/components/form-bits";
+import { ask } from "@/components/confirm";
 import {
   SECTION_KINDS, SCORE_TYPES, LIFTS, FORMATS, levelOptions, DEFAULT_LEVEL_NAMES, type LevelNames, emptySection, formatOf, minutesLabel, scoreHint, hasLevels,
   type Section, type SectionKind, type ScoreType, type Format,
@@ -60,15 +61,28 @@ export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initia
   const dayTemplates = templates.filter((t) => t.kind === "workout");
   const clone = (s: Section): Section => JSON.parse(JSON.stringify(s));
 
-  const save = () => start(async () => {
-    const r = await saveWorkout({ id: w.id, program_key: w.program_key, day: w.day, title, sections, benchmark, notes, is_published: published, release, release_at: releaseAt });
-    setState(r);
-    if (r.ok) router.push(back);
-  });
+  // Unticking "side by side" only hides the other levels; they are dropped when you save (after a check), so ticking it again brings them back.
+  const finalSections = () => sections.map((s, i) => (levelsOpen[i] ? s : { ...s, levels: null }));
+  const hiddenLevels = sections.filter((s, i) => !levelsOpen[i] && hasLevels(s)).length;
+  const save = async () => {
+    if (hiddenLevels) {
+      const ok = await ask({
+        title: `Remove the ${names.scaled} and ${names.foundations} versions?`,
+        body: `${hiddenLevels === 1 ? "One part has" : `${hiddenLevels} parts have`} "side by side" turned off, so saving removes the ${names.scaled} and ${names.foundations} text there. Tick "side by side" again to keep it.`,
+        confirm: "Remove and save", cancel: "Keep them", danger: true,
+      });
+      if (!ok) { setLevelsOpen(sections.map((s, i) => levelsOpen[i] || hasLevels(s))); return; }
+    }
+    start(async () => {
+      const r = await saveWorkout({ id: w.id, program_key: w.program_key, day: w.day, title, sections: finalSections(), benchmark, notes, is_published: published, release, release_at: releaseAt });
+      setState(r);
+      if (r.ok) router.push(back);
+    });
+  };
 
   const saveTpl = () => start(async () => {
     if (!naming) return;
-    const data = naming.kind === "section" ? { sections: [sections[naming.index]] } : { sections, title, benchmark, notes };
+    const data = naming.kind === "section" ? { sections: [finalSections()[naming.index]] } : { sections: finalSections(), title, benchmark, notes };
     const r = await saveTemplate(naming.kind, tplName, data);
     setState(r);
     if (r.template) {
@@ -200,10 +214,11 @@ export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initia
 
             <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
               <label className="inline-flex items-center gap-2"><input type="checkbox" className="h-5 w-5 accent-[var(--brand)]" checked={lv}
-                onChange={(e) => { const on = e.target.checked; setLevelsOpen((l) => { const c = [...l]; c[i] = on; return c; }); if (!on) set(i, { levels: null }); }} aria-label={`Part ${i + 1} levels`} />{names.rx} / {names.scaled} / {names.foundations} side by side</label>
+                onChange={(e) => { const on = e.target.checked; setLevelsOpen((l) => { const c = [...l]; c[i] = on; return c; }); }} aria-label={`Part ${i + 1} levels`} />{names.rx} / {names.scaled} / {names.foundations} side by side</label>
               <label className="inline-flex items-center gap-2"><input type="checkbox" className="h-5 w-5 accent-[var(--brand)]" checked={s.tv !== false}
                 onChange={(e) => set(i, { tv: e.target.checked ? null : false })} /><Tv size={14} />Show on the TV</label>
             </div>
+            {!lv && hasLevels(s) && <p className="text-sm text-muted" data-testid={`levels-hidden-${i}`}>{names.scaled} and {names.foundations} versions are hidden and will be removed when you save. Tick &quot;side by side&quot; to bring them back.</p>}
             {!lv && <Field label="Scaling notes (optional)"><Textarea rows={2} value={s.scaling ?? ""} onChange={(e) => set(i, { scaling: e.target.value })} placeholder={`${names.scaled}: 65/45, banded pull-ups`} className="py-2" /></Field>}
           </div>
         );
