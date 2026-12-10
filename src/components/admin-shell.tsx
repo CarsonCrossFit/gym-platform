@@ -162,6 +162,8 @@ export function AdminShell({ gymName, logo, role, userName, children, locked = [
             <kbd className="ml-auto hidden md:inline rounded border border-line px-1.5 py-0.5 text-xs">Ctrl K</kbd>
           </button>
           <div className="ml-auto flex shrink-0 items-center gap-1">
+            <Link href="/app" aria-label="Switch to the member app" title="Member app" data-testid="to-member-app"
+              className="grid size-[44px] sm:size-[40px] place-items-center rounded-lg hover:bg-black/5"><Smartphone size={20} aria-hidden /></Link>
             <Popover open={menu === "new"} onClose={() => setMenu(null)} label="New" align="right"
               trigger={<button type="button" onClick={() => setMenu(menu === "new" ? null : "new")} aria-haspopup="menu" aria-expanded={menu === "new"} data-testid="new-menu"
                 className="inline-flex h-[44px] sm:h-[40px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-surface px-[12px] text-sm font-medium text-ink hover:bg-subtle"><Plus size={18} aria-hidden /><span className="hidden sm:inline">New</span><span className="sr-only sm:hidden">New</span></button>}>
@@ -191,6 +193,8 @@ export function AdminShell({ gymName, logo, role, userName, children, locked = [
                 <p className="text-sm font-medium truncate">{userName}</p>
                 <p className="text-xs text-muted">{ROLE_LABEL[role]}</p>
               </div>
+              <Link href="/app" onClick={() => setMenu(null)} className="flex items-center gap-3 rounded-md px-3 h-11 sm:h-9 text-sm hover:bg-subtle"><Smartphone size={18} className="text-muted" aria-hidden />Member app</Link>
+              <Link href="/coach" onClick={() => setMenu(null)} className="flex items-center gap-3 rounded-md px-3 h-11 sm:h-9 text-sm hover:bg-subtle"><Dumbbell size={18} className="text-muted" aria-hidden />Coach view</Link>
               <Link href="/admin/help" onClick={() => setMenu(null)} className="flex items-center gap-3 rounded-md px-3 h-11 sm:h-9 text-sm hover:bg-subtle"><LifeBuoy size={18} className="text-muted" aria-hidden />Help</Link>
               <Link href="/account/security" onClick={() => setMenu(null)} className="flex items-center gap-3 rounded-md px-3 h-11 sm:h-9 text-sm hover:bg-subtle"><ShieldCheck size={18} className="text-muted" aria-hidden />Two-step sign-in</Link>
               <SignOut />
