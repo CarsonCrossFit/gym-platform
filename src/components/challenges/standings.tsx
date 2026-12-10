@@ -5,8 +5,11 @@ import type { Standing } from "@/lib/challenges";
 /** Challenge standings, most points first. `big` for the TV. */
 export function StandingsList({ rows, limit, big, detail }: { rows: Standing[]; limit?: number; big?: boolean; detail?: boolean }) {
   if (!rows.length) return <p className={cn("text-muted", big ? "text-[1em]" : "text-sm")}>No one has joined yet.</p>;
-  const shown = limit ? rows.slice(0, limit) : rows;
+  // top N, plus "you" at the bottom when you're further down
+  const me = rows.find((r) => r.me);
+  const shown = limit ? [...rows.slice(0, limit), ...(me && rows.indexOf(me) >= limit ? [me] : [])] : rows;
   const ranks = shown.map((r) => rows.filter((x) => x.points > r.points).length + 1); // ties share a rank
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
   return (
     <ol className="divide-y divide-line" aria-label="Challenge standings" data-testid="standings">
       {shown.map((r, i) => {
@@ -17,7 +20,7 @@ export function StandingsList({ rows, limit, big, detail }: { rows: Standing[]; 
             <Avatar name={r.name} src={r.photo} size={big ? 40 : 28} />
             <span className="flex-1 min-w-0">
               <span className="block truncate">{r.name}{r.me && <span className="text-muted text-sm"> (you)</span>}</span>
-              {detail && <span className="block text-xs text-muted">{r.checkins} classes · {r.scores} scores · {r.prs} PRs{r.bonus ? ` · ${r.bonus > 0 ? "+" : ""}${r.bonus} bonus` : ""}</span>}
+              {detail && <span className="block text-xs text-muted">{n(r.checkins, "class", "classes")} · {n(r.scores, "score", "scores")} · {n(r.prs, "PR", "PRs")}{r.bonus ? ` · ${r.bonus > 0 ? "+" : ""}${r.bonus} bonus` : ""}</span>}
             </span>
             <span className="font-bold tabular-nums">{r.points}<span className="text-muted font-normal text-[0.75em]"> pts</span></span>
           </li>

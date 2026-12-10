@@ -179,7 +179,7 @@ export default async function MemberHome() {
               <div className="grid h-11 w-11 place-items-center rounded-xl bg-amber-100 text-amber-700"><Trophy size={20} /></div>
               <div className="flex-1 min-w-0">
                 <p className="font-semibold truncate">{chals[0].c.name}</p>
-                <p className="text-sm text-muted truncate">{chals[0].mine ? `You're #${chals[0].rank} with ${chals[0].mine.points} points` : chals[0].c.everyone ? "Everyone's in. Come to class to score points." : "Tap to join"}{chals.length > 1 ? ` · +${chals.length - 1} more` : ""}</p>
+                <p className="text-sm text-muted truncate">{chals[0].mine ? `You're #${chals[0].rank} with ${chals[0].mine.points} point${chals[0].mine.points === 1 ? "" : "s"}` : chals[0].c.everyone ? "Everyone's in. Come to class to score points." : "Tap to join"}{chals.length > 1 ? ` · +${chals.length - 1} more` : ""}</p>
               </div>
               <ChevronRight className="text-muted" />
             </div>

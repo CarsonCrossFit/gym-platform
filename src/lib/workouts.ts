@@ -64,7 +64,7 @@ export const LIFTS = [
   { key: "push_press", label: "Push press", oly: false },
   { key: "bench_press", label: "Bench press", oly: false },
 ] as const;
-export const liftLabel = (k: string | null | undefined) => LIFTS.find((l) => l.key === k)?.label ?? (k ? k.replace(/_/g, " ") : "");
+export const liftLabel = (k: string | null | undefined) => LIFTS.find((l) => l.key === k)?.label ?? (k ? k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) : "");
 
 export const DIVISIONS = [
   { key: "rx", label: "Rx" },

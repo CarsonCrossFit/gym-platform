@@ -38,14 +38,15 @@ export default async function ChallengesPage() {
             </div>
             {c.description && <p className="text-sm whitespace-pre-line">{c.description}</p>}
             <p className="text-xs text-muted">{fmt(c.starts_on)} – {fmt(c.ends_on)} · {pointsRule(c)}</p>
-            {mine && <p className="text-sm font-semibold">You&apos;re #{rows.indexOf(mine) + 1} with {mine.points} points.</p>}
+            {mine && <p className="text-sm font-semibold">You&apos;re #{rows.filter((r) => r.points > mine.points).length + 1} with {mine.points} point{mine.points === 1 ? "" : "s"}.</p>}
             {!c.everyone && st.label !== "Finished" && (
               <div className="flex flex-wrap gap-2">
                 {family.map((f) => <JoinButton key={f.id} challengeId={c.id} personId={f.id} joined={joined.has(`${c.id}:${f.id}`)} label={family.length > 1 ? (f.isMe ? "me" : f.first_name) : undefined} />)}
               </div>
             )}
             {c.everyone && <p className="text-sm text-muted">Everyone&apos;s in. Just come to class.</p>}
-            <StandingsList rows={rows} limit={25} detail />
+            <StandingsList rows={rows} limit={10} detail />
+            {rows.length > 10 && <p className="text-xs text-muted">Top 10{mine && rows.indexOf(mine) >= 10 ? " and you" : ""} of {rows.length}.</p>}
           </Card>
         );
       })}

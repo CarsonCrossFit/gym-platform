@@ -75,12 +75,12 @@ begin
   if not staff and not app.workout_visible(w) then return '[]'::jsonb; end if;
   st := w.sections -> p_section ->> 'score';
   select coalesce(jsonb_agg(x.r order by x.div_rank, x.sort_val), '[]'::jsonb) into out from (
-    select jsonb_build_object('id', ws.id, 'person_id', ws.person_id, 'name', coalesce(p.preferred_name, p.first_name) || ' ' || left(p.last_name, 1) || '.',
+    select jsonb_build_object('id', ws.id, 'person_id', ws.person_id, 'name', coalesce(p.preferred_name, p.first_name) || coalesce(' ' || nullif(left(trim(p.last_name), 1), '') || '.', ''),
              'photo', case when p.roster_photo then p.photo_url end, 'display', ws.display, 'division', ws.division, 'is_pr', ws.is_pr,
              'note', ws.note, 'me', ws.person_id in (select app.my_person_ids()),
              'bumps', (select count(*) from public.score_bumps b where b.score_id = ws.id),
              'bumped', exists (select 1 from public.score_bumps b where b.score_id = ws.id and b.person_id in (select app.my_person_ids())),
-             'comments', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'name', coalesce(cp.preferred_name, cp.first_name) || ' ' || left(cp.last_name, 1) || '.',
+             'comments', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'name', coalesce(cp.preferred_name, cp.first_name) || coalesce(' ' || nullif(left(trim(cp.last_name), 1), '') || '.', ''),
                                    'body', c.body, 'mine', c.person_id in (select app.my_person_ids())) order by c.created_at)
                                    from public.score_comments c join public.people cp on cp.id = c.person_id
                                    where c.score_id = ws.id and c.hidden_at is null), '[]'::jsonb)) as r,
@@ -166,7 +166,7 @@ begin
   if c.id is null or not app.in_gym(c.gym_id) or (not c.is_visible and not app.is_staff(c.gym_id)) then raise exception 'Not allowed'; end if;
   tz := app.gym_tz(c.gym_id);
   with who as (
-    select p.id, coalesce(p.preferred_name, p.first_name) || ' ' || left(p.last_name, 1) || '.' as name, case when p.roster_photo then p.photo_url end as photo
+    select p.id, coalesce(p.preferred_name, p.first_name) || coalesce(' ' || nullif(left(trim(p.last_name), 1), '') || '.', '') as name, case when p.roster_photo then p.photo_url end as photo
     from public.people p
     where p.gym_id = c.gym_id and p.archived_at is null and p.is_sample = c.is_sample
       and (p.id in (select person_id from public.challenge_members m where m.challenge_id = c.id)
