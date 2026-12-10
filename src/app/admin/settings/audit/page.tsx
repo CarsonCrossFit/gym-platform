@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
   return (
     <Card>
       <div className="px-5 py-4 border-b border-line">
-        <h2 className="font-semibold">Audit log</h2>
+        <h2 className="font-semibold">Change history</h2>
         <p className="text-sm text-muted">Every change to people, families, memberships, plans, waivers, staff access and settings. Owner only.</p>
       </div>
       <ul className="divide-y divide-line">

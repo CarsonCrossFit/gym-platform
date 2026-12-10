@@ -1,4 +1,5 @@
 "use client";
+import { ask, askText } from "@/components/confirm";
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Field, Input, Select, Toggle, buttonClass } from "@/components/ui";
@@ -140,7 +141,7 @@ export function PayrollActions({ day, status, canApprove, canExport, blockers }:
       )}
       {canApprove && status === "approved" && <Button variant="outline" className="w-full" disabled={pending} onClick={() => go(markExported)}>Mark as sent to payroll</Button>}
       {canApprove && status !== "open" && (
-        <button type="button" disabled={pending} onClick={() => { if (confirm("Reopen this pay period? Hours can be changed again and you'll need to approve it again.")) go(reopenPeriod); }}
+        <button type="button" disabled={pending} onClick={async () => { if (await askText("Reopen this pay period? Hours can be changed again and you'll need to approve it again.", "Reopen pay period")) go(reopenPeriod); }}
           className="text-sm text-muted hover:text-ink underline underline-offset-2">Reopen to make changes</button>
       )}
       <Result state={state} />
@@ -213,7 +214,7 @@ export function RemoveButton({ kind, id, personId, label }: { kind: "cert" | "ra
   const [pending, start] = useTransition();
   return (
     <button type="button" disabled={pending} aria-label={label}
-      onClick={() => { if (confirm(`${label}?`)) start(async () => { await (kind === "cert" ? deleteCert(id, personId) : deleteRate(id, personId)); }); }}
+      onClick={async () => { if (await ask({ title: `${label}?`, confirm: label, danger: true })) start(async () => { await (kind === "cert" ? deleteCert(id, personId) : deleteRate(id, personId)); }); }}
       className="grid h-10 w-10 place-items-center rounded-lg text-muted hover:text-red-600 hover:bg-red-50">{pending ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}</button>
   );
 }

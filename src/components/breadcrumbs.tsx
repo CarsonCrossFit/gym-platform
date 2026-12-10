@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
  * in the URL (a person, a class, a lead) name themselves with <SetCrumb id label />.
  */
 const LABELS: Record<string, string | null> = {
-  "/admin": "Dashboard",
+  "/admin": "Today",
   "/admin/people": "People",
   "/admin/people/new": "Add person",
   "/admin/leads": "Leads",
@@ -145,7 +145,7 @@ export function Breadcrumbs({ hideOn = [], className }: { hideOn?: string[]; cla
   if (tailLabel && tailPath === path) items.push({ href: `${path}#tail`, label: tailLabel });
   if (items.length < 2) return null;
   return (
-    <nav aria-label="Breadcrumb" className={cn("text-sm overflow-x-auto scrollbar-none", className)}>
+    <nav aria-label="Breadcrumb" className={cn("text-sm overflow-x-auto scrollbar-none max-sm:-my-2", className)}>
       <ol className="flex items-center gap-1 whitespace-nowrap text-muted">
         {items.map((c, i) => {
           const last = i === items.length - 1;
@@ -153,7 +153,7 @@ export function Breadcrumbs({ hideOn = [], className }: { hideOn?: string[]; cla
             <li key={c.href} className="flex items-center gap-1 min-w-0">
               {i > 0 && <ChevronRight size={14} className="shrink-0 text-zinc-400" aria-hidden />}
               {last ? <span aria-current="page" className="font-medium text-ink truncate max-w-[16rem]">{c.label}</span>
-                : <Link href={c.href} className="hover:text-ink hover:underline underline-offset-2 truncate max-w-[12rem] py-1">{c.label}</Link>}
+                : <Link href={c.href} className="inline-flex items-center min-h-11 sm:min-h-0 sm:py-1 hover:text-ink hover:underline underline-offset-2 truncate max-w-[12rem]">{c.label}</Link>}
             </li>
           );
         })}

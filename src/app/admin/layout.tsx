@@ -4,13 +4,21 @@ import { AccountBanner } from "@/components/account-banner";
 import { ThemeStyle } from "@/components/theme";
 import { supabaseServer } from "@/lib/supabase/server";
 import { SECTION_FEATURE, has } from "@/lib/plan";
+import { localDate, zonedTime, addDays } from "@/lib/time";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireContext(DESK);
   const supabase = await supabaseServer();
-  const [{ data: me }, { data: pub }] = await Promise.all([
+  const tz = ctx.settings.contact.timezone || "America/Los_Angeles";
+  const endToday = zonedTime(addDays(localDate(new Date(), tz), 1), "00:00", tz).toISOString();
+  const [{ data: me }, { data: pub }, tasks, unread, failed] = await Promise.all([
     ctx.personId ? supabase.from("people").select("first_name, last_name").eq("id", ctx.personId).single() : Promise.resolve({ data: null }),
     supabase.rpc("platform_public"),
+    // the bell in the top bar: tasks due today (mine or nobody's), unread conversations, failed payments
+    supabase.from("activities").select("id", { count: "exact", head: true }).eq("gym_id", ctx.gymId).eq("kind", "task").is("done_at", null)
+      .lt("due_at", endToday).or(`assigned_to.eq.${ctx.userId},assigned_to.is.null`),
+    supabase.from("conversations").select("id", { count: "exact", head: true }).eq("gym_id", ctx.gymId).gt("unread", 0),
+    supabase.from("memberships").select("id", { count: "exact", head: true }).eq("gym_id", ctx.gymId).eq("status", "past_due"),
   ]);
   const locked = Object.entries(SECTION_FEATURE).filter(([, f]) => !has(ctx.account, f)).map(([href]) => href);
   const notice = (pub as { banner?: string | null } | null)?.banner ?? null;
@@ -27,6 +35,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         gyms={ctx.support ? [] : ctx.gyms}
         gymId={ctx.gymId}
         banner={<AccountBanner ctx={ctx} notice={notice} />}
+        alerts={{ tasks: tasks.count ?? 0, unread: unread.count ?? 0, failed: failed.count ?? 0 }}
       >
         {children}
       </AdminShell>

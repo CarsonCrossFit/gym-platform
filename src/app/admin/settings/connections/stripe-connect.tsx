@@ -1,4 +1,5 @@
 "use client";
+import { askText } from "@/components/confirm";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, ExternalLink } from "lucide-react";
@@ -15,8 +16,8 @@ export function StripeConnect({ connected, ready, via, name, due, oauth, owner }
   const [busy, setBusy] = useState<string | null>(null);
   const [state, setState] = useState<R>(null);
   const router = useRouter();
-  const run = (key: string, fn: () => Promise<R>, confirmText?: string) => {
-    if (confirmText && !confirm(confirmText)) return;
+  const run = async (key: string, fn: () => Promise<R>, confirmText?: string) => {
+    if (confirmText && !(await askText(confirmText, "Disconnect Stripe", true))) return;
     setBusy(key);
     start(async () => {
       const r = await fn();

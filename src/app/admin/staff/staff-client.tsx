@@ -1,4 +1,5 @@
 "use client";
+import { askText } from "@/components/confirm";
 import { useActionState, useTransition } from "react";
 import { Card, CardHeader, Field, Input, Select } from "@/components/ui";
 import { SubmitButton } from "@/components/form-bits";
@@ -49,7 +50,7 @@ export function RoleControls({ id, role, canOwner }: { id: string; role: Role; c
         <option value="manager">Manager</option>
         {canOwner && <option value="owner">Owner</option>}
       </select>
-      <button disabled={pending} onClick={() => { if (confirm("Remove this person's access? Their profile and history stay.")) start(() => removeAccess(id)); }} className="text-xs text-muted hover:text-red-600 px-2">Remove</button>
+      <button disabled={pending} onClick={async () => { if (await askText("Remove this person's access? Their profile and history stay.", "Remove access", true)) start(() => removeAccess(id)); }} className="text-xs text-muted hover:text-red-600 px-2">Remove</button>
     </div>
   );
 }

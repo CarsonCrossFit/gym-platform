@@ -1,4 +1,5 @@
 "use client";
+import { askText } from "@/components/confirm";
 import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Copy, Check, Loader2, RefreshCw } from "lucide-react";
@@ -21,9 +22,9 @@ export function CopyButton({ value, label = "Copy", className }: { value: string
   );
 }
 
-export function AddLeadButton({ staff, members, me }: { staff: StaffUser[]; members: { id: string; name: string }[]; me: string }) {
+export function AddLeadButton({ staff, members, me, startOpen = false }: { staff: StaffUser[]; members: { id: string; name: string }[]; me: string; startOpen?: boolean }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [source, setSource] = useState("Walk-in");
   const [state, action, pending] = useActionState(async (p: R, fd: FormData) => {
     const r = await addLead(p, fd);
@@ -169,7 +170,7 @@ export function RotateKey() {
   return (
     <span className="inline-flex items-center gap-2">
       <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={async () => {
-        if (!confirm("Make a new key? The old link stops working.")) return;
+        if (!(await askText("Make a new key? The old link stops working.", "Make new key"))) return;
         setPending(true); const r = await rotateLeadKey(); setMsg(r.ok ?? r.error ?? null); setPending(false); router.refresh();
       }}><RefreshCw size={14} />New key</Button>
       {msg && <span className="text-xs text-muted">{msg}</span>}

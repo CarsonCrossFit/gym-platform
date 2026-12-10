@@ -1,4 +1,5 @@
 "use client";
+import { askText } from "@/components/confirm";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Megaphone, Trash2, Users2 } from "lucide-react";
@@ -130,7 +131,7 @@ export function SegmentEditor({ id, name: n0, filter: f0, plans, stages, sources
         <div className="grid gap-2">
           <Button size="lg" disabled={pending} onClick={() => save()}>{pending && <Loader2 size={16} className="animate-spin" />}Save segment</Button>
           <Button size="lg" variant="outline" disabled={pending} onClick={() => save((sid) => { void newCampaign(sid); })}><Megaphone size={16} />Save and send a campaign</Button>
-          {id && <Button variant="outline" className="text-red-600" disabled={pending} onClick={() => { if (confirm("Delete this segment? Campaigns already sent keep their results.")) start(() => deleteSegment(id)); }}><Trash2 size={16} />Delete</Button>}
+          {id && <Button variant="outline" className="text-red-600" disabled={pending} onClick={async () => { if (await askText("Delete this segment? Campaigns already sent keep their results.", "Delete segment", true)) start(() => deleteSegment(id)); }}><Trash2 size={16} />Delete</Button>}
         </div>
       </div>
     </div>

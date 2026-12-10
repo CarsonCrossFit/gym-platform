@@ -25,7 +25,7 @@ function when(iso: string, tz: string) {
   return sameDay ? d.toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString("en-US", { timeZone: tz, month: "short", day: "numeric" });
 }
 
-export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ c?: string; f?: string; q?: string; tab?: string }> }) {
+export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ c?: string; f?: string; q?: string; tab?: string; new?: string }> }) {
   const ctx = await requireContext(DESK);
   const sp = await searchParams;
   const tab = sp.tab === "settings" && ["owner", "manager"].includes(ctx.role) ? "settings" : "inbox";
@@ -67,7 +67,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
           <h1 className="text-2xl font-bold tracking-tight">Messages</h1>
           <p className="text-sm text-muted">Texts, emails and app messages in one conversation per person.</p>
         </div>
-        <NewMessageButton />
+        <NewMessageButton startOpen={sp.new === "1"} />
       </div>
       <div className={cn(thread && "hidden lg:block")}><Tabs tabs={tabs} active="inbox" base="/admin/messages" /></div>
 

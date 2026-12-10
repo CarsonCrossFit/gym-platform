@@ -7,7 +7,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
   return (
     <>
       <PageHeader title="Settings" subtitle="Everything gym-specific lives here, so a rebrand or rule change is one edit." />
-      <div className="grid lg:grid-cols-[220px_1fr] gap-6">
+      <div className="grid lg:grid-cols-[220px_1fr] gap-4 lg:gap-8">
         <SettingsNav isOwner={ctx.role === "owner"} />
         <div className="min-w-0">{children}</div>
       </div>

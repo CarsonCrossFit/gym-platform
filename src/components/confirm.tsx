@@ -55,3 +55,9 @@ function AskDialog({ title, body, confirm, cancel = "Cancel", danger, onDone }: 
     </dialog>
   );
 }
+
+/** Same as ask(), from one sentence like "Remove this class? Anyone booked gets a message." (the question becomes the title). */
+export function askText(text: string, confirm: string, danger = false) {
+  const i = text.indexOf("? ");
+  return ask(i > 0 ? { title: text.slice(0, i + 1), body: text.slice(i + 2), confirm, danger } : { title: text, confirm, danger });
+}

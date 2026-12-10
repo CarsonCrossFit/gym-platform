@@ -1,4 +1,5 @@
 "use client";
+import { askText } from "@/components/confirm";
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -18,7 +19,7 @@ export function RunButton({ which, label, variant = "outline", confirmText, test
   return (
     <div className="space-y-1.5">
       <Button type="button" variant={variant} disabled={pending} data-testid={testId}
-        onClick={() => { if (confirmText && !confirm(confirmText)) return; start(async () => { setState(await fn()); router.refresh(); }); }}>
+        onClick={async () => { if (confirmText && !(await askText(confirmText, label, which === "disconnect"))) return; start(async () => { setState(await fn()); router.refresh(); }); }}>
         {pending && <Loader2 size={16} className="animate-spin" />}{pending && which === "sync" ? "Sending to Xero…" : label}
       </Button>
       <Result state={state} />

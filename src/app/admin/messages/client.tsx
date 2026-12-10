@@ -44,9 +44,9 @@ export function ThreadHeaderActions({ personId, assigned, status, staff }: { per
 
 type Hit = { id: string; first_name: string; last_name: string; preferred_name: string | null; photo_url: string | null; status: string };
 
-export function NewMessageButton() {
+export function NewMessageButton({ startOpen = false }: { startOpen?: boolean }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
   const t = useRef<ReturnType<typeof setTimeout> | null>(null);

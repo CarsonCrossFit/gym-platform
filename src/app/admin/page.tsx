@@ -7,7 +7,7 @@ import { Funnel } from "@/components/report-charts";
 import { relDays, prettyPhone, fmtDate, money } from "@/lib/utils";
 import { localDate, fmtTime } from "@/lib/time";
 import { programColor } from "@/lib/schedule";
-import { Phone, MessageSquareText, CheckCircle2, Circle, PartyPopper, FileSignature, CreditCard, ChevronRight } from "lucide-react";
+import { Phone, MessageSquareText, CheckCircle2, Circle, PartyPopper, FileSignature, CreditCard, ChevronRight, UserPlus } from "lucide-react";
 
 type Series = { start: string; n: number }[] | null;
 const wk = (d: string) => `Week of ${new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`;
@@ -86,12 +86,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-sm text-muted">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: ctx.settings.contact.timezone || "America/Los_Angeles" })}</p>
-          <h1 className="text-2xl font-bold tracking-tight">Good to see you{sp.welcome ? ", welcome aboard" : ""}.</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Today</h1>
+          <p className="text-muted mt-1">{sp.welcome ? "Welcome aboard. Here's what needs you first." : "What needs you today, then how the gym is doing."}</p>
         </div>
-        <div className="flex gap-2">
-          <ButtonLink href="/admin/people/new" variant="outline">Add person</ButtonLink>
-          <ButtonLink href="/admin/people?risk=red">Members to reach out to</ButtonLink>
-        </div>
+        <ButtonLink href="/admin/people/new"><UserPlus size={16} />Add person</ButtonLink>
       </div>
 
       {nearLimit && usage && (
@@ -101,14 +99,108 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </Notice>
       )}
 
+      {/* 1. what needs doing today */}
+      <div className="grid lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 space-y-6">
+          <Card data-testid="today-tasks">
+            <CardHeader title="My tasks" subtitle="Due today or overdue" action={<Link href="/admin/tasks" className="text-sm font-medium text-brand-strong">See all</Link>} />
+            {(tasks.data ?? []).length === 0 ? (
+              <p className="px-5 pb-5 text-sm text-muted">Nothing due. Nice.</p>
+            ) : (
+              <ul className="px-5 pb-4 space-y-2">
+                {tasks.data!.map((t) => {
+                  const p = t.people as unknown as { first_name: string; last_name: string };
+                  const overdue = t.due_at && new Date(t.due_at) < new Date(new Date().toDateString());
+                  return (
+                    <li key={t.id}>
+                      <Link href={`/admin/people/${t.person_id}?tab=notes`} className="block rounded-lg border border-line px-3 py-2 hover:border-line-strong">
+                        <p className="text-sm font-medium">{t.body}</p>
+                        <p className="text-xs text-muted">{p?.first_name} {p?.last_name} · <span className={overdue ? "text-red-600" : ""}>{overdue ? "Overdue, " : "Due "}{fmtDate(t.due_at)}</span></p>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+          <Card>
+            <CardHeader
+              title="Members to reach out to today"
+              subtitle={`${(atRisk.data ?? []).length} slipping: ${red} red (10+ days or payment issue), ${(atRisk.data ?? []).length - red} yellow (7+ days)`}
+              action={<Link href="/admin/people?risk=yellow,red" className="text-sm font-medium text-brand">See all</Link>}
+            />
+            {(atRisk.data ?? []).length === 0 ? (
+              <Empty title="Everyone is showing up" body="Nobody is yellow or red right now." />
+            ) : (
+              <ul className="divide-y divide-line">
+                {atRisk.data!.map((p) => (
+                  <li key={p.id} className="flex items-center gap-3 px-5 py-3">
+                    <Avatar name={`${p.first_name} ${p.last_name}`} src={p.photo_url} />
+                    <Link href={`/admin/people/${p.id}`} className="flex-1 min-w-0">
+                      <p className="font-medium truncate flex items-center gap-2"><RiskDot risk={p.risk} />{p.first_name} {p.last_name}</p>
+                      <p className="text-sm text-muted">Last visit {relDays(p.last_visit_at).toLowerCase()}{p.status === "past_due" ? " · payment issue" : ""}</p>
+                    </Link>
+                    {p.phone && (
+                      <div className="flex gap-1">
+                        <a href={`sms:${p.phone}`} className="grid h-11 w-11 sm:h-10 sm:w-10 place-items-center rounded-lg border border-line-strong hover:bg-subtle" title={`Text ${prettyPhone(p.phone)}`} aria-label="Text"><MessageSquareText size={17} /></a>
+                        <a href={`tel:${p.phone}`} className="grid h-11 w-11 sm:h-10 sm:w-10 place-items-center rounded-lg border border-line-strong hover:bg-subtle" title={`Call ${prettyPhone(p.phone)}`} aria-label="Call"><Phone size={17} /></a>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+        <div className="space-y-6">
+          <Link href="/admin/billing?view=failed" className="group flex items-start gap-3 rounded-xl border border-line bg-surface p-5 hover:border-line-strong">
+            <div className={`grid h-10 w-10 place-items-center rounded-xl ${(pastDue.count ?? 0) > 0 ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}><CreditCard size={18} /></div>
+            <div className="flex-1">
+              <p className="font-semibold">{(pastDue.count ?? 0) > 0 ? `${pastDue.count} failed payment${pastDue.count === 1 ? "" : "s"}` : "No failed payments"}</p>
+              <p className="text-sm text-muted">{(pastDue.count ?? 0) > 0 ? "Send each one their update-card link in one tap." : "Everyone's card went through."}</p>
+            </div>
+            <ChevronRight size={18} className="text-muted mt-2.5 transition group-hover:translate-x-0.5" />
+          </Link>
+          <Card>
+            <CardHeader title="Today's classes" subtitle={(todays ?? []).length ? `${(todays ?? []).reduce((a, s) => a + s.booked_count, 0)} booked · ${(todays ?? []).reduce((a, s) => a + s.attended_count, 0)} checked in` : undefined}
+              action={<Link href="/admin/schedule" className="text-sm font-medium text-brand">Schedule</Link>} />
+            {(todays ?? []).length === 0 ? <p className="px-5 pb-5 text-sm text-muted">No classes today.</p> : (
+              <ul className="px-3 pb-3 space-y-1">
+                {todays!.map((c) => {
+                  const done = new Date(c.ends_at) < new Date();
+                  return (
+                    <li key={c.id}>
+                      <Link href={`/admin/schedule/session/${c.id}`} className={`group flex items-center gap-3 rounded-lg px-2 min-h-11 hover:bg-subtle ${done ? "text-muted" : ""}`}>
+                        <span className="h-7 w-1 rounded-full" style={{ background: programColor(c.program_key) }} />
+                        <span className="w-[4.5rem] text-sm tabular-nums font-medium whitespace-nowrap">{fmtTime(c.starts_at, tz)}</span>
+                        <span className="flex-1 text-sm truncate">{c.name}</span>
+                        <span className="text-xs tabular-nums text-muted">{done ? `${c.attended_count} came` : `${c.booked_count}/${c.capacity}`}{c.waitlist_count ? ` +${c.waitlist_count}` : ""}</span>
+                        <ChevronRight size={14} className="text-muted opacity-0 group-hover:opacity-100" />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+          <Link href="/admin/people?waiver=needs" className="group flex items-start gap-3 rounded-xl border border-line bg-surface p-5 hover:border-line-strong">
+            <div className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-700"><FileSignature size={18} /></div>
+            <div className="flex-1">
+              <p className="font-semibold">{waiverRows.length ? `${waiverRows.length} need a waiver` : "Every waiver is signed"}</p>
+              <p className="text-sm text-muted">Members whose waiver is missing or out of date can&apos;t book classes until they sign.</p>
+            </div>
+            <ChevronRight size={18} className="text-muted mt-2.5 transition group-hover:translate-x-0.5" />
+          </Link>
+        </div>
+      </div>
+
       {showSetup && (
         <Card className="p-5 overflow-hidden relative">
-          <div className="absolute right-0 top-0 h-full w-1/3 bg-gradient-to-l from-[color-mix(in_oklab,var(--brand)_10%,transparent)] to-transparent pointer-events-none" />
           <div className="flex items-center gap-2 font-semibold"><PartyPopper size={18} className="text-brand" /> Get set up</div>
           <p className="text-sm text-muted mt-0.5">{steps.filter((s) => s.done).length} of {steps.length} done</p>
           <div className="mt-3 grid sm:grid-cols-2 lg:grid-cols-4 gap-2" data-testid="setup-steps">
             {steps.map((s) => (
-              <Link key={s.key} data-step={s.key} data-done={s.done ? "1" : "0"} href={s.href} className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2.5 text-sm hover:border-brand transition">
+              <Link key={s.key} data-step={s.key} data-done={s.done ? "1" : "0"} href={s.href} className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 min-h-11 py-2 text-sm hover:border-brand">
                 {s.done ? <CheckCircle2 size={18} className="text-emerald-600 shrink-0" /> : <Circle size={18} className="text-muted shrink-0" />}
                 <span className={s.done ? "text-muted line-through" : "font-medium"}>{s.label}</span>
               </Link>
@@ -117,6 +209,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </Card>
       )}
 
+      {/* 2. key numbers */}
+      <h2 className="text-lg font-semibold pt-2">How the gym is doing</h2>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <StatCard label="Paying members" value={payingN} href="/admin/reports/memberships" cta="Memberships report" className="col-span-2 lg:col-span-1"
           hint={m ? `${m.paying.change > 0 ? "+" : ""}${m.paying.change} vs 30 days ago` : undefined} tone={m && m.paying.change > 0 ? "up" : m && m.paying.change < 0 ? "down" : undefined}
@@ -190,99 +284,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             )}
           </Card>
         )}
-      </div>
-
-      <div className="grid lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2">
-          <CardHeader
-            title="Members to reach out to today"
-            subtitle={`${(atRisk.data ?? []).length} slipping: ${red} red (10+ days or payment issue), ${(atRisk.data ?? []).length - red} yellow (7+ days)`}
-            action={<Link href="/admin/people?risk=yellow,red" className="text-sm font-medium text-brand">See all</Link>}
-          />
-          {(atRisk.data ?? []).length === 0 ? (
-            <Empty title="Everyone is showing up" body="Nobody is yellow or red right now." />
-          ) : (
-            <ul className="divide-y divide-line">
-              {atRisk.data!.map((p) => (
-                <li key={p.id} className="flex items-center gap-3 px-5 py-3">
-                  <Avatar name={`${p.first_name} ${p.last_name}`} src={p.photo_url} />
-                  <Link href={`/admin/people/${p.id}`} className="flex-1 min-w-0">
-                    <p className="font-medium truncate flex items-center gap-2"><RiskDot risk={p.risk} />{p.first_name} {p.last_name}</p>
-                    <p className="text-xs text-muted">Last visit {relDays(p.last_visit_at).toLowerCase()}{p.status === "past_due" ? " · payment issue" : ""}</p>
-                  </Link>
-                  {p.phone && (
-                    <div className="flex gap-1">
-                      <a href={`sms:${p.phone}`} className="grid h-10 w-10 place-items-center rounded-xl border border-line hover:bg-bg" title={`Text ${prettyPhone(p.phone)}`} aria-label="Text"><MessageSquareText size={17} /></a>
-                      <a href={`tel:${p.phone}`} className="grid h-10 w-10 place-items-center rounded-xl border border-line hover:bg-bg" title={`Call ${prettyPhone(p.phone)}`} aria-label="Call"><Phone size={17} /></a>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
-        <div className="space-y-6">
-          <Card>
-            <CardHeader title="Today's classes" subtitle={(todays ?? []).length ? `${(todays ?? []).reduce((a, s) => a + s.booked_count, 0)} booked · ${(todays ?? []).reduce((a, s) => a + s.attended_count, 0)} checked in` : undefined}
-              action={<Link href="/admin/schedule" className="text-sm font-medium text-brand">Schedule</Link>} />
-            {(todays ?? []).length === 0 ? <p className="px-5 pb-5 text-sm text-muted">No classes today.</p> : (
-              <ul className="px-3 pb-3 space-y-1">
-                {todays!.map((c) => {
-                  const done = new Date(c.ends_at) < new Date();
-                  return (
-                    <li key={c.id}>
-                      <Link href={`/admin/schedule/session/${c.id}`} className={`group flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-bg ${done ? "opacity-60" : ""}`}>
-                        <span className="h-7 w-1 rounded-full" style={{ background: programColor(c.program_key) }} />
-                        <span className="w-[4.5rem] text-sm tabular-nums font-medium whitespace-nowrap">{fmtTime(c.starts_at, tz)}</span>
-                        <span className="flex-1 text-sm truncate">{c.name}</span>
-                        <span className="text-xs tabular-nums text-muted">{done ? `${c.attended_count} came` : `${c.booked_count}/${c.capacity}`}{c.waitlist_count ? ` +${c.waitlist_count}` : ""}</span>
-                        <ChevronRight size={14} className="text-muted opacity-0 group-hover:opacity-100" />
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
-          <Card>
-            <CardHeader title="My tasks" subtitle="Due today or overdue" action={<Link href="/admin/tasks" className="text-sm font-medium text-brand-strong">See all</Link>} />
-            {(tasks.data ?? []).length === 0 ? (
-              <p className="px-5 pb-5 text-sm text-muted">Nothing due. Nice.</p>
-            ) : (
-              <ul className="px-5 pb-4 space-y-2">
-                {tasks.data!.map((t) => {
-                  const p = t.people as unknown as { first_name: string; last_name: string };
-                  const overdue = t.due_at && new Date(t.due_at) < new Date(new Date().toDateString());
-                  return (
-                    <li key={t.id}>
-                      <Link href={`/admin/people/${t.person_id}?tab=notes`} className="block rounded-xl border border-line px-3 py-2 hover:border-brand">
-                        <p className="text-sm font-medium">{t.body}</p>
-                        <p className="text-xs text-muted">{p?.first_name} {p?.last_name} · <span className={overdue ? "text-red-600" : ""}>{overdue ? "Overdue, " : "Due "}{fmtDate(t.due_at)}</span></p>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
-          <Link href="/admin/people?waiver=needs" className="group flex items-start gap-3 rounded-2xl border border-line bg-surface p-5 transition">
-            <div className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-700"><FileSignature size={18} /></div>
-            <div className="flex-1">
-              <p className="font-semibold">{waiverRows.length} need a waiver</p>
-              <p className="text-sm text-muted">Members whose waiver is missing or out of date can&apos;t book classes until they sign.</p>
-            </div>
-            <ChevronRight size={18} className="text-muted mt-2.5 transition group-hover:translate-x-0.5" />
-          </Link>
-          <Link href="/admin/billing?view=failed" className="group flex items-start gap-3 rounded-2xl border border-line bg-surface p-5 transition">
-            <div className={`grid h-10 w-10 place-items-center rounded-xl ${(pastDue.count ?? 0) > 0 ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}><CreditCard size={18} /></div>
-            <div className="flex-1">
-              <p className="font-semibold">{(pastDue.count ?? 0) > 0 ? `${pastDue.count} failed payment${pastDue.count === 1 ? "" : "s"}` : "No failed payments"}</p>
-              <p className="text-sm text-muted">{(pastDue.count ?? 0) > 0 ? "Send each one their update-card link in one tap." : "Everyone's card went through."}</p>
-            </div>
-            <ChevronRight size={18} className="text-muted mt-2.5 transition group-hover:translate-x-0.5" />
-          </Link>
-        </div>
       </div>
     </div>
   );

@@ -16,7 +16,7 @@ import { Target, ExternalLink } from "lucide-react";
 
 export const metadata = { title: "Leads" };
 
-type Sp = { tab?: string; stage?: string; source?: string; owner?: string; q?: string; days?: string };
+type Sp = { tab?: string; stage?: string; source?: string; owner?: string; q?: string; days?: string; new?: string };
 type Wk = { start: string; leads: number; booked: number; intros: number; showed: number; won: number };
 const wk = (d: string) => `Week of ${new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`;
 
@@ -44,7 +44,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       <PageHeader title="Leads" subtitle="Every lead from first hello to joined."
         actions={<>
           <CopyButton value={link} label="Copy intro link" />
-          <AddLeadButton staff={staff} members={(members ?? []).map((m) => ({ id: m.id, name: `${m.first_name} ${m.last_name}` }))} me={ctx.userId} />
+          <AddLeadButton staff={staff} members={(members ?? []).map((m) => ({ id: m.id, name: `${m.first_name} ${m.last_name}` }))} me={ctx.userId} startOpen={sp.new === "1"} />
         </>} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         <StatCard label="New leads" value={sum("leads")} hint="Last 30 days" href="/admin/leads?tab=list&days=30" cta="See the list" spark={spark("leads")} sparkLabel="New leads per week" />

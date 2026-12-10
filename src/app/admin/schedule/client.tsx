@@ -1,4 +1,6 @@
 "use client";
+import { MoreMenu } from "@/components/more-menu";
+import { askText } from "@/components/confirm";
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -8,7 +10,7 @@ import { SubmitButton, Result } from "@/components/form-bits";
 import { parseTimes, hhmmLabel, DAY_SHORT } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { addTemplates, updateTemplate, endTemplate, addOneOff, addClosure, removeClosure, coverSub, saveResource, copyDay } from "./actions";
-import { Plus, CalendarPlus, Ban, Copy, Pencil, Trash2, ChevronDown } from "lucide-react";
+import { Plus, CalendarPlus, Ban, Copy, Pencil, Trash2, ChevronDown, MonitorSmartphone } from "lucide-react";
 
 type R = { error?: string; ok?: string } | null;
 type Coach = { id: string; name: string; first: string };
@@ -44,14 +46,18 @@ function DayPicker({ name = "days", defaults = [1, 2, 3, 4, 5] }: { name?: strin
 }
 
 /* ---------------- Toolbar: add weekly classes / one-off / closure / copy day ---------------- */
-export function ScheduleToolbar({ programs, coaches, isAdmin, today }: { programs: Program[]; coaches: Coach[]; isAdmin: boolean; today: string }) {
-  const [open, setOpen] = useState<null | "add" | "oneoff" | "close" | "copy">(null);
+export function ScheduleToolbar({ programs, coaches, isAdmin, today, startOpen = false }: { programs: Program[]; coaches: Coach[]; isAdmin: boolean; today: string; startOpen?: boolean }) {
+  const [open, setOpen] = useState<null | "add" | "oneoff" | "close" | "copy">(startOpen ? (isAdmin ? "add" : "oneoff") : null);
   return (
     <>
-      {isAdmin && <Button onClick={() => setOpen("add")}><Plus size={16} />Add weekly classes</Button>}
-      <Button variant="outline" onClick={() => setOpen("oneoff")}><CalendarPlus size={16} />One-off class</Button>
-      {isAdmin && <Button variant="outline" onClick={() => setOpen("copy")}><Copy size={16} />Copy a day</Button>}
-      {isAdmin && <Button variant="outline" onClick={() => setOpen("close")}><Ban size={16} />Close a day</Button>}
+      {isAdmin ? <Button onClick={() => setOpen("add")}><Plus size={16} />Add weekly classes</Button>
+        : <Button onClick={() => setOpen("oneoff")}><CalendarPlus size={16} />One-off class</Button>}
+      <MoreMenu items={[
+        { label: "One-off class", icon: <CalendarPlus size={18} />, onSelect: () => setOpen("oneoff"), hidden: !isAdmin },
+        { label: "Copy a day", icon: <Copy size={18} />, onSelect: () => setOpen("copy"), hidden: !isAdmin },
+        { label: "Close a day", icon: <Ban size={18} />, onSelect: () => setOpen("close"), hidden: !isAdmin },
+        { label: "Open kiosk", icon: <MonitorSmartphone size={18} />, href: "/kiosk" },
+      ]} />
       <Dialog open={open === "add"} onClose={() => setOpen(null)} title="Add weekly classes" wide><AddWeekly programs={programs} coaches={coaches} today={today} /></Dialog>
       <Dialog open={open === "oneoff"} onClose={() => setOpen(null)} title="Add a one-off class" wide><OneOff programs={programs} coaches={coaches} today={today} /></Dialog>
       <Dialog open={open === "close"} onClose={() => setOpen(null)} title="Close the gym for a day"><Closure today={today} /></Dialog>
@@ -206,7 +212,7 @@ export function TemplateRow({ t, color, program, coachLabel, coaches, isAdmin }:
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <SubmitButton>Save</SubmitButton>
             <Button type="button" variant="ghost" className="text-red-700" disabled={pending}
-              onClick={() => { if (confirm("Remove this weekly class? Upcoming dates come off the schedule and anyone booked gets a message.")) start(async () => { setRes(await endTemplate(t.id)); setOpen(false); }); }}>
+              onClick={async () => { if (await askText("Remove this weekly class? Upcoming dates come off the schedule and anyone booked gets a message.", "Remove class", true)) start(async () => { setRes(await endTemplate(t.id)); setOpen(false); }); }}>
               <Trash2 size={14} />Remove weekly class
             </Button>
           </div>

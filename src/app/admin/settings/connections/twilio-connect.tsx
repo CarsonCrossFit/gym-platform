@@ -1,4 +1,5 @@
 "use client";
+import { askText } from "@/components/confirm";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -19,7 +20,7 @@ export function TwilioConnect({ connected, label, owner }: { connected: boolean;
       <div className="space-y-2" data-testid="twilio-connect" data-state="connected">
         <p>Texts go from <b className="text-ink">{label ?? "your Twilio account"}</b>. Replies come straight into Messages.</p>
         <Button type="button" variant="outline" size="sm" disabled={pending} data-testid="twilio-disconnect"
-          onClick={() => { if (confirm("Disconnect texting? Texts are saved as \"not sent\" until you connect again.")) start(async () => { setState(await disconnectTwilioAction()); router.refresh(); }); }}>
+          onClick={async () => { if (await askText("Disconnect texting? Texts are saved as \"not sent\" until you connect again.", "Disconnect texting", true)) start(async () => { setState(await disconnectTwilioAction()); router.refresh(); }); }}>
           {pending && <Loader2 size={14} className="animate-spin" />}Disconnect
         </Button>
         <Result state={state} />

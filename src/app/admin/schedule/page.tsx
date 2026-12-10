@@ -1,17 +1,17 @@
 import Link from "next/link";
 import { requireContext, DESK } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
-import { PageHeader, Card, Tabs, Badge, Empty, ButtonLink } from "@/components/ui";
+import { PageHeader, Card, Tabs, Badge, Empty } from "@/components/ui";
 import { StatCard, type SparkPoint } from "@/components/stat-card";
 import { ensureSessions, sessionsBetween, getCoaches, coachNames, programColor, todayFor, tzOf, programName, type Session } from "@/lib/schedule";
 import { addDays, weekStart, fmtYmd, fmtTime, DAY_SHORT, hhmmLabel, fmtDay } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { ScheduleToolbar, TemplateRow, ResourceEditor, SubRequestRow, RemoveClosure } from "./client";
-import { CalendarDays, ChevronLeft, ChevronRight, Ban, Users, MonitorSmartphone } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Ban, Users } from "lucide-react";
 
 export const metadata = { title: "Schedule" };
 
-type Sp = { tab?: string; w?: string; view?: string };
+type Sp = { tab?: string; w?: string; view?: string; new?: string };
 type Wk = { start: string; booked: number; attended: number; no_show: number; late: number; capacity: number };
 
 export default async function SchedulePage({ searchParams }: { searchParams: Promise<Sp> }) {
@@ -27,8 +27,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
     <div>
       <PageHeader title="Schedule" subtitle="Weekly classes, bookings, waitlists and appointments."
         actions={<>
-          <ButtonLink href="/kiosk" variant="outline"><MonitorSmartphone size={16} />Open kiosk</ButtonLink>
-          <ScheduleToolbar programs={programs} coaches={coaches} isAdmin={isAdmin} today={todayFor(ctx)} />
+          <ScheduleToolbar programs={programs} coaches={coaches} isAdmin={isAdmin} today={todayFor(ctx)} startOpen={sp.new === "1"} />
         </>} />
       <Tabs base="/admin/schedule" active={tab} tabs={[
         { key: "week", label: "Week" },

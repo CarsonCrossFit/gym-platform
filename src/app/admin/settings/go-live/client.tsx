@@ -1,4 +1,5 @@
 "use client";
+import { askText } from "@/components/confirm";
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy, Loader2 } from "lucide-react";
@@ -19,8 +20,8 @@ export function Run({ action, label, busyLabel, variant = "outline", size, confi
   return (
     <div className={cn("space-y-1.5", className)}>
       <Button type="button" variant={variant} size={size} disabled={pending} data-testid={testId}
-        onClick={() => {
-          if (confirmText && !confirm(confirmText)) return;
+        onClick={async () => {
+          if (confirmText && !(await askText(confirmText, label, variant === "danger"))) return;
           start(async () => {
             const r = await action();
             if (r?.url) { if (r.url.startsWith("http")) { window.location.href = r.url; return; } router.push(r.url); }

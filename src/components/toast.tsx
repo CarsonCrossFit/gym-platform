@@ -37,8 +37,8 @@ function dismiss(id: number) {
 }
 
 function Toaster() {
-  const [list, setList] = useState<Toast[]>(items);
-  useEffect(() => { push = setList; setList(items); return () => { push = null; }; }, []);
+  const [list, setList] = useState<Toast[]>(() => items);
+  useEffect(() => { push = setList; return () => { push = null; }; }, []);
   return (
     <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 pb-[max(1rem,calc(env(safe-area-inset-bottom)+4.5rem))] sm:pb-6">
       {list.map((t) => (
