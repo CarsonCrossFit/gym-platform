@@ -4,7 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard, Users, Target, CalendarDays, CreditCard, MessageSquare, Megaphone, ShoppingBag,
-  IdCard, BarChart3, Settings, Menu, X, Search, LogOut, Smartphone, Dumbbell, ScanLine, ListChecks, LifeBuoy } from "lucide-react";
+  IdCard, BarChart3, Settings, Menu, X, Search, LogOut, Smartphone, Dumbbell, ScanLine, ListChecks, LifeBuoy, Lock, Building2, ArrowLeftRight } from "lucide-react";
+import { switchGym } from "@/lib/account-actions";
 import { cn } from "@/lib/utils";
 import { Logo } from "./theme";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -29,9 +30,18 @@ const NAV: { href: string; label: string; icon: typeof Users; roles: Role[] }[] 
   { href: "/admin/help", label: "Help", icon: LifeBuoy, roles: ["owner", "manager", "front_desk"] },
 ];
 
-type Props = { gymName: string; logo?: string | null; role: Role; userName: string; children: React.ReactNode };
+type Props = {
+  gymName: string; logo?: string | null; role: Role; userName: string; children: React.ReactNode;
+  /** nav sections the gym's plan doesn't include (still open: they show an upgrade card) */
+  locked?: string[];
+  platformAdmin?: boolean;
+  gyms?: { id: string; name: string }[];
+  gymId?: string;
+  /** trial / support / payment banners, shown above every page */
+  banner?: React.ReactNode;
+};
 
-export function AdminShell({ gymName, logo, role, userName, children }: Props) {
+export function AdminShell({ gymName, logo, role, userName, children, locked = [], platformAdmin, gyms = [], gymId, banner }: Props) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
@@ -51,6 +61,7 @@ export function AdminShell({ gymName, logo, role, userName, children }: Props) {
         >
           <Icon size={18} className={cn(isActive(href) && "text-brand")} />
           {label}
+          {locked.includes(href) && <Lock size={13} className="ml-auto text-white/40" aria-label="Not in your plan" />}
         </Link>
       ))}
       <div className="my-3 border-t border-white/10" />
@@ -60,6 +71,11 @@ export function AdminShell({ gymName, logo, role, userName, children }: Props) {
       <Link href="/app" className="flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-white/65 hover:text-white hover:bg-white/5">
         <Smartphone size={18} /> Member app
       </Link>
+      {platformAdmin && (
+        <Link href="/platform" className="flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-white/65 hover:text-white hover:bg-white/5" data-testid="nav-platform">
+          <Building2 size={18} /> Owner console
+        </Link>
+      )}
       {role !== "coach" && (
         <Link href="/kiosk" className="flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium text-white/65 hover:text-white hover:bg-white/5">
           <ScanLine size={18} /> Check-in kiosk
@@ -76,6 +92,7 @@ export function AdminShell({ gymName, logo, role, userName, children }: Props) {
           <Logo name={gymName} logo={logo} size={34} />
           <span className="font-bold text-white truncate">{gymName}</span>
         </div>
+        {gyms.length > 1 && <GymSwitcher gyms={gyms} gymId={gymId} />}
         <div className="flex-1 overflow-y-auto">{nav}</div>
         <UserBox name={userName} role={role} />
       </aside>
@@ -91,6 +108,7 @@ export function AdminShell({ gymName, logo, role, userName, children }: Props) {
               </div>
               <button onClick={() => setOpen(false)} className="text-white/70 p-2 -mr-2" aria-label="Close menu"><X size={20} /></button>
             </div>
+            {gyms.length > 1 && <GymSwitcher gyms={gyms} gymId={gymId} />}
             <div className="flex-1 overflow-y-auto">{nav}</div>
             <UserBox name={userName} role={role} />
           </div>
@@ -104,7 +122,7 @@ export function AdminShell({ gymName, logo, role, userName, children }: Props) {
           <GlobalSearch />
         </div>
       </header>
-      <main className="px-4 lg:px-8 py-5 lg:py-7 max-w-[1400px]"><CrumbProvider><Breadcrumbs className="mb-3" />{children}</CrumbProvider></main>
+      <main className="px-4 lg:px-8 py-5 lg:py-7 max-w-[1400px]"><CrumbProvider>{banner}<Breadcrumbs className="mb-3" />{children}</CrumbProvider></main>
     </div>
   );
 }
@@ -219,5 +237,19 @@ function GlobalSearch() {
         </div>
       )}
     </div>
+  );
+}
+
+function GymSwitcher({ gyms, gymId }: { gyms: { id: string; name: string }[]; gymId?: string }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <label className="mx-6 -mt-3 mb-5 flex items-center gap-2 text-xs text-white/60">
+      <ArrowLeftRight size={14} className="shrink-0" />
+      <span className="sr-only">Switch gym</span>
+      <select aria-label="Switch gym" disabled={busy} value={gymId} onChange={async (e) => { setBusy(true); await switchGym(e.target.value); }}
+        className="flex-1 min-w-0 h-8 rounded-lg bg-white/10 text-white px-2 text-xs border-0">
+        {gyms.map((g) => <option key={g.id} value={g.id} className="text-ink">{g.name}</option>)}
+      </select>
+    </label>
   );
 }

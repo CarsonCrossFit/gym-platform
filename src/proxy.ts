@@ -3,6 +3,10 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Keeps the Supabase sign-in session fresh on every request.
 export async function proxy(request: NextRequest) {
+  // A support visit is look-only: no API call that changes anything (server actions are stopped in requireContext).
+  if (request.cookies.get("support_gym") && request.nextUrl.pathname.startsWith("/api/") && !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+    return NextResponse.json({ error: "Support mode is read-only." }, { status: 403 });
+  }
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

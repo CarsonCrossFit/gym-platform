@@ -1,0 +1,81 @@
+import { notFound } from "next/navigation";
+import { supabaseServer } from "@/lib/supabase/server";
+import { Card, CardHeader, Badge, PageHeader } from "@/components/ui";
+import { SetCrumb } from "@/components/breadcrumbs";
+import { money, relDays, fmtDate, fmtDateTime, cn } from "@/lib/utils";
+import { gymHealth, type PlatformGym } from "@/lib/platform-health";
+import { FEATURES, STATUS_LABEL } from "@/lib/plan";
+import { CheckCircle2, Circle } from "lucide-react";
+import { PlanStatus, FlagRow, NoteBox, SupportButton } from "./client";
+
+export const dynamic = "force-dynamic";
+
+export default async function PlatformGym({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const supabase = await supabaseServer();
+  const { data: { user } } = await supabase.auth.getUser();
+  const [{ data: all }, { data: plans }, { data: setup }, { data: log }, { data: mine }] = await Promise.all([
+    supabase.rpc("platform_gyms"),
+    supabase.from("platform_plans").select("key, name, features, sort").order("sort"),
+    supabase.rpc("gym_setup_progress", { p_gym: id }),
+    supabase.from("platform_audit").select("at, action, actor_email, detail").eq("gym_id", id).order("at", { ascending: false }).limit(20),
+    supabase.from("gym_users").select("role").eq("gym_id", id).eq("user_id", user?.id ?? "").maybeSingle(),
+  ]);
+  const g = ((all ?? []) as PlatformGym[]).find((x) => x.id === id);
+  if (!g) notFound();
+  const h = gymHealth(g);
+  const plan = (plans ?? []).find((p) => p.key === g.plan_key);
+  const items = (setup ?? []) as { key: string; label: string; done: boolean }[];
+
+  return (
+    <div className="space-y-5">
+      <SetCrumb id={id} label={g.name} />
+      <PageHeader title={g.name} subtitle={<>{g.owner_email ?? "No owner email"} · joined {fmtDate(g.created_at)} · /g/{g.slug}</>} />
+
+      <div className="grid lg:grid-cols-4 gap-3">
+        <Card className="p-4"><p className="text-xs uppercase text-muted font-medium">Plan</p><p className="text-xl font-semibold mt-1">{g.plan_name}</p><Badge tone={g.status === "active" || g.status === "comped" ? "green" : g.status === "trial" ? "blue" : "red"}>{STATUS_LABEL[g.status]}</Badge>{g.status === "trial" && g.trial_ends_at && <p className="text-xs text-muted mt-1">Trial ends {fmtDate(g.trial_ends_at)}</p>}</Card>
+        <Card className="p-4"><p className="text-xs uppercase text-muted font-medium">Pays you</p><p className="text-xl font-semibold mt-1">{g.mrr_cents ? `${money(g.mrr_cents)}/mo` : "Nothing yet"}</p><p className="text-xs text-muted">{g.billing_interval === "year" ? "Billed yearly" : "Billed monthly"}</p></Card>
+        <Card className="p-4"><p className="text-xs uppercase text-muted font-medium">Active members</p><p className="text-xl font-semibold mt-1">{g.active_members}{g.member_limit && g.status !== "comped" ? ` of ${g.member_limit}` : ""}</p><p className="text-xs text-muted">{g.checkins_14} check-ins in 2 weeks (before: {g.checkins_prev_14})</p></Card>
+        <Card className="p-4" data-testid="gym-health" data-label={h.label}><p className="text-xs uppercase text-muted font-medium">Health</p><p className={cn("text-xl font-semibold mt-1", h.label === "Healthy" ? "text-emerald-700" : h.label === "Watch" ? "text-amber-700" : "text-red-700")}>{h.label} <span className="text-sm text-muted font-normal">{h.score}/100</span></p><p className="text-xs text-muted">Staff last signed in: {relDays(g.last_staff_login)}</p></Card>
+      </div>
+      {h.reasons.length > 0 && <p className="text-sm text-muted">Why: {h.reasons.join(" · ")}</p>}
+
+      <div className="grid lg:grid-cols-[1fr_380px] gap-5 items-start">
+        <div className="space-y-5">
+          <Card>
+            <CardHeader title="Plan and status" subtitle="Changes here take effect right away. Card billing for the software comes in a later step." />
+            <div className="px-5 pb-5"><PlanStatus gym={id} plan={g.plan_key} interval={g.billing_interval} status={g.status} plans={(plans ?? []).map((p) => ({ key: p.key, name: p.name }))} /></div>
+          </Card>
+          <Card>
+            <CardHeader title="Feature switches" subtitle="Turn one feature on or off for this gym only, whatever their plan says." />
+            <ul className="divide-y divide-line">
+              {FEATURES.map((f) => (
+                <FlagRow key={f.key} gym={id} feature={f.key} label={f.label} inPlan={g.status === "comped" || !!plan?.features.includes(f.key)} flag={g.flags?.[f.key]} />
+              ))}
+            </ul>
+          </Card>
+        </div>
+        <div className="space-y-5">
+          <Card className="p-5 space-y-3">
+            <h3 className="font-semibold">Support</h3>
+            <SupportButton gym={id} open={g.support_open} own={!!mine} />
+          </Card>
+          <Card>
+            <CardHeader title="Getting started" subtitle={`${g.setup_done} of ${g.setup_total} done`} />
+            <ul className="px-5 pb-4 space-y-1.5" data-testid="gym-setup">
+              {items.map((i) => <li key={i.key} className="flex gap-2 text-sm">{i.done ? <CheckCircle2 size={18} className="text-emerald-600 shrink-0" /> : <Circle size={18} className="text-muted shrink-0" />}<span className={i.done ? "text-muted" : ""}>{i.label}</span></li>)}
+            </ul>
+          </Card>
+          <Card className="p-5 space-y-2"><h3 className="font-semibold">Note</h3><NoteBox gym={id} note={g.note ?? ""} /></Card>
+          <Card>
+            <CardHeader title="Activity" />
+            <ul className="divide-y divide-line text-sm">
+              {(log ?? []).map((l, i) => <li key={i} className="px-5 py-2.5 flex justify-between gap-2"><span>{l.action.replaceAll("_", " ")}{l.detail?.to ? ` → ${String(l.detail.to)}` : ""}</span><span className="text-muted whitespace-nowrap">{fmtDateTime(l.at)}</span></li>)}
+              {!log?.length && <li className="px-5 py-3 text-muted">Nothing yet.</li>}
+            </ul>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

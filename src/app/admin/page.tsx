@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireContext, DESK } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
-import { Card, CardHeader, Avatar, RiskDot, ButtonLink, Empty } from "@/components/ui";
+import { Card, CardHeader, Avatar, RiskDot, ButtonLink, Empty, Notice } from "@/components/ui";
 import { StatCard, type SparkPoint } from "@/components/stat-card";
 import { Funnel } from "@/components/report-charts";
 import { relDays, prettyPhone, fmtDate, money } from "@/lib/utils";
@@ -40,7 +40,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const d30 = new Date(Date.now() - 30 * 86400000).toISOString();
 
   const isAdmin = ctx.role === "owner" || ctx.role === "manager";
-  const [metricsRes, leads, atRisk, waivers, tasks, sample, staffCount, imports, visits30, series, pastDue] = await Promise.all([
+  const [metricsRes, leads, atRisk, waivers, tasks, sample, staffCount, imports, visits30, series, pastDue, setupRes, usageRes] = await Promise.all([
     supabase.rpc("owner_metrics", { p_gym: g }),
     supabase.from("people").select("id", { count: "exact", head: true }).eq("gym_id", g).eq("status", "lead").is("archived_at", null),
     supabase.from("people").select("id, first_name, last_name, phone, risk, last_visit_at, photo_url, status").eq("gym_id", g).in("risk", ["yellow", "red"]).in("status", ["active", "past_due", "trial"]).is("archived_at", null).order("last_visit_at", { ascending: true }).limit(8),
@@ -52,6 +52,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     supabase.from("check_ins").select("id", { count: "exact", head: true }).eq("gym_id", g).gte("checked_in_at", d30),
     supabase.rpc("dashboard_series", { p_gym: g }),
     supabase.from("memberships").select("id", { count: "exact", head: true }).eq("gym_id", g).eq("status", "past_due"),
+    supabase.rpc("gym_setup_progress", { p_gym: g }),
+    ctx.role === "owner" ? supabase.rpc("gym_plan_usage", { p_gym: g }) : Promise.resolve({ data: null }),
   ]);
   const tz = ctx.settings.contact.timezone || "America/Los_Angeles";
   await supabase.rpc("generate_sessions", { p_gym: g });
@@ -65,13 +67,18 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const waiverRows = (waivers.data ?? []).filter((w) => !((w.people as unknown as { tags: string[] }).tags ?? []).includes("staff"));
   const red = (atRisk.data ?? []).filter((p) => p.risk === "red").length;
 
+  // the same "Getting started" list the owner console sees for every gym, plus clearing the sample data
+  const setup = ((setupRes.data ?? []) as { key: string; label: string; href: string; done: boolean }[]);
   const steps = [
-    { done: !!ctx.settings.brand.logo_url || ctx.settings.brand.accent_color !== "#E4572E", label: "Add your logo and brand color", href: "/admin/settings" },
-    { done: (staffCount.count ?? 0) > 1, label: "Invite your manager and coaches", href: "/admin/staff" },
-    { done: true, label: "Review your waiver wording", href: "/admin/settings/waivers" },
-    { done: (imports.count ?? 0) > 0, label: "Import members from Kilo", href: "/admin/settings/import" },
-    { done: (sample.count ?? 0) === 0, label: "Wipe the sample data before going live", href: "/admin/settings/sample-data" },
+    ...(setup.length ? setup : [
+      { key: "brand", done: !!ctx.settings.brand.logo_url || ctx.settings.brand.accent_color !== "#E4572E", label: "Add your logo and brand color", href: "/admin/settings" },
+      { key: "staff", done: (staffCount.count ?? 0) > 1, label: "Invite your manager and coaches", href: "/admin/staff" },
+      { key: "members", done: (imports.count ?? 0) > 0, label: "Add or import your members", href: "/admin/settings/import" },
+    ]),
+    { key: "sample", done: (sample.count ?? 0) === 0, label: "Wipe the sample data before going live", href: "/admin/settings/sample-data" },
   ];
+  const usage = usageRes.data as { active_members: number; member_limit: number | null; plan_name: string } | null;
+  const nearLimit = usage?.member_limit ? usage.active_members >= Math.floor(usage.member_limit * 0.9) : false;
   const showSetup = sp.welcome === "1" || steps.some((s) => !s.done);
 
   return (
@@ -87,14 +94,21 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
       </div>
 
+      {nearLimit && usage && (
+        <Notice tone={usage.active_members >= (usage.member_limit ?? 0) ? "red" : "yellow"} title={`${usage.active_members} of ${usage.member_limit} active members on the ${usage.plan_name} plan`}
+          action={<ButtonLink href="/admin/settings/plan" size="sm" variant="outline">See plans</ButtonLink>}>
+          Nobody gets locked out: members keep booking and paying. A bigger plan gives you room to grow.
+        </Notice>
+      )}
+
       {showSetup && (
         <Card className="p-5 overflow-hidden relative">
           <div className="absolute right-0 top-0 h-full w-1/3 bg-gradient-to-l from-[color-mix(in_oklab,var(--brand)_10%,transparent)] to-transparent pointer-events-none" />
           <div className="flex items-center gap-2 font-semibold"><PartyPopper size={18} className="text-brand" /> Get set up</div>
           <p className="text-sm text-muted mt-0.5">{steps.filter((s) => s.done).length} of {steps.length} done</p>
-          <div className="mt-3 grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
+          <div className="mt-3 grid sm:grid-cols-2 lg:grid-cols-4 gap-2" data-testid="setup-steps">
             {steps.map((s) => (
-              <Link key={s.label} href={s.href} className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2.5 text-sm hover:border-brand transition">
+              <Link key={s.key} data-step={s.key} data-done={s.done ? "1" : "0"} href={s.href} className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2.5 text-sm hover:border-brand transition">
                 {s.done ? <CheckCircle2 size={18} className="text-emerald-600 shrink-0" /> : <Circle size={18} className="text-muted shrink-0" />}
                 <span className={s.done ? "text-muted line-through" : "font-medium"}>{s.label}</span>
               </Link>

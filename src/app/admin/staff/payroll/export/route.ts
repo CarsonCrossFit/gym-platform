@@ -1,11 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getContext } from "@/lib/context";
+import { has } from "@/lib/plan";
 import { supabaseServer } from "@/lib/supabase/server";
 import { payrollCSV, type PaySummary } from "@/lib/payroll";
 
 export async function GET(req: NextRequest) {
   const ctx = await getContext();
   if (!ctx || !["owner", "manager"].includes(ctx.role)) return new NextResponse("Only the owner or a manager can export payroll.", { status: 403 });
+  if (!has(ctx.account, "payroll")) return new NextResponse("Payroll export isn't part of your plan.", { status: 403 });
   const sp = new URL(req.url).searchParams;
   const day = sp.get("day") ?? new Date().toISOString().slice(0, 10);
   const format = sp.get("format") ?? "simple";

@@ -1,0 +1,94 @@
+"use client";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
+import { Button, Select, Textarea } from "@/components/ui";
+import { Result } from "@/components/form-bits";
+import { setGymPlan, setGymStatus, extendTrial, setGymFlag, saveGymNote, openSupport } from "@/lib/platform-actions";
+import { STATUS_LABEL } from "@/lib/plan";
+
+type R = { ok?: string; error?: string; url?: string } | null;
+
+function useRun() {
+  const [pending, start] = useTransition();
+  const [state, setState] = useState<R>(null);
+  const router = useRouter();
+  const run = (fn: () => Promise<R>) => start(async () => { const r = await fn(); setState(r); router.refresh(); });
+  return { pending, state, run };
+}
+
+export function PlanStatus({ gym, plan, interval, status, plans }: { gym: string; plan: string; interval: "month" | "year"; status: string; plans: { key: string; name: string }[] }) {
+  const [p, setP] = useState(plan);
+  const [iv, setIv] = useState(interval);
+  const [st, setSt] = useState(status);
+  const a = useRun();
+  const b = useRun();
+  return (
+    <div className="grid sm:grid-cols-2 gap-5">
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Plan</p>
+        <div className="flex gap-2">
+          <Select value={p} onChange={(e) => setP(e.target.value)} aria-label="Plan">{plans.map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}</Select>
+          <Select value={iv} onChange={(e) => setIv(e.target.value as "month" | "year")} aria-label="Billing">{[["month", "Monthly"], ["year", "Yearly"]].map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+        </div>
+        <Button type="button" size="sm" variant="outline" disabled={a.pending || (p === plan && iv === interval)} onClick={() => a.run(() => setGymPlan(gym, p, iv))} data-testid="save-plan">{a.pending && <Loader2 size={14} className="animate-spin" />}Save plan</Button>
+        <Result state={a.state} />
+      </div>
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Account status</p>
+        <Select value={st} onChange={(e) => setSt(e.target.value)} aria-label="Account status">{Object.entries(STATUS_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="outline" disabled={b.pending || st === status} onClick={() => b.run(() => setGymStatus(gym, st))} data-testid="save-status">Save status</Button>
+          {status !== "comped" && <>
+            <Button type="button" size="sm" variant="secondary" disabled={b.pending} onClick={() => b.run(() => extendTrial(gym, 7))} data-testid="extend-7">Trial +7 days</Button>
+            <Button type="button" size="sm" variant="secondary" disabled={b.pending} onClick={() => b.run(() => extendTrial(gym, 14))}>+14 days</Button>
+          </>}
+        </div>
+        <Result state={b.state} />
+      </div>
+    </div>
+  );
+}
+
+export function FlagRow({ gym, feature, label, inPlan, flag }: { gym: string; feature: string; label: string; inPlan: boolean; flag: boolean | undefined }) {
+  const r = useRun();
+  const value = flag === undefined ? "plan" : flag ? "on" : "off";
+  const effective = flag === undefined ? inPlan : flag;
+  return (
+    <li className="flex items-center gap-3 px-5 py-2.5" data-flag={feature} data-effective={effective ? "1" : "0"}>
+      <span className="flex-1 min-w-0 text-sm">{label}</span>
+      <span className={effective ? "text-xs font-semibold text-emerald-700" : "text-xs text-muted"}>{effective ? "On" : "Off"}</span>
+      <Select className="h-9 w-40 text-sm" value={value} disabled={r.pending} aria-label={`${label} switch`} onChange={(e) => r.run(() => setGymFlag(gym, feature, e.target.value as "on" | "off" | "plan"))}>
+        <option value="plan">As plan ({inPlan ? "on" : "off"})</option>
+        <option value="on">Always on</option>
+        <option value="off">Always off</option>
+      </Select>
+      {r.state?.error && <span className="text-xs text-red-600">{r.state.error}</span>}
+    </li>
+  );
+}
+
+export function NoteBox({ gym, note }: { gym: string; note: string }) {
+  const [v, setV] = useState(note);
+  const r = useRun();
+  return (
+    <div className="space-y-2">
+      <Textarea rows={3} value={v} onChange={(e) => setV(e.target.value)} maxLength={2000} placeholder="Private note about this gym (only the platform team sees it)" aria-label="Note" />
+      <Button type="button" size="sm" variant="outline" disabled={r.pending || v === note} onClick={() => r.run(() => saveGymNote(gym, v))}>Save note</Button>
+      <Result state={r.state} />
+    </div>
+  );
+}
+
+export function SupportButton({ gym, open, own }: { gym: string; open: boolean; own: boolean }) {
+  const r = useRun();
+  return (
+    <div className="space-y-1.5">
+      <Button type="button" variant={open || own ? "primary" : "outline"} disabled={r.pending || (!open && !own)} onClick={() => r.run(() => openSupport(gym))} data-testid="open-support">
+        {r.pending && <Loader2 size={14} className="animate-spin" />}{own ? "Open this gym" : "Open support view (look-only)"}
+      </Button>
+      {!open && !own && <p className="text-xs text-muted">The owner has to allow it first, in their Settings &gt; Plan &amp; billing.</p>}
+      <Result state={r.state} />
+    </div>
+  );
+}

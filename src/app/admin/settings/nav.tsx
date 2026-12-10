@@ -16,7 +16,7 @@ export function SettingsNav({ isOwner }: { isOwner: boolean }) {
     { href: "/admin/settings/xero", label: "Xero" },
     { href: "/admin/settings/website", label: "Website & widgets" },
     { href: "/admin/settings/status", label: "Status" },
-    ...(isOwner ? [{ href: "/admin/settings/sample-data", label: "Sample data" }, { href: "/admin/settings/audit", label: "Audit log" }] : []),
+    ...(isOwner ? [{ href: "/admin/settings/plan", label: "Plan & billing" }, { href: "/admin/settings/sample-data", label: "Sample data" }, { href: "/admin/settings/audit", label: "Audit log" }] : []),
   ];
   return (
     <nav className="flex lg:flex-col gap-1 overflow-x-auto -mx-1 px-1 lg:mx-0 lg:px-0">

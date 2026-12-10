@@ -337,6 +337,11 @@ export async function syncAllXero() {
     if (c.status !== "connected") continue;
     const { data: st } = await admin.from("gym_settings").select("rules").eq("gym_id", c.gym_id).single();
     if ((st?.rules as Record<string, unknown> | null)?.xero_auto_sync === false) continue;
+    // only gyms whose software plan includes Xero (the platform owner's gym always does)
+    const { data: acc } = await admin.from("gym_accounts").select("status, flags, platform_plans(features)").eq("gym_id", c.gym_id).maybeSingle();
+    const feats = (acc?.platform_plans as unknown as { features: string[] } | null)?.features ?? [];
+    const flag = (acc?.flags as Record<string, boolean> | null)?.xero;
+    if (acc && acc.status !== "comped" && flag !== true && (flag === false || !feats.includes("xero"))) continue;
     try {
       const r = await syncGym(c.gym_id);
       gyms++; sent += r.sent + r.updated; failed += r.failed;

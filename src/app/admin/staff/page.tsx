@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireContext, ADMIN } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
+import { PlanGate } from "@/components/plan-gate";
 import { Card, CardHeader, PageHeader, Avatar, Badge, Tabs, Notice, Empty } from "@/components/ui";
 import { ROLE_LABEL, type Role } from "@/lib/types";
 import { money } from "@/lib/utils";
@@ -36,7 +37,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
       <div className="mt-5">
         {tab === "team" && <Team ctx={ctx} people={people} today={today} />}
         {tab === "hours" && <Hours gymId={ctx.gymId} people={people} today={today} tz={tz} />}
-        {tab === "payroll" && <Payroll gymId={ctx.gymId} day={sp.day && /^\d{4}-\d{2}-\d{2}$/.test(sp.day) ? sp.day : today} today={today} isOwner={ctx.role === "owner"} />}
+        {tab === "payroll" && <PlanGate feature="payroll"><Payroll gymId={ctx.gymId} day={sp.day && /^\d{4}-\d{2}-\d{2}$/.test(sp.day) ? sp.day : today} today={today} isOwner={ctx.role === "owner"} /></PlanGate>}
         {tab === "settings" && <Card><CardHeader title="Pay settings" subtitle="Pay periods, who sees pay, and account codes for exports." /><PaySettingsForm rules={ctx.settings.rules} isOwner={ctx.role === "owner"} /></Card>}
       </div>
     </>
