@@ -48,7 +48,7 @@ async function invite(gymId: string, gymName: string, inviterRole: Role, email: 
 
   const { data: p } = await admin.from("people").select("first_name").eq("id", personId).single();
   const emailed = await sendEmail(email, `You're invited to ${gymName}`,
-    `<p>Hi ${p?.first_name ?? ""},</p><p>${gymName} invited you to the gym app${role === "member" ? "" : ` as ${role.replace("_", " ")}`}. Tap the button to set your password and get started.</p><p><a href="${link}" style="background:#111;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;display:inline-block">Accept invite</a></p><p>This link works once and expires in 24 hours.</p>`);
+    `<p>Hi ${p?.first_name ?? ""},</p><p>${gymName} invited you to the gym app${role === "member" ? "" : ` as ${role.replace("_", " ")}`}. Tap the button to set your password and get started.</p><p><a href="${link}" style="background:#111;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;display:inline-block">Accept invite</a></p><p>This link works once and expires in 24 hours.</p>`, gymId);
   return { link, emailed, name: p?.first_name };
 }
 

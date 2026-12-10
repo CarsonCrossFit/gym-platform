@@ -13,8 +13,10 @@ export function emailConfigured() {
 export async function resendSend(o: { to: string; subject: string; html: string; text?: string; replyTo?: string | null; headers?: Record<string, string>; fromName?: string | null }): Promise<{ ok: boolean; id?: string; error?: string }> {
   const key = process.env.RESEND_API_KEY, from = process.env.EMAIL_FROM;
   if (!key || !from) return { ok: false, error: "email isn't connected yet" };
-  // "Gym Name <hello@domain>" when EMAIL_FROM is just an address
-  const sender = o.fromName && !from.includes("<") ? `${o.fromName.replace(/[<>"]/g, "")} <${from}>` : from;
+  // Every gym sends from the platform's verified address under its OWN name ("Gym Name <hello@domain>"),
+  // with replies going to the gym's email, so members only ever see their gym.
+  const addr = from.match(/<([^>]+)>/)?.[1] ?? from;
+  const sender = o.fromName ? `${o.fromName.replace(/[<>"]/g, "").slice(0, 70)} <${addr}>` : from;
   try {
     const r = await fetch(`${resendBase()}/emails`, {
       method: "POST",
@@ -29,7 +31,21 @@ export async function resendSend(o: { to: string; subject: string; html: string;
   }
 }
 
-/** Sends an email through Resend when RESEND_API_KEY is set. Returns false if email isn't configured yet. */
-export async function sendEmail(to: string, subject: string, html: string) {
-  return (await resendSend({ to, subject, html })).ok;
+/** Sends an email through Resend when RESEND_API_KEY is set, in the gym's name with replies to the gym.
+ *  Returns false if email isn't configured yet. */
+export async function sendEmail(to: string, subject: string, html: string, gymId?: string | null) {
+  const g = gymId ? await gymSender(gymId) : null;
+  return (await resendSend({ to, subject, html, fromName: g?.name ?? null, replyTo: g?.email ?? null })).ok;
+}
+
+/** The name and reply-to address a gym's emails go out with. */
+export async function gymSender(gymId: string): Promise<{ name: string; email: string | null }> {
+  const { supabaseAdmin } = await import("./supabase/server");
+  const admin = supabaseAdmin();
+  const [{ data: g }, { data: s }] = await Promise.all([
+    admin.from("gyms").select("name").eq("id", gymId).maybeSingle(),
+    admin.from("gym_settings").select("brand, contact").eq("gym_id", gymId).maybeSingle(),
+  ]);
+  const email = ((s?.contact ?? {}) as { email?: string }).email?.trim() || null;
+  return { name: ((s?.brand ?? {}) as { name?: string }).name || g?.name || "Your gym", email: email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : null };
 }

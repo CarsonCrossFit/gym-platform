@@ -327,8 +327,8 @@ export async function runDunning(membershipId: string, now = new Date()) {
         const first = a === "notify_failed";
         const subject = first ? `Your payment to ${gymName} didn't go through` : `Reminder: please update your card for ${gymName}`;
         const html = `<p>Hi ${payer?.first_name ?? "there"},</p><p>${first ? `We couldn't charge ${amount} for your membership.` : `Your payment of ${amount} is still outstanding.`} It only takes a minute to fix:</p><p><a href="${link}" style="display:inline-block;padding:12px 18px;background:#111;color:#fff;border-radius:10px;text-decoration:none;font-weight:600">Update my card</a></p><p>Questions? Just reply to this email.</p>`;
-        const emailed = payer?.email ? await sendEmail(payer.email, subject, html) : false;
-        const texted = await sendSms(payer?.phone, `${gymName}: ${first ? "your membership payment didn't go through" : "reminder, your payment is still due"}. Update your card here: ${link} Reply STOP to opt out.`, !!payer?.sms_opt_in);
+        const emailed = payer?.email ? await sendEmail(payer.email, subject, html, m.gym_id) : false;
+        const texted = await sendSms(m.gym_id, payer?.phone, `${gymName}: ${first ? "your membership payment didn't go through" : "reminder, your payment is still due"}. Update your card here: ${link} Reply STOP to opt out.`, !!payer?.sms_opt_in);
         await admin.from("activities").insert({ gym_id: m.gym_id, person_id: m.person_id, kind: "system", body: `${s.label}. Email ${emailed ? "sent" : "not sent (email not connected)"}, text ${texted ? "sent" : "not sent"}.` });
       } else if (a === "desk_task") {
         await admin.from("activities").insert({ gym_id: m.gym_id, person_id: m.person_id, kind: "task", body: `Call about failed payment (${amount}). Offer the update-card link.`, due_at: now.toISOString() });
@@ -521,7 +521,7 @@ export async function cancelMembership(membershipId: string, o: { when: "now" | 
     const { gymName, contactEmail } = await gymRules(admin, m.gym_id);
     const { data: p } = await admin.from("people").select("first_name, last_name").eq("id", m.person_id).single();
     await admin.from("activities").insert({ gym_id: m.gym_id, person_id: m.person_id, kind: "task", body: `Cancelled (${o.reason}${o.comment ? `: ${o.comment}` : ""}). Last day ${effective}. Reach out?`, due_at: new Date().toISOString() });
-    if (contactEmail) await sendEmail(contactEmail, `${p?.first_name} ${p?.last_name} cancelled`, `<p>${p?.first_name} ${p?.last_name} cancelled their ${gymName} membership.</p><p>Reason: ${o.reason}${o.comment ? ` (${o.comment})` : ""}<br/>Last day: ${effective}</p>`);
+    if (contactEmail) await sendEmail(contactEmail, `${p?.first_name} ${p?.last_name} cancelled`, `<p>${p?.first_name} ${p?.last_name} cancelled their ${gymName} membership.</p><p>Reason: ${o.reason}${o.comment ? ` (${o.comment})` : ""}<br/>Last day: ${effective}</p>`, m.gym_id);
   }
   await syncPersonStatus(admin, m.person_id);
   return { effective };

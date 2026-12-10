@@ -36,9 +36,9 @@ export async function deliverPending(gymId?: string) {
     const ch: string[] = n.channels ?? [];
     const users = p.user_id ? [p.user_id] : (parents ?? []).filter((x) => x.household_id === p.household_id).map((x) => x.user_id as string);
     if (ch.includes("push")) for (const u of users) sent += await sendPush(u, { title: n.title, body: n.body, url: n.url ?? "/app" });
-    if (ch.includes("sms") && (await sendSms(p.phone, `${n.title} ${n.body}`, p.sms_opt_in))) sent++;
+    if (ch.includes("sms") && (await sendSms(n.gym_id, p.phone, `${n.title} ${n.body}`, p.sms_opt_in))) sent++;
     if (ch.includes("email") && p.email &&
-        (await sendEmail(p.email, n.title, `<p>${esc(n.body)}</p><p><a href="${url}">Open the app</a></p>`))) sent++;
+        (await sendEmail(p.email, n.title, `<p>${esc(n.body)}</p><p><a href="${url}">Open the app</a></p>`, n.gym_id))) sent++;
   }
   return sent;
 }

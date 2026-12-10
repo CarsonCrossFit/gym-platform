@@ -1,6 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/server";
-import { sendSms } from "./sms";
+import { sendSms, twilioReady } from "./sms";
 import { sendEmail } from "./email";
 import { sendPush } from "./push";
 import { siteUrl } from "./site";
@@ -87,12 +87,12 @@ export async function deliverScheduled(gymId?: string) {
       if (t.channel === "sms") {
         if (!p.phone) { status = "not_sent"; why = "no phone number"; }
         else if (!p.sms_opt_in) { status = "not_sent"; why = "hasn't agreed to texts"; }
-        else if (!process.env.TWILIO_ACCOUNT_SID) { status = "not_sent"; why = "texting isn't connected yet"; }
-        else status = (await sendSms(p.phone, body, true)) ? "sent" : "failed";
+        else if (!(await twilioReady(m.gym_id))) { status = "not_sent"; why = "texting isn't connected yet"; }
+        else status = (await sendSms(m.gym_id, p.phone, body, true)) ? "sent" : "failed";
       } else {
         if (!p.email) { status = "not_sent"; why = "no email"; }
         else if (!process.env.RESEND_API_KEY) { status = "not_sent"; why = "email isn't connected yet"; }
-        else status = (await sendEmail(p.email, renderTemplate(t.subject ?? g.name, vars), emailHtml(body, `${g.name}${g.address ? ` · ${g.address}` : ""}`))) ? "sent" : "failed";
+        else status = (await sendEmail(p.email, renderTemplate(t.subject ?? g.name, vars), emailHtml(body, `${g.name}${g.address ? ` · ${g.address}` : ""}`), m.gym_id)) ? "sent" : "failed";
       }
       if (status === "sent") sent++;
       result[t.channel] = status + (why ? `: ${why}` : "");
@@ -124,8 +124,8 @@ export async function alertNewLead(leadId: string) {
   await sendPush(l.owner_user_id, { title, body, url });
   const { data: gu } = await admin.from("gym_users").select("email, person_id, people(phone, sms_opt_in)").eq("gym_id", l.gym_id).eq("user_id", l.owner_user_id).maybeSingle();
   const staff = gu?.people as unknown as { phone: string | null; sms_opt_in: boolean } | null;
-  if (staff?.phone) await sendSms(staff.phone, `${title}. ${body} ${siteUrl()}${url}`, true);
-  if (gu?.email) await sendEmail(gu.email, title, emailHtml(`${body}\n\nOpen the lead: ${siteUrl()}${url}`));
+  if (staff?.phone) await sendSms(l.gym_id, staff.phone, `${title}. ${body} ${siteUrl()}${url}`, true);
+  if (gu?.email) await sendEmail(gu.email, title, emailHtml(`${body}\n\nOpen the lead: ${siteUrl()}${url}`), l.gym_id);
 }
 
 /** Applies referral rewards queued when a referred friend joined: account credit + a thank-you. */

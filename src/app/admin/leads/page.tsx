@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { twilioReady } from "@/lib/sms";
 import { requireContext, DESK } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { PageHeader, Card, CardHeader, Tabs, Badge, Empty, Input, Select, Button } from "@/components/ui";
@@ -122,7 +123,7 @@ async function Settings({ link, staff }: { link: string; staff: Awaited<ReturnTy
   const key = await leadKey(ctx.gymId);
   const hook = `${siteUrl()}/api/leads/${ctx.gymSlug}?key=${key}`;
   const embed = `<div id="intro-form"></div>\n<script src="${siteUrl()}/embed.js" data-gym="${ctx.gymSlug}" data-target="intro-form" async></script>`;
-  const texting = !!process.env.TWILIO_ACCOUNT_SID, email = !!process.env.RESEND_API_KEY;
+  const texting = await twilioReady(ctx.gymId), email = !!process.env.RESEND_API_KEY;
   return (
     <div className="grid lg:grid-cols-2 gap-6 items-start">
       <div className="space-y-6">

@@ -7,10 +7,10 @@ import { twilioForm, EMPTY_TWIML } from "../shared";
 // person's conversation, records STOP / START, and alerts staff. Twilio itself sends
 // the standard STOP / START / HELP replies.
 export async function POST(req: Request) {
-  const { params, ok } = await twilioForm(req);
+  const { params, ok, gymId } = await twilioForm(req);
   if (!ok) return new NextResponse("Bad signature", { status: 403 });
   const admin = supabaseAdmin();
-  const { data, error } = await admin.rpc("receive_sms", { p_to: params.To ?? "", p_from: params.From ?? "", p_body: params.Body ?? "", p_sid: params.MessageSid ?? null });
+  const { data, error } = await admin.rpc("receive_sms", { p_to: params.To ?? "", p_from: params.From ?? "", p_body: params.Body ?? "", p_sid: params.MessageSid ?? null, p_gym: gymId });
   if (error) return new NextResponse(error.message, { status: 500 });
   const r = data as { ok: boolean; gym_id?: string; person_id?: string; action?: string; duplicate?: boolean };
   if (r.ok && !r.duplicate && r.person_id && r.gym_id) {

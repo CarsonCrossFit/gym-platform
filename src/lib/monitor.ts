@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { supabaseAdmin } from "./supabase/server";
 import { resendSend, emailConfigured } from "./email";
-import { twilioConfigured } from "./sms";
+import { gymTwilio } from "./sms";
 import { getStripe, gymStripe, stripeMode } from "./stripe";
 import { siteUrl } from "./site";
 
@@ -136,7 +136,8 @@ export async function serviceChecks(gymId: string): Promise<Check[]> {
     const s = await lastSend("email");
     out.push({ key: "email", label: "Email (Resend)", state: s.failed ? "warn" : "ok", detail: `${s.lastOk ? "Last email sent" : "Connected; nothing sent yet."}${s.failed ? ` ${s.failed} failed in the last day.` : ""}`, at: s.lastOk });
   }
-  if (!twilioConfigured()) out.push({ key: "texting", label: "Texting (Twilio)", state: "off", detail: "Not connected yet. Texts are saved as \"not sent\"." });
+  const tw = await gymTwilio(gymId);
+  if (!tw.creds) out.push({ key: "texting", label: "Texting (Twilio)", state: "off", detail: `Not connected yet${tw.own ? " (connect your own Twilio in Settings > Connections)" : ""}. Texts are saved as "not sent".` });
   else {
     const s = await lastSend("text");
     out.push({ key: "texting", label: "Texting (Twilio)", state: s.failed ? "warn" : "ok", detail: `${s.lastOk ? "Last text sent" : "Connected; nothing sent yet."}${s.failed ? ` ${s.failed} failed in the last day.` : ""}`, at: s.lastOk });

@@ -2,7 +2,7 @@ import "server-only";
 import { supabaseAdmin } from "./supabase/server";
 import { getStripe, stripeMode } from "./stripe";
 import { emailConfigured, resendBase } from "./email";
-import { twilioConfigured } from "./sms";
+import { gymTwilio } from "./sms";
 import { siteUrl } from "./site";
 
 type Admin = ReturnType<typeof supabaseAdmin>;
@@ -34,11 +34,12 @@ async function resendDomain(): Promise<{ verified: boolean | null; detail: strin
 }
 
 /** Is the business texting (A2P 10DLC) campaign approved on the messaging service? */
-async function twilioA2p(): Promise<{ approved: boolean | null; detail: string }> {
-  if (!twilioConfigured()) return { approved: false, detail: "Texting isn't connected yet." };
-  const mg = process.env.TWILIO_MESSAGING_SERVICE_SID;
+async function twilioA2p(gymId: string): Promise<{ approved: boolean | null; detail: string }> {
+  const { creds } = await gymTwilio(gymId);
+  if (!creds) return { approved: false, detail: "Texting isn't connected yet." };
+  const mg = creds.service;
   if (!mg) return { approved: null, detail: "You're sending from a single number, so the app can't check the registration. Tick this once Twilio shows your A2P campaign as Verified." };
-  const sid = process.env.TWILIO_ACCOUNT_SID!, token = process.env.TWILIO_AUTH_TOKEN!;
+  const { sid, token } = creds;
   try {
     const r = await fetch(`https://messaging.twilio.com/v1/Services/${mg}/Compliance/Usa2p`, {
       headers: { Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString("base64")}` }, signal: AbortSignal.timeout(TIMEOUT),
@@ -130,7 +131,7 @@ export async function goLiveChecklist(gymId: string) {
   const count = async (table: string, f: (q: any) => PromiseLike<{ count: number | null }>) => ((await f(admin.from(table).select("id", { count: "exact", head: true }))).count ?? 0);
 
 
-  const [stripe, domain, a2p, recon] = await Promise.all([stripeLive(), resendDomain(), twilioA2p(), reconciliation(gymId, admin)]);
+  const [stripe, domain, a2p, recon] = await Promise.all([stripeLive(), resendDomain(), twilioA2p(gymId), reconciliation(gymId, admin)]);
   const [{ data: waiver }, plansActive, plansOnline, samplePlans, templates, samplePeople, autosOn, autosAll, { data: staff }] = await Promise.all([
     admin.from("waiver_templates").select("version, created_by, created_at").eq("gym_id", gymId).eq("is_current", true).maybeSingle(),
     count("plans", (q) => q.eq("gym_id", gymId).eq("is_active", true).eq("is_sample", false)),

@@ -8,6 +8,10 @@ import { xeroConfigured, xeroStatus } from "@/lib/xero";
 import { gymStripe, type GymStripe } from "@/lib/stripe";
 import { oauthReady, refreshConnect } from "@/lib/stripe-connect";
 import { StripeConnect } from "./stripe-connect";
+import { TwilioConnect } from "./twilio-connect";
+import { gymTwilio } from "@/lib/sms";
+import { gymSender } from "@/lib/email";
+import { supabaseAdmin } from "@/lib/supabase/server";
 export const metadata = { title: "Connections" };
 
 function Row({ title, on, children, onLabel = "Connected", offLabel = "Not connected" }: { title: string; on: boolean; children: React.ReactNode; onLabel?: string; offLabel?: string }) {
@@ -43,7 +47,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   const site = siteUrl();
   const email = !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
   const emailHooks = !!process.env.RESEND_WEBHOOK_SECRET;
-  const sms = !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && (process.env.TWILIO_MESSAGING_SERVICE_SID || process.env.TWILIO_FROM));
+  const tw = await gymTwilio(ctx.gymId);
+  const own = tw.own;   // every gym except the one the platform runs on connects its own accounts here
+  const sms = !!tw.creds;
+  const twLabel = own && sms ? (await supabaseAdmin().from("gym_secrets").select("label").eq("gym_id", ctx.gymId).eq("kind", "twilio").maybeSingle()).data?.label ?? null : null;
+  const sender = await gymSender(ctx.gymId);
+  const isOwner = ctx.role === "owner" && !ctx.support;
   const google = process.env.NEXT_PUBLIC_GOOGLE_SIGNIN === "1";
   const stripe = !!(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET);
   const stripeTest = process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_");
@@ -51,8 +60,25 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   const xero = xeroKeys && !!(await xeroStatus(ctx.gymId));
   return (
     <div className="space-y-4 max-w-2xl">
-      <p className="text-sm text-muted">Keys are pasted into Vercel, never into this app, so they stay secret. After you add or change one, redeploy (Vercel &gt; Deployments &gt; ⋯ &gt; Redeploy) and this page updates.</p>
+      {own ? <p className="text-sm text-muted">Card payments and texts go through accounts in your gym&apos;s own name, so the money and your number stay yours.</p>
+        : <p className="text-sm text-muted">Keys are pasted into Vercel, never into this app, so they stay secret. After you add or change one, redeploy (Vercel &gt; Deployments &gt; ⋯ &gt; Redeploy) and this page updates.</p>}
 
+      {own ? (
+        <Row title="Texting (Twilio)" on={sms}>
+          <p>Sends and receives texts in Messages, campaigns and automations, from your own number. Until it&apos;s connected, texts are saved as &ldquo;not sent&rdquo; so you can see what would have gone out.</p>
+          {!sms && (
+            <Steps title="Before you connect: set up Twilio (about 15 minutes, then a few days for approval)">
+              <li>Sign up at <a className="underline" href="https://www.twilio.com/try-twilio" target="_blank" rel="noreferrer">twilio.com</a> and upgrade the account (add a card).</li>
+              <li>Phone Numbers &gt; Buy a number: pick a local number with SMS.</li>
+              <li>Messaging &gt; Regulatory Compliance &gt; A2P 10DLC: register your business and one campaign of type &ldquo;Mixed / Marketing&rdquo;. US carriers block unregistered texts, and approval takes a few days.</li>
+              <li>Optional: Messaging &gt; Services, create a service with your number and the approved campaign, and use its SID (MG…) below instead of the number.</li>
+              <li>Copy the Account SID and Auth Token from the Twilio Console home and fill in the form below. The app sets where incoming texts go for you.</li>
+            </Steps>
+          )}
+          <TwilioConnect connected={sms} label={twLabel} owner={isOwner} />
+          {sms && <TestTextButton disabled={false} />}
+        </Row>
+      ) : (
       <Row title="Texting (Twilio)" on={sms}>
         <p>Sends and receives texts in Messages, campaigns and automations. Until it&apos;s connected, texts are saved as &ldquo;not sent&rdquo; so you can see what would have gone out.</p>
         <Steps title="How to connect texting" open={!sms}>
@@ -67,7 +93,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         </Steps>
         <TestTextButton disabled={!sms} />
       </Row>
+      )}
 
+      {own ? (
+        <Row title="Email" on={email} onLabel="On" offLabel="Not available yet">
+          <p data-testid="email-sender">Emails go out as <b className="text-ink">{sender.name}</b>{sender.email ? <>, and replies go to <b className="text-ink">{sender.email}</b>.</> : <>. Add your gym&apos;s email in <Link className="underline" href="/admin/settings">Settings</Link> so members&apos; replies reach you.</>}</p>
+          <TestEmailButton disabled={!email} />
+        </Row>
+      ) : (
       <Row title="Email (Resend)" on={email}>
         <p>Sends invites, receipts, reminders, campaigns and automations from your own address. Until it&apos;s connected, invites give you a link to copy and send yourself.</p>
         {email ? <p>Sending from <span className="font-medium text-ink">{process.env.EMAIL_FROM}</span>.{emailHooks ? " Opens, bounces and spam reports are tracked." : " Add the webhook (step 6) to track opens and bounces."}</p> : null}
@@ -82,6 +115,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
         </Steps>
         <TestEmailButton disabled={!email} />
       </Row>
+      )}
 
       {gs.direct ? (
         <Row title="Card payments (Stripe)" on={stripe} onLabel={stripeTest ? "Test mode" : "Live"}>

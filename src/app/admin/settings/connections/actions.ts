@@ -8,7 +8,7 @@ import { onboardingLink, oauthLink, refreshConnect, disconnect } from "@/lib/str
 export async function sendTestEmail() {
   const ctx = await requireContext(ADMIN);
   if (!ctx.email) return { error: "Your login has no email address." };
-  const ok = await sendEmail(ctx.email, `Test email from ${ctx.gymName}`, `<p>It works. Emails from ${ctx.gymName} will arrive like this one.</p>`);
+  const ok = await sendEmail(ctx.email, `Test email from ${ctx.gymName}`, `<p>It works. Emails from ${ctx.gymName} will arrive like this one.</p>`, ctx.gymId);
   return ok ? { ok: `Sent to ${ctx.email}. Check your inbox (and spam, the first time).` } : { error: "Email isn't connected yet, or Resend refused it. Check the steps above." };
 }
 
@@ -20,7 +20,7 @@ export async function sendTestText() {
   const supabase = await supabaseServer();
   const { data: me } = await supabase.from("people").select("phone").eq("id", ctx.personId).single();
   if (!me?.phone) return { error: "Add your mobile number to your own profile first." };
-  const r = await twilioSend(me.phone, `Test text from ${ctx.gymName}. Texting works!`);
+  const r = await twilioSend(ctx.gymId, me.phone, `Test text from ${ctx.gymName}. Texting works!`);
   return r.ok ? { ok: `Sent to ${me.phone}.` } : { error: r.error ?? "Twilio refused it. Check the steps above." };
 }
 
@@ -51,4 +51,28 @@ export async function checkStripe(): Promise<R> {
 export async function disconnectStripe(): Promise<R> {
   const ctx = await owner();
   try { await disconnect(ctx.gymId, ctx.userId); revalidatePath("/admin", "layout"); return { ok: "Stripe disconnected." }; } catch (e) { return fail(e); }
+}
+
+// ---------- the gym's own Twilio account (gyms other than the one the platform runs on) ----------
+export async function connectTwilioAction(fd: FormData): Promise<R> {
+  const ctx = await owner();
+  const { connectTwilio, gymTwilio } = await import("@/lib/sms");
+  if (!(await gymTwilio(ctx.gymId)).own) return { error: "This gym uses the platform's texting setup." };
+  const r = await connectTwilio(ctx.gymId, { sid: String(fd.get("sid") ?? ""), token: String(fd.get("token") ?? ""), sender: String(fd.get("sender") ?? "") });
+  if ("error" in r && r.error) return { error: r.error };
+  const { supabaseAdmin } = await import("@/lib/supabase/server");
+  await supabaseAdmin().from("platform_audit").insert({ actor: ctx.userId, actor_email: ctx.email, gym_id: ctx.gymId, action: "texting_connected" });
+  revalidatePath("/admin/settings/connections");
+  return { ok: (r as { ok: string }).ok };
+}
+
+export async function disconnectTwilioAction(): Promise<R> {
+  const ctx = await owner();
+  const { disconnectTwilio, gymTwilio } = await import("@/lib/sms");
+  if (!(await gymTwilio(ctx.gymId)).own) return { error: "This gym uses the platform's texting setup." };
+  await disconnectTwilio(ctx.gymId);
+  const { supabaseAdmin } = await import("@/lib/supabase/server");
+  await supabaseAdmin().from("platform_audit").insert({ actor: ctx.userId, actor_email: ctx.email, gym_id: ctx.gymId, action: "texting_disconnected" });
+  revalidatePath("/admin/settings/connections");
+  return { ok: "Texting disconnected. Texts are saved as \"not sent\" until you connect again." };
 }

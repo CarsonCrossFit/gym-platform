@@ -118,7 +118,7 @@ export async function deliverQueued(opts: { gymId?: string; ids?: string[]; limi
     if (m.kind === "text") {
       // last-second consent check: someone may have replied STOP after this was queued
       if (p.sms_opted_out_at) res = { ok: false, error: "replied STOP to texts" };
-      else res = await twilioSend(p.phone ?? "", body);
+      else res = await twilioSend(m.gym_id, p.phone ?? "", body);
     } else if (m.kind === "email") {
       if (!p.email) res = { ok: false, error: "no email" };
       else if (m.is_marketing && p.email_unsubscribed_at) res = { ok: false, error: "unsubscribed from email" };
