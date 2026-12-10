@@ -4,7 +4,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { Card, Badge, ButtonLink, Empty } from "@/components/ui";
 import { dollars as money } from "@/lib/utils";
 import { PLAN_KINDS, intervalLabel } from "@/lib/billing-rules";
-import { getStripe } from "@/lib/stripe";
+import { cardsReady } from "@/lib/stripe";
 import { SyncAllButton } from "./sync-all";
 import { Plus, Tag, ChevronRight } from "lucide-react";
 
@@ -19,7 +19,7 @@ export default async function PlansPage() {
   ]);
   const counts = new Map<string, number>();
   for (const m of ms ?? []) if (m.plan_id) counts.set(m.plan_id, (counts.get(m.plan_id) ?? 0) + 1);
-  const stripeOn = !!getStripe();
+  const stripeOn = await cardsReady(ctx.gymId);
   const unsynced = (plans ?? []).filter((p) => p.is_active && !p.stripe_price_id).length;
 
   return (

@@ -57,17 +57,20 @@ export function PlanForm({ plan, isNew }: { plan: PlanRow; isNew?: boolean }) {
   );
 }
 
-export type PlatformSettings = { signups_open: boolean; trial_days: number; default_plan: string; banner: string | null; banner_until: string | null; support_email: string | null };
+export type PlatformSettings = { signups_open: boolean; trial_days: number; default_plan: string; banner: string | null; banner_until: string | null; support_email: string | null; platform_fee_bps: number };
 
 export function SettingsForm({ s, plans }: { s: PlatformSettings; plans: { key: string; name: string }[] }) {
   const f = useSubmit(savePlatformSettings);
   return (
     <form onSubmit={f.onSubmit} className="space-y-4" data-testid="platform-settings">
       <Toggle name="signups_open" defaultChecked={s.signups_open} label="Let new gyms sign up on their own" hint="Opens the public 'Start your free trial' page. Leave off until you're ready to sell." />
-      <div className="grid sm:grid-cols-3 gap-3">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <Field label="Free trial length (days)"><Input name="trial_days" type="number" min={0} max={90} defaultValue={s.trial_days} /></Field>
         <Field label="Plan new gyms try"><Select name="default_plan" defaultValue={s.default_plan}>{plans.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}</Select></Field>
         <Field label="Support email" hint="Shown to gyms when they need help"><Input name="support_email" type="email" defaultValue={s.support_email ?? ""} /></Field>
+        <Field label="Your cut of member payments (%)" hint="Only for gyms with their own Stripe. 0 = none. Stripe adds its own card fee on top.">
+          <Input name="platform_fee" inputMode="decimal" defaultValue={((s.platform_fee_bps ?? 0) / 100).toString()} />
+        </Field>
       </div>
       <Field label="Notice for every gym (optional)" hint="Shows at the top of every gym's staff screens, e.g. planned maintenance. Leave empty for none.">
         <Textarea name="banner" rows={2} maxLength={280} defaultValue={s.banner ?? ""} />

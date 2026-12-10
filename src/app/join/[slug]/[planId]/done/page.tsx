@@ -3,6 +3,7 @@ import { getContext } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { ButtonLink } from "@/components/ui";
 import { completeCheckout } from "@/lib/billing";
+import { withGymStripe } from "@/lib/stripe";
 import { fmtDate } from "@/lib/utils";
 import { joinData } from "../../../data";
 import { JoinShell } from "../../../shell";
@@ -17,7 +18,7 @@ export default async function JoinDone({ params, searchParams }: { params: Promi
   if (!d || !plan) notFound();
   let ok = false;
   if (sp.session_id) {
-    try { ok = (await completeCheckout(sp.session_id)).done; } catch { ok = false; }
+    try { ok = (await withGymStripe(d.gym.id, () => completeCheckout(sp.session_id!))).done; } catch { ok = false; }
   }
   const ctx = await getContext();
   let nextBill: string | null = null;

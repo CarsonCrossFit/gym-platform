@@ -1,23 +1,51 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
-import { getStripe } from "@/lib/stripe";
+import { platformStripe, withStripeAccount } from "@/lib/stripe";
+import { onAccountEvent } from "@/lib/stripe-connect";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { completeCheckout, onInvoiceFailed, onInvoicePaid, onSubscriptionChanged, recordPaymentIntent, syncInvoice } from "@/lib/billing";
 
 // Stripe calls this for every billing event. The signature is verified, and each event id is
-// stored so a retried delivery is never processed twice.
+// stored so a retried delivery is never processed twice. Two Stripe endpoints point here: the platform's
+// own account (STRIPE_WEBHOOK_SECRET) and "events on connected accounts" (STRIPE_CONNECT_WEBHOOK_SECRET),
+// which carry event.account: the gym whose Stripe account it happened in.
 export async function POST(req: Request) {
-  const stripe = getStripe();
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!stripe || !secret) return new NextResponse("Stripe not configured", { status: 503 });
+  const stripe = platformStripe();
+  const secrets = [process.env.STRIPE_WEBHOOK_SECRET, process.env.STRIPE_CONNECT_WEBHOOK_SECRET].filter(Boolean) as string[];
+  if (!stripe || !secrets.length) return new NextResponse("Stripe not configured", { status: 503 });
   const body = await req.text();
-  let event: Stripe.Event;
-  try {
-    event = stripe.webhooks.constructEvent(body, req.headers.get("stripe-signature") ?? "", secret);
-  } catch {
-    return new NextResponse("Bad signature", { status: 400 });
+  let event: Stripe.Event | null = null;
+  for (const secret of secrets) {
+    try { event = stripe.webhooks.constructEvent(body, req.headers.get("stripe-signature") ?? "", secret); break; } catch { /* try the other endpoint's secret */ }
   }
+  if (!event) return new NextResponse("Bad signature", { status: 400 });
   const admin = supabaseAdmin();
+
+  // A gym's own Stripe account: only accounts connected to a gym here, and handled inside that account.
+  const account = event.account ?? null;
+  if (account) {
+    if (event.type === "account.updated" || event.type === "account.application.deauthorized") {
+      await onAccountEvent(account, event.type === "account.updated" ? "updated" : "deauthorized");
+      return NextResponse.json({ ok: true });
+    }
+    const { data: gym } = await admin.from("gym_accounts").select("gym_id").eq("stripe_connect_id", account).maybeSingle();
+    if (!gym) return NextResponse.json({ ok: true, ignored: "unknown account" });
+    // a gym's Stripe account can only ever touch that gym's records
+    if (metaGym(event) && metaGym(event) !== gym.gym_id) return NextResponse.json({ ok: true, ignored: "other gym" });
+  } else if (metaGym(event)) {
+    // the platform's own account only carries payments for the gym that uses it directly
+    const { data: a } = await admin.from("gym_accounts").select("uses_platform_stripe, stripe_connect_id").eq("gym_id", metaGym(event)!).maybeSingle();
+    if (a && (!a.uses_platform_stripe || a.stripe_connect_id)) return NextResponse.json({ ok: true, ignored: "gym has its own account" });
+  }
+  return withStripeAccount(account, () => handle(event, admin));
+}
+
+function metaGym(event: Stripe.Event): string | null {
+  const o = event.data.object as { metadata?: Record<string, string> | null; subscription_details?: { metadata?: Record<string, string> | null } | null };
+  return o.metadata?.gym_id || o.subscription_details?.metadata?.gym_id || null;
+}
+
+async function handle(event: Stripe.Event, admin: ReturnType<typeof supabaseAdmin>) {
   const { data: seen } = await admin.from("stripe_events").select("processed_at").eq("id", event.id).maybeSingle();
   if (seen?.processed_at) return NextResponse.json({ ok: true, duplicate: true });
   if (!seen) await admin.from("stripe_events").insert({ id: event.id, type: event.type });

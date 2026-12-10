@@ -1,5 +1,8 @@
 // A tiny stand-in for the Stripe API, for local tests of the Phase 8 money flows (moving cards from
-// Kilo, the $1 test charge). It keeps state in memory and only knows the calls the app makes.
+// Kilo, the $1 test charge) and Phase 9 Stripe Connect (each gym's own account: the Stripe-Account header
+// keeps every object inside the account that made it, like real Stripe). It keeps state in memory and
+// only knows the calls the app makes. Connect: POST /v2/core/accounts, /v2/core/account_links,
+// GET /v2/core/accounts/:id, /v1/accounts/:id, /oauth/authorize (redirects back with a code), /oauth/token.
 //   node tests/fake-stripe.mjs            (port 4466)
 // Point the app at it with STRIPE_SECRET_KEY=sk_test_... and STRIPE_API_BASE=http://localhost:4466.
 // Test helpers: GET /_state, POST /_reset, POST /_customer {email,name,phone,card:true}, GET /_checkout/:id (pays/saves and redirects).
@@ -8,7 +11,7 @@ import { randomBytes } from "node:crypto";
 
 const PORT = Number(process.env.FAKE_STRIPE_PORT ?? 4466);
 let db;
-const reset = () => { db = { customers: {}, pms: {}, products: {}, prices: {}, subs: {}, sessions: {}, setupIntents: {}, pis: {}, refunds: {}, idem: {}, calls: [], webhooks: [] }; };
+const reset = () => { db = { customers: {}, pms: {}, products: {}, prices: {}, subs: {}, sessions: {}, setupIntents: {}, pis: {}, refunds: {}, idem: {}, calls: [], webhooks: [], accounts: {}, codes: {} }; };
 reset();
 const id = (p) => `${p}_${randomBytes(8).toString("hex")}`;
 const now = () => Math.floor(Date.now() / 1000);
@@ -54,13 +57,41 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname;
   const form = req.headers["content-type"]?.includes("json") ? (body ? JSON.parse(body) : {}) : parseForm(body);
   const idem = req.headers["idempotency-key"];
-  if (!p.startsWith("/_")) db.calls.push({ method: req.method, path: p, form });
+  let acct = req.headers["stripe-account"] ?? null;
+  // Stripe's hosted checkout page belongs to the account that made the session
+  const co = p.match(/^\/_checkout\/(cs_\w+)$/);
+  if (co) acct = (db.sessions._raw ?? db.sessions)[co[1]]?._acct ?? null;
+  if (!p.startsWith("/_")) db.calls.push({ method: req.method, path: p, form, account: acct });
+  // objects live in the account that created them; another account (or the platform) can't see them
+  for (const k of ["customers", "pms", "products", "prices", "subs", "sessions", "setupIntents", "pis", "refunds"]) {
+    db[k] = new Proxy(db[k]._raw ?? db[k], {
+      get(t, key) { if (key === "_raw") return t; const o = t[key]; return o && typeof o === "object" && (o._acct ?? null) !== acct ? undefined : o; },
+      set(t, key, v) { if (v && typeof v === "object" && !("_acct" in v)) Object.defineProperty(v, "_acct", { value: acct, enumerable: false, writable: true }); t[key] = v; return true; },
+      ownKeys(t) { return Reflect.ownKeys(t).filter((key) => (t[key]?._acct ?? null) === acct); },
+      getOwnPropertyDescriptor(t, key) { return (t[key]?._acct ?? null) === acct ? Reflect.getOwnPropertyDescriptor(t, key) : undefined; },
+    });
+  }
   if (idem && req.method === "POST" && db.idem[`${p}|${idem}`]) return send(res, db.idem[`${p}|${idem}`]);
   const done = (obj, status = 200) => { if (idem && req.method === "POST") db.idem[`${p}|${idem}`] = obj; send(res, obj, status); };
   let m;
 
   // ---- test helpers
-  if (p === "/_state") return send(res, db);
+  if (p === "/_state") { const out = {}; for (const [k, v] of Object.entries(db)) out[k] = v?._raw ?? v; return send(res, out); }
+  if ((m = p.match(/^\/_onboard\/(acct_\w+)$/))) {
+    const a = db.accounts[m[1]];
+    if (!a) return err(res, 404, "no account");
+    a.configuration.merchant.capabilities.card_payments.status = "active";
+    res.writeHead(302, { location: url.searchParams.get("return") }); return res.end();
+  }
+  if (p === "/oauth/authorize") {
+    // the gym "logs in" to an existing Stripe account and approves the platform
+    const a = { id: id("acct"), object: "account", display_name: "Existing Gym Stripe", charges_enabled: true, oauth: true };
+    db.accounts[a.id] = a;
+    const code = id("ac"); db.codes[code] = a.id;
+    const back = new URL(url.searchParams.get("redirect_uri"));
+    back.searchParams.set("code", code); back.searchParams.set("state", url.searchParams.get("state") ?? "");
+    res.writeHead(302, { location: back.toString() }); return res.end();
+  }
   if (p === "/_reset") { reset(); return send(res, { ok: true }); }
   if (p === "/_customer" && req.method === "POST") {
     const c = { id: id("cus"), email: form.email ?? null, name: form.name ?? null, phone: form.phone ?? null, metadata: {}, invoice_settings: { default_payment_method: null }, created: now() };
@@ -76,6 +107,15 @@ const server = http.createServer(async (req, res) => {
       const pm = addCard(s.customer);
       const si = { id: id("seti"), object: "setup_intent", status: "succeeded", payment_method: pm.id, customer: s.customer, metadata: s.metadata };
       db.setupIntents[si.id] = si; s.setup_intent = si.id;
+    } else if (s.mode === "subscription") {
+      const price = db.prices[s._items?.[0]?.price];
+      if (!price) return err(res, 400, "no price on the session");
+      const pm = addCard(s.customer);
+      const sub = { id: id("sub"), object: "subscription", customer: s.customer, status: "active", default_payment_method: pm.id, billing_cycle_anchor: now(),
+        trial_end: null, metadata: s._subData?.metadata ?? {}, application_fee_percent: s._subData?.application_fee_percent ? Number(s._subData.application_fee_percent) : null,
+        items: { object: "list", data: [{ id: id("si"), price, current_period_start: now(), current_period_end: now() + intervalSeconds(price.recurring?.interval) }] },
+        cancel_at_period_end: false, pause_collection: null };
+      db.subs[sub.id] = sub; s.subscription = sub.id; s.payment_status = "paid";
     } else if (s.mode === "payment") {
       const pi = { id: id("pi"), object: "payment_intent", status: "succeeded", amount: s.amount_total, livemode: false, metadata: s.payment_intent_data?.metadata ?? {} };
       db.pis[pi.id] = pi; s.payment_intent = pi.id; s.payment_status = "paid";
@@ -83,6 +123,40 @@ const server = http.createServer(async (req, res) => {
     s.status = "complete";
     res.writeHead(302, { location: s.success_url.replace("{CHECKOUT_SESSION_ID}", s.id) });
     return res.end();
+  }
+
+  // ---- Connect
+  if (p === "/oauth/token" && req.method === "POST") {
+    const a = db.codes[form.code]; delete db.codes[form.code];
+    return a ? send(res, { stripe_user_id: a, scope: "read_write", livemode: false }) : send(res, { error: "invalid_grant", error_description: "Authorization code does not exist" }, 400);
+  }
+  if (p === "/oauth/deauthorize" && req.method === "POST") { const a = db.accounts[form.stripe_user_id]; if (a) a.deauthorized = true; return send(res, { stripe_user_id: form.stripe_user_id }); }
+  if (p === "/v2/core/accounts" && req.method === "POST") {
+    const a = { id: id("acct"), object: "v2.core.account", display_name: form.display_name, contact_email: form.contact_email, dashboard: form.dashboard,
+      defaults: form.defaults, metadata: form.metadata ?? {}, requirements: { entries: [{ description: "Business details and bank account", minimum_deadline: { status: "currently_due" } }] },
+      configuration: { merchant: { capabilities: { card_payments: { status: form.configuration?.merchant?.capabilities?.card_payments?.requested ? "pending" : "inactive" } } } } };
+    db.accounts[a.id] = a; return done(a);
+  }
+  if ((m = p.match(/^\/v2\/core\/accounts\/(acct_\w+)$/))) {
+    const a = db.accounts[m[1]];
+    if (!a) return err(res, 404, "No such account", "resource_missing");
+    if (a.deauthorized) return err(res, 403, `The provided key does not have access to account '${a.id}'. Application access may have been revoked.`, "account_invalid");
+    if (a.oauth) return err(res, 400, "Use the v1 API for this account");
+    const active = a.configuration.merchant.capabilities.card_payments.status === "active";
+    return send(res, { ...a, requirements: { entries: active ? [] : a.requirements.entries } });
+  }
+  if ((m = p.match(/^\/v1\/accounts\/(acct_\w+)$/))) {
+    const a = db.accounts[m[1]];
+    if (!a) return err(res, 404, "No such account", "resource_missing");
+    if (a.deauthorized) return err(res, 403, `The provided key does not have access to account '${a.id}'. Application access may have been revoked.`, "account_invalid");
+    return send(res, { id: a.id, object: "account", charges_enabled: a.oauth ? !a.deauthorized : a.configuration.merchant.capabilities.card_payments.status === "active",
+      settings: { dashboard: { display_name: a.display_name } }, requirements: { currently_due: [] } });
+  }
+  if (p === "/v2/core/account_links" && req.method === "POST") {
+    const a = db.accounts[form.account];
+    if (!a) return err(res, 404, "No such account", "resource_missing");
+    const ob = form.use_case?.account_onboarding ?? {};
+    return send(res, { object: "v2.core.account_link", account: a.id, url: `http://localhost:${PORT}/_onboard/${a.id}?return=${encodeURIComponent(ob.return_url ?? "")}`, use_case: form.use_case });
   }
 
   // ---- API
@@ -159,6 +233,8 @@ const server = http.createServer(async (req, res) => {
       metadata: form.metadata ?? {}, success_url: form.success_url, cancel_url: form.cancel_url, amount_total: amount, payment_status: form.mode === "setup" ? "no_payment_required" : "unpaid",
       payment_intent_data: form.payment_intent_data, setup_intent: null, payment_intent: null, subscription: null, livemode: false,
     };
+    Object.defineProperty(s, "_items", { value: items, enumerable: false });
+    Object.defineProperty(s, "_subData", { value: form.subscription_data, enumerable: false });
     s.url = `http://localhost:${PORT}/_checkout/${s.id}`;
     db.sessions[s.id] = s; return done(s);
   }

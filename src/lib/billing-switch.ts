@@ -4,7 +4,7 @@ import type Stripe from "stripe";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { siteUrl } from "@/lib/site";
 import { money } from "@/lib/utils";
-import { requireStripe, gymOpts, ensureCustomer, priceFor, BillingError, getStripe } from "@/lib/stripe";
+import { requireStripe, gymOpts, platformFeePercent, ensureCustomer, priceFor, BillingError, cardsReady } from "@/lib/stripe";
 import { addDays, firstChargeDate, addPeriods, isRecurring } from "@/lib/billing-rules";
 import { zonedTime } from "@/lib/time";
 import { logBillingEvent, defaultPayer } from "@/lib/billing";
@@ -99,7 +99,7 @@ export async function switchPageData(token: string) {
     gymName: open.info.name, logo: ((s?.brand as { logo_url?: string } | null)?.logo_url) ?? null,
     firstName: payer?.preferred_name || payer?.first_name || "there",
     open: open.lines, done: done.lines, skipped: row.status === "skipped" && !open.lines.length && !done.lines.length,
-    cardsOn: !!getStripe(),
+    cardsOn: await cardsReady(row.gym_id),
   };
 }
 
@@ -115,7 +115,7 @@ export async function createSwitchCheckout(token: string, desk = false) {
   const session = await stripe.checkout.sessions.create({
     mode: "setup", customer: customerId, currency: "usd", metadata: meta, setup_intent_data: { metadata: meta },
     success_url: `${back}?saved=1&session_id={CHECKOUT_SESSION_ID}`, cancel_url: back,
-  }, gymOpts(row.gym_id));
+  }, await gymOpts(row.gym_id));
   return session.url!;
 }
 
@@ -163,15 +163,16 @@ export async function scheduleSwitch(membershipId: string, o: { paymentMethod?: 
     }
     const plan = m.plans as unknown as { id: string; name: string; price_cents: number; interval: string; stripe_product_id: string | null };
     const { customerId } = await ensureCustomer(row.payer_id);
+    const opts = await gymOpts(row.gym_id);
     let pm = o.paymentMethod ?? null;
     if (!pm) {
-      const c = await stripe.customers.retrieve(customerId);
+      const c = await stripe.customers.retrieve(customerId, {}, opts);
       const def = !c.deleted ? c.invoice_settings?.default_payment_method : null;
       pm = typeof def === "string" ? def : def?.id ?? null;
-      if (!pm) pm = (await stripe.customers.listPaymentMethods(customerId, { limit: 1 })).data[0]?.id ?? null;
+      if (!pm) pm = (await stripe.customers.listPaymentMethods(customerId, { limit: 1 }, opts)).data[0]?.id ?? null;
     }
     if (!pm) return await fail("No card saved in Stripe for this member yet.");
-    await stripe.customers.update(customerId, { invoice_settings: { default_payment_method: pm } });
+    await stripe.customers.update(customerId, { invoice_settings: { default_payment_method: pm } }, opts);
 
     const first = firstChargeDate(m.next_bill_date, plan.interval, earliestCharge(info.today, info.switchDate, m.frozen_until));
     const anchor = Math.floor(zonedTime(first, "09:00", info.tz).getTime() / 1000);
@@ -187,9 +188,10 @@ export async function scheduleSwitch(membershipId: string, o: { paymentMethod?: 
     const meta = { gym_id: m.gym_id, person_id: m.person_id, plan_id: plan.id, membership_id: m.id, kind: "membership", switched_from: "kilo" };
     const params: Stripe.SubscriptionCreateParams = {
       customer: customerId, items: [item], default_payment_method: pm, metadata: meta, off_session: true,
+      ...(await platformFeePercent(m.gym_id)),
       ...(anchor <= natural ? { billing_cycle_anchor: anchor, proration_behavior: "none" as const } : { trial_end: anchor }),
     };
-    const sub = await stripe.subscriptions.create(params, { ...gymOpts(m.gym_id), idempotencyKey: `switch-${m.id}-${first}` });
+    const sub = await stripe.subscriptions.create(params, { ...(await gymOpts(m.gym_id)), idempotencyKey: `switch-${m.id}-${first}` });
     await admin.from("memberships").update({
       billing: "stripe", stripe_subscription_id: sub.id, next_bill_date: first, price_cents: cents,
       payer_person_id: row.payer_id === m.person_id ? null : row.payer_id,
@@ -312,7 +314,7 @@ export async function matchCopiedCards(gymId: string, o: { limit?: number; notif
 
   type C = { id: string; email: string | null; phone: string | null; name: string | null };
   const custs: C[] = [];
-  for await (const c of stripe.customers.list({ limit: 100 }, gymOpts(gymId))) {
+  for await (const c of stripe.customers.list({ limit: 100 }, await gymOpts(gymId))) {
     custs.push({ id: c.id, email: c.email?.toLowerCase() ?? null, phone: c.phone?.replace(/\D/g, "").slice(-10) ?? null, name: c.name?.toLowerCase().trim() ?? null });
     if (custs.length >= 10_000) break;
   }
@@ -345,7 +347,7 @@ export async function matchCopiedCards(gymId: string, o: { limit?: number; notif
     let pm: string | null = null, cust: C | null = null;
     for (const list of candidates) {
       for (const c of list) {
-        const pms = await stripe.customers.listPaymentMethods(c.id, { limit: 1 }, gymOpts(gymId));
+        const pms = await stripe.customers.listPaymentMethods(c.id, { limit: 1 }, await gymOpts(gymId));
         if (pms.data[0]) { pm = pms.data[0].id; cust = c; break; }
       }
       if (pm) break;
@@ -413,7 +415,7 @@ export async function startTestCharge(gymId: string, email: string | null) {
     line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: 100, product_data: { name: "Go-live test charge (refunded right away)" } } }],
     metadata: { kind: "golive_test", gym_id: gymId }, payment_intent_data: { metadata: { kind: "golive_test", gym_id: gymId } },
     success_url: `${back}?test=1&session_id={CHECKOUT_SESSION_ID}`, cancel_url: `${back}?test=cancelled`,
-  }, gymOpts(gymId));
+  }, await gymOpts(gymId));
   return session.url!;
 }
 

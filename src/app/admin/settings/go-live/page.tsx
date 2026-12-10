@@ -3,7 +3,7 @@ import { requireContext, ADMIN } from "@/lib/context";
 import { Card, CardHeader, Badge, Notice } from "@/components/ui";
 import { goLiveChecklist, type GoLiveItem } from "@/lib/golive";
 import { completeCheckout } from "@/lib/billing";
-import { getStripe, stripeMode } from "@/lib/stripe";
+import { getStripe, stripeMode, withGymStripe, cardsReady } from "@/lib/stripe";
 import { CheckCircle2, Circle, AlertCircle, ArrowRight } from "lucide-react";
 import { Run, Tick, KiloTotalsForm } from "./client";
 import { runTestCharge, setTick } from "./actions";
@@ -26,7 +26,7 @@ export default async function GoLivePage({ searchParams }: { searchParams: Promi
   if (sp.test === "cancelled") testMsg = { tone: "yellow", text: "Test charge cancelled. Nothing was charged." };
   else if (sp.session_id && getStripe()) {
     try {
-      await completeCheckout(sp.session_id);
+      await withGymStripe(ctx.gymId, () => completeCheckout(sp.session_id!));
       const { data } = await supabaseAdmin().from("golive_items").select("detail").eq("gym_id", ctx.gymId).eq("key", "test_charge").maybeSingle();
       const d = (data?.detail ?? {}) as { livemode?: boolean; refund_status?: string };
       testMsg = d.refund_status
@@ -38,6 +38,7 @@ export default async function GoLivePage({ searchParams }: { searchParams: Promi
   }
 
   const { items, done, total, recon, switchDate } = await goLiveChecklist(ctx.gymId);
+  const cardsOn = await cardsReady(ctx.gymId);
   const groups = [...new Set(items.map((i) => i.group))];
   const pct = Math.round((done / total) * 100);
 
@@ -76,7 +77,7 @@ export default async function GoLivePage({ searchParams }: { searchParams: Promi
                   </div>
                   {i.key === "test_charge" && isOwner && (
                     <div className="pt-1">
-                      {getStripe()
+                      {cardsOn
                         ? <Run action={runTestCharge} label={stripeMode() === "live" ? "Run the $1 test" : "Run the $1 test (test mode)"} busyLabel="Opening Stripe…" testId="golive-test-charge" />
                         : <p className="text-sm text-muted">Connect Stripe first.</p>}
                       <p className="text-xs text-muted mt-1.5">You pay $1 with your own card on Stripe&apos;s page. The app refunds it straight away and doesn&apos;t count it as revenue. Stripe keeps its fee of about 33¢.</p>

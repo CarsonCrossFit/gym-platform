@@ -153,6 +153,8 @@ export async function savePlatformSettings(_: R, fd: FormData): Promise<R> {
   const until = String(fd.get("banner_until") || "").trim();
   const email = String(fd.get("support_email") || "").trim();
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "The support email doesn't look right." };
+  const feePct = Number(String(fd.get("platform_fee") ?? "0").replace("%", "").trim() || 0);
+  if (!(feePct >= 0 && feePct <= 10)) return { error: "Your cut must be between 0% and 10%." };
   const row = {
     signups_open: fd.get("signups_open") === "on",
     trial_days: trial,
@@ -160,11 +162,12 @@ export async function savePlatformSettings(_: R, fd: FormData): Promise<R> {
     banner: String(fd.get("banner") || "").trim().slice(0, 280) || null,
     banner_until: until ? new Date(`${until}T23:59:59`).toISOString() : null,
     support_email: email || null,
+    platform_fee_bps: Math.round(feePct * 100),
     updated_at: new Date().toISOString(),
   };
   const { error } = await admin.from("platform_settings").update(row).eq("id", true);
   if (error) return { error: error.message };
-  await audit(admin, user, null, "settings_saved", { signups_open: row.signups_open, trial_days: trial, default_plan: plan, banner: !!row.banner });
+  await audit(admin, user, null, "settings_saved", { signups_open: row.signups_open, trial_days: trial, default_plan: plan, banner: !!row.banner, fee_pct: feePct });
   revalidatePath("/", "layout");
   return { ok: "Saved." };
 }

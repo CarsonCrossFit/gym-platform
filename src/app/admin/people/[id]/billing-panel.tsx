@@ -3,7 +3,7 @@ import { Card, CardHeader, Empty } from "@/components/ui";
 import { PayStatus } from "@/components/billing-bits";
 import { fmtDate, fmtDateTime, money } from "@/lib/utils";
 import { cardOnFile } from "@/lib/billing";
-import { getStripe } from "@/lib/stripe";
+import { cardsReady } from "@/lib/stripe";
 import { PaymentRowActions, CreditButton, UpdateCardButton } from "./billing-client";
 import { CreditCard, Receipt } from "lucide-react";
 
@@ -22,7 +22,8 @@ export async function BillingPanel({ personId, isAdmin }: { personId: string; is
     cardOnFile(personId),
   ]);
   const creditBal = (credits.data ?? []).reduce((s, c) => s + c.amount_cents, 0);
-  const stripeOn = !!getStripe();
+  const { data: who } = await supabase.from("people").select("gym_id").eq("id", personId).single();
+  const stripeOn = who ? await cardsReady(who.gym_id) : false;
   const paid = (pays.data ?? []).filter((p) => ["succeeded", "partially_refunded"].includes(p.status)).reduce((s, p) => s + p.amount_cents - p.refunded_cents, 0);
 
   return (

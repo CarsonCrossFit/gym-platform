@@ -15,7 +15,7 @@ import { BillingPanel } from "./billing-panel";
 import { AttendancePanel } from "./attendance-panel";
 import { MembershipActions, SellPlan, type PlanLite } from "./membership-actions";
 import { cardOnFile } from "@/lib/billing";
-import { getStripe, stripeMode } from "@/lib/stripe";
+import { stripeMode, cardsReady } from "@/lib/stripe";
 import { Mail, Phone, MessageSquareText, Cake, ShieldAlert, FileSignature, CreditCard, Download } from "lucide-react";
 import { SetCrumb } from "@/components/breadcrumbs";
 import { LIFECYCLE } from "@/lib/crm-text";
@@ -166,7 +166,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
 
       {tab === "memberships" && (
         <Card>
-          <CardHeader title="Memberships" subtitle={live ? undefined : "No current membership."} action={<SellPlan personId={person.id} plans={plans} hasCard={await cardOnFile(person.id)} stripeOn={!!getStripe()} />} />
+          <CardHeader title="Memberships" subtitle={live ? undefined : "No current membership."} action={<SellPlan personId={person.id} plans={plans} hasCard={await cardOnFile(person.id)} stripeOn={await cardsReady(ctx.gymId)} />} />
           {(memberships.data ?? []).length === 0 ? <Empty icon={<CreditCard size={20} />} title="No memberships yet" body="Sell a plan to get them started." /> : (
             <ul className="divide-y divide-line">
               {memberships.data!.map((m) => {

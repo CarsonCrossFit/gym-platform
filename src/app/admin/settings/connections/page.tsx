@@ -5,6 +5,9 @@ import { TestEmailButton } from "./test-button";
 import { TestTextButton } from "./test-text";
 import Link from "next/link";
 import { xeroConfigured, xeroStatus } from "@/lib/xero";
+import { gymStripe, type GymStripe } from "@/lib/stripe";
+import { oauthReady, refreshConnect } from "@/lib/stripe-connect";
+import { StripeConnect } from "./stripe-connect";
 export const metadata = { title: "Connections" };
 
 function Row({ title, on, children, onLabel = "Connected", offLabel = "Not connected" }: { title: string; on: boolean; children: React.ReactNode; onLabel?: string; offLabel?: string }) {
@@ -29,8 +32,14 @@ function Steps({ title, open, children }: { title: string; open?: boolean; child
 }
 const Code = ({ children }: { children: React.ReactNode }) => <code className="rounded bg-surface border border-line px-1.5 py-0.5 text-[13px] break-all text-ink">{children}</code>;
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ stripe?: string; msg?: string }> }) {
   const ctx = await requireContext(ADMIN);
+  const sp = await searchParams;
+  let gs: GymStripe = await gymStripe(ctx.gymId);
+  // back from Stripe's sign-up pages (or a periodic look): ask Stripe how the account is doing
+  if (gs.account && !ctx.support && (sp.stripe === "back" || sp.stripe === "connected" || !gs.ready)) {
+    try { gs = { ...gs, ...(await refreshConnect(ctx.gymId)) }; } catch { /* keep what we know */ }
+  }
   const site = siteUrl();
   const email = !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
   const emailHooks = !!process.env.RESEND_WEBHOOK_SECRET;
@@ -74,9 +83,16 @@ export default async function Page() {
         <TestEmailButton disabled={!email} />
       </Row>
 
-      <Row title="Card payments (Stripe)" on={stripe} onLabel={stripeTest ? "Test mode" : "Live"}>
-        <p>Charges memberships, packs and drop-ins, and handles failed-payment retries. In test mode no real money moves.</p>
-      </Row>
+      {gs.direct ? (
+        <Row title="Card payments (Stripe)" on={stripe} onLabel={stripeTest ? "Test mode" : "Live"}>
+          <p>Charges memberships, packs and drop-ins, and handles failed-payment retries. In test mode no real money moves.</p>
+        </Row>
+      ) : (
+        <Row title="Card payments (Stripe)" on={!!gs.account && gs.ready} onLabel={stripeTest ? "Connected (test mode)" : "Connected"} offLabel={gs.account ? "Almost there" : "Not connected"}>
+          {sp.stripe === "error" && <p className="text-red-600" role="alert">{sp.msg || "Stripe didn't finish connecting. Try again."}</p>}
+          <StripeConnect connected={!!gs.account} ready={gs.ready} via={gs.via} name={gs.name} due={gs.due} oauth={oauthReady()} owner={ctx.role === "owner" && !ctx.support} />
+        </Row>
+      )}
       <Row title="Accounting (Xero)" on={xero} offLabel={xeroKeys ? "Not connected" : "Not set up"}>
         <p>Sends each day&apos;s sales, refunds and Stripe fees to Xero as one journal, every night. {xero ? "Connected." : ""}</p>
         <Link href="/admin/settings/xero" className="font-medium text-ink hover:underline">{xero ? "Open Xero sync" : "Set up Xero sync"}</Link>

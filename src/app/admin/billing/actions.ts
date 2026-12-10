@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { randomBytes } from "crypto";
 import { requireContext, ADMIN, DESK } from "@/lib/context";
 import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
-import { friendlyStripeError, getStripe, syncPlanToStripe, gymOpts, stripeMode } from "@/lib/stripe";
+import { friendlyStripeError, getStripe, syncPlanToStripe, gymOpts, stripeMode, cardsReady } from "@/lib/stripe";
 import * as B from "@/lib/billing";
 import { PLAN_KINDS } from "@/lib/billing-rules";
 
@@ -85,7 +85,7 @@ export async function savePlan(_: unknown, fd: FormData): Promise<R & { id?: str
 
 export async function syncAllPlans(): Promise<R> {
   const ctx = await requireContext(ADMIN);
-  if (!getStripe()) return { error: "Connect Stripe first." };
+  if (!(await cardsReady(ctx.gymId))) return { error: "Connect Stripe first." };
   const { data } = await supabaseAdmin().from("plans").select("id").eq("gym_id", ctx.gymId).eq("is_active", true);
   let n = 0;
   for (const p of data ?? []) { try { await syncPlanToStripe(p.id); n++; } catch { /* reported below */ } }
@@ -119,13 +119,13 @@ export async function createPromo(_: unknown, fd: FormData): Promise<R> {
       const c = await stripe.coupons.create({
         ...(percent ? { percent_off: percent } : { amount_off: amount!, currency: "usd" }),
         duration, ...(months ? { duration_in_months: months } : {}), name: code, metadata: { gym_id: ctx.gymId },
-      }, gymOpts(ctx.gymId));
+      }, await gymOpts(ctx.gymId));
       const p = await stripe.promotionCodes.create({
         promotion: { type: "coupon", coupon: c.id }, code,
         ...(max ? { max_redemptions: max } : {}),
         ...(expires ? { expires_at: Math.floor(new Date(`${expires}T23:59:59`).getTime() / 1000) } : {}),
         metadata: { gym_id: ctx.gymId },
-      }, gymOpts(ctx.gymId));
+      }, await gymOpts(ctx.gymId));
       couponId = c.id; promoId = p.id;
     }
   } catch (e) {
@@ -147,7 +147,7 @@ export async function togglePromo(id: string, active: boolean): Promise<R> {
   const { data: p } = await admin.from("promo_codes").select("*").eq("id", id).eq("gym_id", ctx.gymId).single();
   if (!p) return { error: "Not found." };
   const stripe = getStripe();
-  try { if (stripe && p.stripe_promo_id) await stripe.promotionCodes.update(p.stripe_promo_id, { active }, gymOpts(ctx.gymId)); } catch (e) { return { error: friendlyStripeError(e) }; }
+  try { if (stripe && p.stripe_promo_id) await stripe.promotionCodes.update(p.stripe_promo_id, { active }, await gymOpts(ctx.gymId)); } catch (e) { return { error: friendlyStripeError(e) }; }
   await admin.from("promo_codes").update({ is_active: active }).eq("id", id);
   revalidatePath("/admin/billing/promos");
   return { ok: active ? "Turned on." : "Turned off." };

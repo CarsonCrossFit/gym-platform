@@ -4,7 +4,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { Card, CardHeader, PageHeader, Badge, Tabs, Notice, Empty, ButtonLink } from "@/components/ui";
 import { money, fmtDateTime } from "@/lib/utils";
 import { localDate } from "@/lib/time";
-import { getStripe } from "@/lib/stripe";
+import { cardsReady } from "@/lib/stripe";
 import { CATEGORIES, ORDER_STATUS, METHOD_LABEL, priceOf, type Product } from "@/lib/store";
 import { Pos } from "./pos";
 import { ProductForm, StockControls, ArchiveButton } from "./product-form";
@@ -50,11 +50,11 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
       <div className="mt-5">
         {tab === "sell" && (
           products.some((p) => p.is_active)
-            ? <Pos products={products.filter((p) => p.is_active)} today={today} stripe={!!getStripe()} tabOn={ctx.settings.rules.store_tab_enabled !== false} isAdmin={["owner", "manager"].includes(ctx.role)} />
+            ? <Pos products={products.filter((p) => p.is_active)} today={today} stripe={await cardsReady(ctx.gymId)} tabOn={ctx.settings.rules.store_tab_enabled !== false} isAdmin={["owner", "manager"].includes(ctx.role)} />
             : <Card><Empty icon={<ShoppingBag />} title="Nothing to sell yet" body="Add your first product: a shirt with sizes, a drink, a bar." action={<ButtonLink href="/admin/store?tab=products&edit=new"><Plus size={16} />Add a product</ButtonLink>} /></Card>
         )}
         {tab === "products" && <Products products={products} edit={sp.edit} today={today} />}
-        {tab === "orders" && <Orders gymId={ctx.gymId} status={sp.status} tz={tz} stripe={!!getStripe()} />}
+        {tab === "orders" && <Orders gymId={ctx.gymId} status={sp.status} tz={tz} stripe={await cardsReady(ctx.gymId)} />}
         {tab === "settings" && (
           <div className="grid gap-4 lg:grid-cols-2">
             <Card><CardHeader title="Store settings" subtitle="What members can do in the app." /><StoreSettingsForm rules={ctx.settings.rules} /></Card>

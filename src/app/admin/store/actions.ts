@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireContext, DESK, ADMIN } from "@/lib/context";
 import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
-import { getStripe, requireStripe, ensureCustomer, gymOpts, friendlyStripeError, BillingError } from "@/lib/stripe";
+import { requireStripe, ensureCustomer, gymOpts, friendlyStripeError, BillingError, withGymStripe, platformFee, cardsReady } from "@/lib/stripe";
 import { chargeOneOff, recordPaymentIntent } from "@/lib/billing";
 import { siteUrl } from "@/lib/site";
 
@@ -18,7 +18,7 @@ const refresh = () => { revalidatePath("/admin/store"); revalidatePath("/app/sto
  */
 export async function sell(cart: CartLine[], personId: string | null, method: string, note?: string): Promise<R & { orderId?: string; number?: number; checkoutUrl?: string; total?: number }> {
   const ctx = await requireContext(DESK);
-  if (["card_on_file", "new_card"].includes(method) && !getStripe()) {
+  if (["card_on_file", "new_card"].includes(method) && !(await cardsReady(ctx.gymId))) {
     return { error: "Card payments need Stripe connected (Settings > Connections). Use cash or the card reader for now." };
   }
   const supabase = await supabaseServer();
@@ -33,7 +33,7 @@ export async function sell(cart: CartLine[], personId: string | null, method: st
   if (method === "card_on_file") {
     try {
       const pi = await chargeOneOff(personId!, total, `Store order #${number}`, null, ctx.userId);
-      const pid = await recordPaymentIntent(pi.id, { description: `Store order #${number}`, recordedBy: ctx.userId });
+      const pid = await withGymStripe(ctx.gymId, () => recordPaymentIntent(pi.id, { description: `Store order #${number}`, recordedBy: ctx.userId }));
       await admin.rpc("store_mark_paid", { p_order: orderId, p_payment: pid, p_session: null });
     } catch (e) {
       return fail(e instanceof BillingError ? e.message : friendlyStripeError(e));
@@ -47,11 +47,11 @@ export async function sell(cart: CartLine[], personId: string | null, method: st
       const s = await stripe.checkout.sessions.create({
         mode: "payment", customer,
         line_items: (items ?? []).map((i) => ({ quantity: i.qty, price_data: { currency: "usd", unit_amount: i.unit_cents, product_data: { name: i.name } } })),
-        payment_intent_data: { metadata: { gym_id: ctx.gymId, person_id: personId ?? "", kind: "store", order_id: orderId, description: `Store order #${number}` } },
+        payment_intent_data: { metadata: { gym_id: ctx.gymId, person_id: personId ?? "", kind: "store", order_id: orderId, description: `Store order #${number}` }, ...(await platformFee(ctx.gymId, (items ?? []).reduce((t, i) => t + i.qty * i.unit_cents, 0))) },
         metadata: { kind: "store", order_id: orderId },
         success_url: `${siteUrl()}/admin/store/paid?order=${orderId}&session={CHECKOUT_SESSION_ID}`,
         cancel_url: `${siteUrl()}/admin/store/paid?order=${orderId}&cancelled=1`,
-      }, gymOpts(ctx.gymId));
+      }, await gymOpts(ctx.gymId));
       await admin.from("orders").update({ stripe_session_id: s.id }).eq("id", orderId);
       refresh();
       return { ok: "Opening card checkout…", orderId, number, total, checkoutUrl: s.url ?? undefined };
@@ -72,9 +72,9 @@ export async function finishCardCheckout(orderId: string, sessionId: string): Pr
   const { data: o } = await admin.from("orders").select("id, gym_id, number, status, stripe_session_id").eq("id", orderId).single();
   if (!o || o.gym_id !== ctx.gymId) return { error: "Order not found." };
   if (o.status !== "awaiting_payment") return { ok: `Order #${o.number} is already done.` };
-  const s = await stripe.checkout.sessions.retrieve(sessionId, {}, gymOpts(ctx.gymId));
+  const s = await stripe.checkout.sessions.retrieve(sessionId, {}, await gymOpts(ctx.gymId));
   if (s.id !== o.stripe_session_id || s.payment_status !== "paid") return { error: "The card payment didn't finish. Try again or take cash." };
-  const pid = await recordPaymentIntent(String(s.payment_intent), { description: `Store order #${o.number}`, recordedBy: ctx.userId });
+  const pid = await withGymStripe(ctx.gymId, () => recordPaymentIntent(String(s.payment_intent), { description: `Store order #${o.number}`, recordedBy: ctx.userId }));
   await admin.rpc("store_mark_paid", { p_order: o.id, p_payment: pid, p_session: s.id });
   refresh();
   return { ok: `Paid by card. Order #${o.number}.` };
@@ -88,7 +88,7 @@ export async function cancelOrder(orderId: string, refund: boolean, reason?: str
   if (!o || o.gym_id !== ctx.gymId) return { error: "Order not found." };
   const pi = (o.payments as unknown as { stripe_payment_intent_id: string | null } | null)?.stripe_payment_intent_id;
   if (refund && pi) {
-    try { const stripe = requireStripe(); await stripe.refunds.create({ payment_intent: pi }, gymOpts(ctx.gymId)); await recordPaymentIntent(pi); }
+    try { const stripe = requireStripe(); await stripe.refunds.create({ payment_intent: pi }, await gymOpts(ctx.gymId)); await withGymStripe(ctx.gymId, () => recordPaymentIntent(pi)); }
     catch (e) { return { error: friendlyStripeError(e) }; }
   } else if (refund && o.payment_id) {
     await admin.from("payments").update({ status: "refunded", refunded_cents: o.total_cents }).eq("id", o.payment_id);
@@ -211,5 +211,5 @@ export async function billTabsNow(): Promise<R> {
   const { data, error } = await supabase.rpc("bill_store_tabs", { p_gym: ctx.gymId, p_through: today });
   if (error) return { error: error.message };
   refresh(); revalidatePath("/admin/billing");
-  return { ok: data ? `Billed ${data} account${data === 1 ? "" : "s"}. They show as pending payments in Billing${getStripe() ? " and are charged to the card on file tonight" : " until Stripe is connected"}.` : "No open tabs to bill." };
+  return { ok: data ? `Billed ${data} account${data === 1 ? "" : "s"}. They show as pending payments in Billing${(await cardsReady(ctx.gymId)) ? " and are charged to the card on file tonight" : " until Stripe is connected"}.` : "No open tabs to bill." };
 }

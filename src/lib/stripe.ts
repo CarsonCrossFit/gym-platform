@@ -1,23 +1,40 @@
 import "server-only";
 import Stripe from "stripe";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { isRecurring } from "@/lib/billing-rules";
 
-let client: Stripe | null = null;
+// Which Stripe account the code below talks to. Each gym takes payments into its OWN Stripe account
+// (Stripe Connect, direct charges); the platform owner's own gym keeps using the main keys.
+// Code that only has a Stripe id (webhooks, "back from checkout" pages) runs inside withStripeAccount /
+// withGymStripe, so getStripe() hands it a client for the right account.
+const scope = new AsyncLocalStorage<{ account: string | null }>();
+const clients = new Map<string, Stripe>();
 
-/** The Stripe client, or null when keys aren't set yet. */
+function makeClient(key: string, account: string | null) {
+  // Local tests only: point a test key at a fake Stripe (tests/fake-stripe.mjs). Ignored for live keys.
+  const fake = key.startsWith("sk_test_") && process.env.STRIPE_API_BASE ? new URL(process.env.STRIPE_API_BASE) : null;
+  return new Stripe(key, {
+    appInfo: { name: process.env.NEXT_PUBLIC_PLATFORM_NAME || "GymOS" },
+    ...(account ? { stripeAccount: account } : {}),
+    ...(fake ? { host: fake.hostname, port: fake.port, protocol: fake.protocol.replace(":", "") as "http" | "https", telemetry: false } : {}),
+  });
+}
+
+/** The Stripe client for the account in scope (a gym's connected account), or the platform's. Null when keys aren't set. */
 export function getStripe(): Stripe | null {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) return null;
-  if (!client) {
-    // Local tests only: point a test key at a fake Stripe (tests/fake-stripe.mjs). Ignored for live keys.
-    const fake = key.startsWith("sk_test_") && process.env.STRIPE_API_BASE ? new URL(process.env.STRIPE_API_BASE) : null;
-    client = new Stripe(key, {
-      appInfo: { name: process.env.NEXT_PUBLIC_PLATFORM_NAME || "GymOS" },
-      ...(fake ? { host: fake.hostname, port: fake.port, protocol: fake.protocol.replace(":", "") as "http" | "https", telemetry: false } : {}),
-    });
-  }
-  return client;
+  const account = scope.getStore()?.account ?? null;
+  const k = account ?? "_platform";
+  let c = clients.get(k);
+  if (!c) { c = makeClient(key, account); clients.set(k, c); }
+  return c;
+}
+
+/** The platform's own Stripe account, whatever is in scope (gym software subscriptions, Connect itself). */
+export function platformStripe(): Stripe | null {
+  return scope.run({ account: null }, () => getStripe());
 }
 
 export function stripeMode(): "off" | "test" | "live" {
@@ -26,10 +43,52 @@ export function stripeMode(): "off" | "test" | "live" {
   return key.startsWith("sk_live_") || key.startsWith("rk_live_") ? "live" : "test";
 }
 
-/** Per-gym request options. Today every gym uses the platform account; Phase 9
- *  (Stripe Connect) returns { stripeAccount } here so each gym is paid directly. */
-export function gymOpts(_gymId: string): Stripe.RequestOptions {
-  return {};
+export type GymStripe = { account: string | null; direct: boolean; ready: boolean; via: string | null; name: string | null; due: string[] };
+
+/** Where a gym's card payments go: its connected Stripe account, or (the platform's own gym) the main account. */
+export async function gymStripe(gymId: string): Promise<GymStripe> {
+  const { data } = await supabaseAdmin().from("gym_accounts")
+    .select("uses_platform_stripe, stripe_connect_id, stripe_connect_ready, stripe_connect_via, stripe_connect_name, stripe_connect_due").eq("gym_id", gymId).maybeSingle();
+  // installs from before Phase 9 have no account row: they are the platform's own gym
+  if (!data) return { account: null, direct: true, ready: true, via: null, name: null, due: [] };
+  return {
+    account: data.stripe_connect_id ?? null, direct: !!data.uses_platform_stripe && !data.stripe_connect_id,
+    ready: !!data.stripe_connect_ready, via: data.stripe_connect_via ?? null, name: data.stripe_connect_name ?? null, due: data.stripe_connect_due ?? [],
+  };
+}
+
+/** Request options that send a call to the gym's own Stripe account. Refuses for a gym that hasn't connected one. */
+export async function gymOpts(gymId: string): Promise<Stripe.RequestOptions> {
+  const g = await gymStripe(gymId);
+  if (g.account) return { stripeAccount: g.account };
+  if (g.direct) return {};
+  throw new BillingError("Card payments aren't set up for this gym yet. The owner connects Stripe in Settings > Connections.");
+}
+
+/** Run code that only has Stripe ids against one gym's Stripe account. */
+export async function withGymStripe<T>(gymId: string, fn: () => Promise<T>): Promise<T> {
+  const o = await gymOpts(gymId);
+  return scope.run({ account: o.stripeAccount ?? null }, fn);
+}
+export function withStripeAccount<T>(account: string | null, fn: () => Promise<T>): Promise<T> {
+  return scope.run({ account }, fn);
+}
+
+/** The platform's cut of a member payment, for gyms on their own Stripe account (0 unless set in the owner console). */
+export async function platformFee(gymId: string, amountCents: number): Promise<{ application_fee_amount?: number }> {
+  const bps = await feeBps(gymId);
+  if (!bps || amountCents <= 0) return {};
+  return { application_fee_amount: Math.floor((amountCents * bps) / 10_000) };
+}
+export async function platformFeePercent(gymId: string): Promise<{ application_fee_percent?: number }> {
+  const bps = await feeBps(gymId);
+  return bps ? { application_fee_percent: bps / 100 } : {};
+}
+async function feeBps(gymId: string) {
+  const g = await gymStripe(gymId);
+  if (!g.account) return 0;
+  const { data } = await supabaseAdmin().from("platform_settings").select("platform_fee_bps").eq("id", true).maybeSingle();
+  return Number(data?.platform_fee_bps ?? 0);
 }
 
 export function requireStripe() {
@@ -64,7 +123,7 @@ export async function ensureCustomer(personId: string) {
       phone: p.phone ?? undefined,
       metadata: { gym_id: p.gym_id, person_id: p.id },
     },
-    { ...gymOpts(p.gym_id), idempotencyKey: `customer-${p.id}` },
+    { ...(await gymOpts(p.gym_id)), idempotencyKey: `customer-${p.id}` },
   );
   await admin.from("people").update({ stripe_customer_id: c.id }).eq("id", p.id);
   return { customerId: c.id, person: { ...p, stripe_customer_id: c.id } };
@@ -83,7 +142,7 @@ export async function syncPlanToStripe(planId: string) {
   const admin = supabaseAdmin();
   const { data: plan } = await admin.from("plans").select("*").eq("id", planId).single<PlanRow>();
   if (!plan) throw new BillingError("Plan not found.");
-  const opts = gymOpts(plan.gym_id);
+  const opts = await gymOpts(plan.gym_id);
   let productId = plan.stripe_product_id;
   const productFields = {
     name: plan.name,
@@ -135,4 +194,11 @@ export function unix(d: number | null | undefined) {
 
 export function isoDate(d: Date | null) {
   return d ? d.toISOString().slice(0, 10) : null;
+}
+
+/** Can this gym take card payments right now? (Its own Stripe account is ready, or it uses the main keys.) */
+export async function cardsReady(gymId: string) {
+  if (!process.env.STRIPE_SECRET_KEY) return false;
+  const g = await gymStripe(gymId);
+  return g.direct || (!!g.account && g.ready);
 }

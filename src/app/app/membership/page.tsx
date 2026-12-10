@@ -6,7 +6,7 @@ import { PayStatus } from "@/components/billing-bits";
 import { fmtDate, money } from "@/lib/utils";
 import { intervalLabel } from "@/lib/billing-rules";
 import { cardOnFile, completeCheckout } from "@/lib/billing";
-import { getStripe } from "@/lib/stripe";
+import { getStripe, withGymStripe, cardsReady } from "@/lib/stripe";
 import { MemberMembershipActions, UpdateCard } from "./client";
 import { ChevronLeft } from "lucide-react";
 
@@ -15,7 +15,7 @@ export const metadata = { title: "My membership" };
 export default async function MyMembership({ searchParams }: { searchParams: Promise<{ updated?: string; session_id?: string }> }) {
   const ctx = await requireContext();
   const sp = await searchParams;
-  if (sp.session_id && getStripe()) { try { await completeCheckout(sp.session_id); } catch { /* the webhook will catch up */ } }
+  if (sp.session_id && getStripe()) { try { await withGymStripe(ctx.gymId, () => completeCheckout(sp.session_id!)); } catch { /* the webhook will catch up */ } }
   const supabase = await supabaseServer();
   const me = ctx.personId;
   const [{ data: ms }, { data: pays }, { data: plans }] = await Promise.all([
@@ -77,7 +77,7 @@ export default async function MyMembership({ searchParams }: { searchParams: Pro
       <Card className="p-5 space-y-2">
         <p className="text-xs uppercase tracking-wide text-muted">Payment method</p>
         <p className="font-medium">{card ?? "None saved"}</p>
-        {getStripe() && <UpdateCard />}
+        {(await cardsReady(ctx.gymId)) && <UpdateCard />}
       </Card>
 
       <section>

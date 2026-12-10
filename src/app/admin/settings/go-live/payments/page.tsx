@@ -2,7 +2,7 @@ import { requireContext, ADMIN } from "@/lib/context";
 import { Card, CardHeader, Badge, Notice } from "@/components/ui";
 import { StatCard } from "@/components/stat-card";
 import { switchProgress, type SwitchStatus } from "@/lib/billing-switch";
-import { getStripe } from "@/lib/stripe";
+import { cardsReady } from "@/lib/stripe";
 import { siteUrl } from "@/lib/site";
 import { money } from "@/lib/utils";
 import { addDays } from "@/lib/billing-rules";
@@ -26,7 +26,7 @@ export default async function PaymentsPage() {
   const ctx = await requireContext(ADMIN);
   const isOwner = ctx.role === "owner";
   const p = await switchProgress(ctx.gymId);
-  const stripeOn = !!getStripe();
+  const stripeOn = await cardsReady(ctx.gymId);
   const open = p.waiting + p.invited + p.failed;
   const locked = p.scheduled > 0;
   const kiloOffSoon = p.switchDate && p.today >= addDays(p.switchDate, -3);

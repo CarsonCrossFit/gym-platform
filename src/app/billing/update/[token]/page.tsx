@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { Button } from "@/components/ui";
 import { createUpdateCardSession, completeCheckout } from "@/lib/billing";
-import { getStripe } from "@/lib/stripe";
+import { getStripe, withGymStripe, cardsReady } from "@/lib/stripe";
 import { money } from "@/lib/utils";
 import { JoinShell } from "@/app/join/shell";
 import type { Brand } from "@/lib/types";
@@ -29,7 +29,7 @@ export default async function UpdateCardPage({ params, searchParams }: { params:
   const [{ token }, sp] = await Promise.all([params, searchParams]);
   const d = await load(token);
   if (!d) notFound();
-  if (sp.session_id && getStripe()) { try { await completeCheckout(sp.session_id); } catch { /* webhook will retry */ } }
+  if (sp.session_id && getStripe()) { try { await withGymStripe(d.m.gym_id, () => completeCheckout(sp.session_id!)); } catch { /* webhook will retry */ } }
   const plan = (d.m.plans as unknown as { name: string } | null)?.name ?? "membership";
 
   async function go() {
@@ -57,7 +57,7 @@ export default async function UpdateCardPage({ params, searchParams }: { params:
               : <>Update the card used for your {plan}.</>}
           </p>
           <form action={go} className="mt-6">
-            <Button size="lg" className="w-full h-12 text-base" disabled={!getStripe()}>Update my card</Button>
+            <Button size="lg" className="w-full h-12 text-base" disabled={!(await cardsReady(d.m.gym_id))}>Update my card</Button>
           </form>
           <p className="mt-3 text-xs text-muted text-center inline-flex w-full items-center justify-center gap-1"><Lock size={12} />Secured by Stripe. We never see your card number.</p>
         </div>

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { supabaseAdmin } from "./supabase/server";
 import { resendSend, emailConfigured } from "./email";
 import { twilioConfigured } from "./sms";
-import { getStripe, stripeMode } from "./stripe";
+import { getStripe, gymStripe, stripeMode } from "./stripe";
 import { siteUrl } from "./site";
 
 type Admin = ReturnType<typeof supabaseAdmin>;
@@ -94,8 +94,21 @@ export async function serviceChecks(gymId: string): Promise<Check[]> {
 
   // Stripe
   const stripe = getStripe();
+  const gs = await gymStripe(gymId);
   if (!stripe) out.push({ key: "stripe", label: "Card payments (Stripe)", state: "off", detail: "Not connected yet." });
-  else {
+  else if (!gs.direct) {
+    // the gym's own Stripe account (Connect): its status, not the platform's
+    if (!gs.account) out.push({ key: "stripe", label: "Card payments (Stripe)", state: "off", detail: "Not connected yet. The owner connects Stripe in Settings > Connections." });
+    else if (!gs.ready) out.push({ key: "stripe", label: "Card payments (Stripe)", state: "warn", detail: gs.due.length ? `Stripe needs: ${gs.due.slice(0, 3).join("; ")}` : "Stripe is still checking the account." });
+    else {
+      try {
+        await stripe.balance.retrieve({}, { stripeAccount: gs.account });
+        out.push({ key: "stripe", label: "Card payments (Stripe)", state: stripeMode() === "live" ? "ok" : "warn", detail: `${stripeMode() === "live" ? "Live mode" : "Test mode"}. Your own Stripe account${gs.name ? ` (${gs.name})` : ""} is taking card payments.` });
+      } catch (e) {
+        out.push({ key: "stripe", label: "Card payments (Stripe)", state: "down", detail: `Stripe didn't answer for your account: ${(e as Error).message}` });
+      }
+    }
+  } else {
     try {
       await stripe.balance.retrieve();
       const { data: ev } = await admin.from("stripe_events").select("received_at, error").order("received_at", { ascending: false }).limit(1).maybeSingle();

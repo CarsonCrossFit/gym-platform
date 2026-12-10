@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { requireContext, ADMIN } from "@/lib/context";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { friendlyStripeError, getStripe } from "@/lib/stripe";
+import { friendlyStripeError, cardsReady } from "@/lib/stripe";
 import { addDays } from "@/lib/billing-rules";
 import { inviteSwitch, matchCopiedCards, prepareSwitch, scheduleSwitch, startTestCharge } from "@/lib/billing-switch";
 import { deliverQueued } from "@/lib/messaging";
@@ -54,7 +54,7 @@ export async function saveKiloTotals(_: R, fd: FormData): Promise<R> {
 
 export async function runTestCharge(): Promise<R> {
   const ctx = await owner();
-  if (!getStripe()) return { error: "Connect Stripe first (Settings > Connections)." };
+  if (!(await cardsReady(ctx.gymId))) return { error: "Connect Stripe first (Settings > Connections)." };
   try {
     return { url: await startTestCharge(ctx.gymId, ctx.email ?? null) };
   } catch (e) {
@@ -73,7 +73,7 @@ export async function buildSwitchList(): Promise<R> {
 
 export async function matchCards(notify: boolean): Promise<R> {
   const ctx = await owner();
-  if (!getStripe()) return { error: "Connect Stripe first." };
+  if (!(await cardsReady(ctx.gymId))) return { error: "Connect Stripe first." };
   const { data: sw } = await supabaseAdmin().from("golive_items").select("detail").eq("gym_id", ctx.gymId).eq("key", "switch_date").maybeSingle();
   if (!(sw?.detail as { date?: string } | null)?.date) return { error: "Set the switch date first." };
   try {

@@ -6,7 +6,7 @@ import { PageHeader, Card, CardHeader, Badge } from "@/components/ui";
 import { SetCrumb } from "@/components/breadcrumbs";
 import { getStages, getDeskStaff } from "@/lib/leads";
 import { cardOnFile } from "@/lib/billing";
-import { getStripe } from "@/lib/stripe";
+import { cardsReady } from "@/lib/stripe";
 import { STAGE_TONE, LIFECYCLE } from "@/lib/crm-text";
 import { fmtDay, fmtTime, localDate } from "@/lib/time";
 import { prettyPhone, fmtDateTime } from "@/lib/utils";
@@ -59,7 +59,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
         subtitle={<>{[lead.source, lead.interest].filter(Boolean).join(" · ")}{" · "}Lead since {new Date(lead.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: tz })}</>}
         actions={<>
           <Link href={`/admin/people/${p.id}`} className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border border-line bg-surface text-sm font-semibold"><ExternalLink size={16} />Full profile</Link>
-          {lead.stage !== "won" && <SellPlan personId={p.id} plans={plans ?? []} hasCard={card} stripeOn={!!getStripe()} label="Sign them up" defaultPlanId={lead.offer_plan_id ?? ""} />}
+          {lead.stage !== "won" && <SellPlan personId={p.id} plans={plans ?? []} hasCard={card} stripeOn={await cardsReady(ctx.gymId)} label="Sign them up" defaultPlanId={lead.offer_plan_id ?? ""} />}
         </>} />
 
       <div className="grid lg:grid-cols-3 gap-6 items-start">

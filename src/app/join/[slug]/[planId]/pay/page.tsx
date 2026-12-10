@@ -4,7 +4,7 @@ import { getContext } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { dollars as money } from "@/lib/utils";
 import { intervalLabel } from "@/lib/billing-rules";
-import { getStripe } from "@/lib/stripe";
+import { cardsReady } from "@/lib/stripe";
 import { joinData } from "../../../data";
 import { JoinShell } from "../../../shell";
 import { PayButton } from "./pay-button";
@@ -46,7 +46,7 @@ export default async function JoinPay({ params }: { params: Promise<{ slug: stri
         <p className="text-muted">Have a promo code? Enter it on the next screen.</p>
       </div>
       <div className="mt-5">
-        {getStripe()
+        {(await cardsReady(d.gym.id))
           ? <PayButton slug={slug} planId={planId} disabled={!signed} />
           : <p className="text-sm rounded-lg px-3 py-2 bg-amber-50 text-amber-900">Online payments aren&apos;t switched on yet. Please finish signing up at the front desk.</p>}
         <p className="mt-3 text-xs text-muted text-center inline-flex w-full items-center justify-center gap-1"><Lock size={12} />Payments are processed securely by Stripe. We never see your card number.</p>

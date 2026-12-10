@@ -7,7 +7,7 @@ import { sendSms } from "@/lib/sms";
 import { siteUrl } from "@/lib/site";
 import { money } from "@/lib/utils";
 import {
-  getStripe, requireStripe, gymOpts, ensureCustomer, priceFor, BillingError, unix, isoDate, stripeMode,
+  getStripe, requireStripe, gymOpts, ensureCustomer, priceFor, BillingError, unix, isoDate, stripeMode, withGymStripe, platformFee, platformFeePercent,
 } from "@/lib/stripe";
 import {
   dueDunningSteps, daysBetween, checkFreeze, addDays, nextBillDate, personStatusFrom, isRecurring,
@@ -110,11 +110,11 @@ export async function createMembershipCheckout(o: {
     cancel_url: `${siteUrl()}${o.cancelPath}`,
     ...(coupon ? { discounts: [{ coupon }] } : { allow_promotion_codes: true }),
     ...(recurring
-      ? { subscription_data: { metadata: meta } }
-      : { payment_intent_data: { metadata: meta, setup_future_usage: "off_session" as const } }),
+      ? { subscription_data: { metadata: meta, ...(await platformFeePercent(plan.gym_id)) } }
+      : { payment_intent_data: { metadata: meta, setup_future_usage: "off_session" as const, ...(await platformFee(plan.gym_id, plan.price_cents + (plan.signup_fee_cents || 0))) } }),
   };
   // Payment methods (card, bank debit/ACH, Apple Pay...) come from the Stripe dashboard settings.
-  const session = await stripe.checkout.sessions.create(base, gymOpts(plan.gym_id));
+  const session = await stripe.checkout.sessions.create(base, await gymOpts(plan.gym_id));
   await admin.from("memberships").update({ stripe_checkout_id: session.id }).eq("id", m.id);
   return { url: session.url!, membershipId: m.id };
 }
@@ -370,7 +370,7 @@ export async function createUpdateCardSession(o: { personId: string; membershipI
     success_url: `${siteUrl()}${o.returnPath}${o.returnPath.includes("?") ? "&" : "?"}updated=1&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${siteUrl()}${o.returnPath}`,
   };
-  return (await stripe.checkout.sessions.create(base, gymOpts(person.gym_id))).url!;
+  return (await stripe.checkout.sessions.create(base, await gymOpts(person.gym_id))).url!;
 }
 
 async function finishUpdateCard(session: Stripe.Checkout.Session) {
@@ -466,7 +466,7 @@ export async function startFreeze(freezeId: string) {
   if (m.billing === "stripe" && m.stripe_subscription_id && stripe) {
     await stripe.subscriptions.update(m.stripe_subscription_id, {
       pause_collection: { behavior: "void", resumes_at: Math.floor(new Date(`${f.end_date}T12:00:00Z`).getTime() / 1000) },
-    }, gymOpts(m.gym_id));
+    }, await gymOpts(m.gym_id));
   }
   await admin.from("freezes").update({ status: "active" }).eq("id", f.id);
   await admin.from("memberships").update({ status: "frozen", frozen_until: f.end_date }).eq("id", m.id);
@@ -478,7 +478,7 @@ export async function endFreeze(membershipId: string, actor: string | null) {
   const m = await getMembership(admin, membershipId);
   const stripe = getStripe();
   if (m.billing === "stripe" && m.stripe_subscription_id && stripe) {
-    await stripe.subscriptions.update(m.stripe_subscription_id, { pause_collection: "" }, gymOpts(m.gym_id));
+    await stripe.subscriptions.update(m.stripe_subscription_id, { pause_collection: "" }, await gymOpts(m.gym_id));
   }
   await admin.from("freezes").update({ status: "ended", end_date: today() }).eq("membership_id", m.id).eq("status", "active");
   await admin.from("freezes").update({ status: "cancelled" }).eq("membership_id", m.id).eq("status", "scheduled");
@@ -495,9 +495,9 @@ export async function cancelMembership(membershipId: string, o: { when: "now" | 
   let effective = today();
   if (m.billing === "stripe" && m.stripe_subscription_id && stripe) {
     if (o.when === "now") {
-      await stripe.subscriptions.cancel(m.stripe_subscription_id, { cancellation_details: { comment: `${o.reason}${o.comment ? `: ${o.comment}` : ""}`.slice(0, 500) } }, gymOpts(m.gym_id));
+      await stripe.subscriptions.cancel(m.stripe_subscription_id, { cancellation_details: { comment: `${o.reason}${o.comment ? `: ${o.comment}` : ""}`.slice(0, 500) } }, await gymOpts(m.gym_id));
     } else {
-      const sub = await stripe.subscriptions.update(m.stripe_subscription_id, { cancel_at_period_end: true, cancellation_details: { comment: o.reason } }, gymOpts(m.gym_id));
+      const sub = await stripe.subscriptions.update(m.stripe_subscription_id, { cancel_at_period_end: true, cancellation_details: { comment: o.reason } }, await gymOpts(m.gym_id));
       effective = isoDate(unix(sub.items.data[0]?.current_period_end)) ?? today();
     }
   } else if (o.when === "period_end" && m.next_bill_date && m.next_bill_date > today()) {
@@ -525,7 +525,7 @@ export async function undoCancel(membershipId: string, actor: string | null) {
   const m = await getMembership(admin, membershipId);
   if (m.status === "cancelled") throw new BillingError("This membership has already ended. Sell a new one instead.");
   const stripe = getStripe();
-  if (m.billing === "stripe" && m.stripe_subscription_id && stripe) await stripe.subscriptions.update(m.stripe_subscription_id, { cancel_at_period_end: false }, gymOpts(m.gym_id));
+  if (m.billing === "stripe" && m.stripe_subscription_id && stripe) await stripe.subscriptions.update(m.stripe_subscription_id, { cancel_at_period_end: false }, await gymOpts(m.gym_id));
   await admin.from("memberships").update({ cancel_effective_date: null, cancel_requested_at: null, cancel_reason: null, cancel_comment: null }).eq("id", m.id);
   await logBillingEvent(admin, { gym_id: m.gym_id, person_id: m.person_id, membership_id: m.id, kind: "cancel_undone", actor });
 }
@@ -541,13 +541,13 @@ export async function previewPlanChange(membershipId: string, newPlanId: string)
     return { dueNowCents: 0, newPriceCents: plan.price_cents, nextBillDate: m.next_bill_date, prorationDate: 0, planName: plan.name, note: "No charge today. The new price starts on the next bill date." };
   }
   const stripe = requireStripe();
-  const sub = await stripe.subscriptions.retrieve(m.stripe_subscription_id, {}, gymOpts(m.gym_id));
+  const sub = await stripe.subscriptions.retrieve(m.stripe_subscription_id, {}, await gymOpts(m.gym_id));
   const price = await priceFor(plan.id);
   const prorationDate = Math.floor(Date.now() / 1000);
   const inv = await stripe.invoices.createPreview({
     customer: sub.customer as string, subscription: sub.id,
     subscription_details: { items: [{ id: sub.items.data[0].id, price }], proration_behavior: "always_invoice", proration_date: prorationDate },
-  }, gymOpts(m.gym_id));
+  }, await gymOpts(m.gym_id));
   return { dueNowCents: Math.max(0, inv.amount_due), creditCents: inv.amount_due < 0 ? -inv.amount_due : 0, newPriceCents: plan.price_cents, nextBillDate: m.next_bill_date, prorationDate, planName: plan.name };
 }
 
@@ -558,13 +558,13 @@ export async function changePlan(membershipId: string, newPlanId: string, prorat
   if (!plan) throw new BillingError("That plan isn't available.");
   if (m.billing === "stripe" && m.stripe_subscription_id) {
     const stripe = requireStripe();
-    const sub = await stripe.subscriptions.retrieve(m.stripe_subscription_id, {}, gymOpts(m.gym_id));
+    const sub = await stripe.subscriptions.retrieve(m.stripe_subscription_id, {}, await gymOpts(m.gym_id));
     const price = await priceFor(plan.id);
     await stripe.subscriptions.update(sub.id, {
       items: [{ id: sub.items.data[0].id, price }], proration_behavior: "always_invoice",
       proration_date: prorationDate || undefined, payment_behavior: "error_if_incomplete",
       metadata: { ...sub.metadata, plan_id: plan.id },
-    }, gymOpts(m.gym_id));
+    }, await gymOpts(m.gym_id));
   }
   await admin.from("memberships").update({ plan_id: plan.id, price_cents: plan.price_cents }).eq("id", m.id);
   await logBillingEvent(admin, { gym_id: m.gym_id, person_id: m.person_id, membership_id: m.id, kind: "plan_change", detail: { to: plan.name }, actor });
@@ -574,14 +574,14 @@ export async function changePlan(membershipId: string, newPlanId: string, prorat
 // Front desk sales, one-off charges, refunds, credit
 // ---------------------------------------------------------------------------
 
-async function defaultPaymentMethod(customerId: string) {
+async function defaultPaymentMethod(customerId: string, opts: Stripe.RequestOptions) {
   const stripe = requireStripe();
-  const c = await stripe.customers.retrieve(customerId);
+  const c = await stripe.customers.retrieve(customerId, {}, opts);
   if (!("deleted" in c) || !c.deleted) {
     const pm = (c as Stripe.Customer).invoice_settings?.default_payment_method;
     if (pm) return typeof pm === "string" ? pm : pm.id;
   }
-  const list = await stripe.customers.listPaymentMethods(customerId, { limit: 1 });
+  const list = await stripe.customers.listPaymentMethods(customerId, { limit: 1 }, opts);
   return list.data[0]?.id ?? null;
 }
 
@@ -590,12 +590,13 @@ export async function cardOnFile(personId: string) {
   const stripe = getStripe();
   if (!stripe) return null;
   const admin = supabaseAdmin();
-  const { data: p } = await admin.from("people").select("stripe_customer_id").eq("id", personId).single();
+  const { data: p } = await admin.from("people").select("gym_id, stripe_customer_id").eq("id", personId).single();
   if (!p?.stripe_customer_id) return null;
   try {
-    const pmId = await defaultPaymentMethod(p.stripe_customer_id);
+    const opts = await gymOpts(p.gym_id);
+    const pmId = await defaultPaymentMethod(p.stripe_customer_id, opts);
     if (!pmId) return null;
-    const pm = await stripe.paymentMethods.retrieve(pmId);
+    const pm = await stripe.paymentMethods.retrieve(pmId, {}, opts);
     if (pm.card) return `${pm.card.brand[0].toUpperCase()}${pm.card.brand.slice(1)} ending ${pm.card.last4}`;
     if (pm.us_bank_account) return `Bank account ending ${pm.us_bank_account.last4}`;
     return "Saved payment method";
@@ -606,13 +607,15 @@ export async function cardOnFile(personId: string) {
 export async function chargeOneOff(payerId: string, cents: number, description: string, membershipId: string | null, actor: string | null = null) {
   const stripe = requireStripe();
   const { customerId, person } = await ensureCustomer(payerId);
-  const pm = await defaultPaymentMethod(customerId);
+  const opts = await gymOpts(person.gym_id);
+  const pm = await defaultPaymentMethod(customerId, opts);
   if (!pm) throw new BillingError("No card on file. Use \"New card\" instead.");
   const pi = await stripe.paymentIntents.create({
     amount: cents, currency: "usd", customer: customerId, payment_method: pm, off_session: true, confirm: true, description,
     metadata: { gym_id: person.gym_id, person_id: payerId, membership_id: membershipId ?? "", kind: "one_off", description },
-  }, gymOpts(person.gym_id));
-  await recordPaymentIntent(pi.id, { membershipId, description, recordedBy: actor });
+    ...(await platformFee(person.gym_id, cents)),
+  }, opts);
+  await withGymStripe(person.gym_id, () => recordPaymentIntent(pi.id, { membershipId, description, recordedBy: actor }));
   return pi;
 }
 
@@ -629,7 +632,7 @@ export async function siblingPct(admin: Admin, personId: string, plan: { id: str
 }
 async function siblingCoupon(gymId: string, pct: number) {
   const stripe = requireStripe();
-  const c = await stripe.coupons.create({ percent_off: pct, duration: "forever", name: `Sibling discount ${pct}%`, metadata: { gym_id: gymId } }, gymOpts(gymId));
+  const c = await stripe.coupons.create({ percent_off: pct, duration: "forever", name: `Sibling discount ${pct}%`, metadata: { gym_id: gymId } }, await gymOpts(gymId));
   return c.id;
 }
 const discounted = (cents: number, pct: number) => Math.round(cents * (100 - pct) / 100);
@@ -654,7 +657,8 @@ export async function sellPlan(o: { personId: string; planId: string; method: Sa
   if (o.method === "card_on_file") {
     const stripe = requireStripe();
     const { customerId } = await ensureCustomer(payerId);
-    const pm = await defaultPaymentMethod(customerId);
+    const opts = await gymOpts(plan.gym_id);
+    const pm = await defaultPaymentMethod(customerId, opts);
     if (!pm) throw new BillingError("No card on file. Use \"New card\" instead.");
     const { data: m } = await admin.from("memberships").insert({
       gym_id: plan.gym_id, person_id: o.personId, plan_id: plan.id, status: "pending", billing: "stripe", price_cents: price,
@@ -665,10 +669,10 @@ export async function sellPlan(o: { personId: string; planId: string; method: Sa
       if (recurring) {
         const sub = await stripe.subscriptions.create({
           customer: customerId, items: [{ price: await priceFor(plan.id) }], default_payment_method: pm,
-          payment_behavior: "error_if_incomplete", metadata: meta,
+          payment_behavior: "error_if_incomplete", metadata: meta, ...(await platformFeePercent(plan.gym_id)),
           ...(sib ? { discounts: [{ coupon: await siblingCoupon(plan.gym_id, sib) }] } : {}),
-          ...(plan.signup_fee_cents > 0 ? { add_invoice_items: [{ price_data: { currency: "usd", unit_amount: plan.signup_fee_cents, product: (await stripe.prices.retrieve(await priceFor(plan.id))).product as string } }] } : {}),
-        }, gymOpts(plan.gym_id));
+          ...(plan.signup_fee_cents > 0 ? { add_invoice_items: [{ price_data: { currency: "usd", unit_amount: plan.signup_fee_cents, product: (await stripe.prices.retrieve(await priceFor(plan.id), {}, opts)).product as string } }] } : {}),
+        }, await gymOpts(plan.gym_id));
         await admin.from("memberships").update({
           stripe_subscription_id: sub.id, status: "active", start_date: today(), next_bill_date: isoDate(unix(sub.items.data[0]?.current_period_end)),
         }).eq("id", m!.id);
@@ -730,7 +734,7 @@ export async function refundPayment(o: { paymentId: string; amountCents: number;
   let refundId: string | null = null;
   if (p.stripe_payment_intent_id) {
     const stripe = requireStripe();
-    const r = await stripe.refunds.create({ payment_intent: p.stripe_payment_intent_id, amount: o.amountCents, metadata: { reason: o.reason.slice(0, 400), gym_id: p.gym_id } }, { ...gymOpts(p.gym_id), idempotencyKey: `refund-${p.id}-${p.refunded_cents}-${o.amountCents}` });
+    const r = await stripe.refunds.create({ payment_intent: p.stripe_payment_intent_id, amount: o.amountCents, metadata: { reason: o.reason.slice(0, 400), gym_id: p.gym_id } }, { ...(await gymOpts(p.gym_id)), idempotencyKey: `refund-${p.id}-${p.refunded_cents}-${o.amountCents}` });
     refundId = r.id;
   }
   const refunded = p.refunded_cents + o.amountCents;
@@ -748,7 +752,7 @@ export async function addAccountCredit(o: { personId: string; amountCents: numbe
   if (stripe) {
     const { customerId } = await ensureCustomer(o.personId);
     // Negative balance in Stripe = credit applied to the next invoice.
-    const t = await stripe.customers.createBalanceTransaction(customerId, { amount: -o.amountCents, currency: "usd", description: o.reason.slice(0, 300) }, gymOpts(person.gym_id));
+    const t = await stripe.customers.createBalanceTransaction(customerId, { amount: -o.amountCents, currency: "usd", description: o.reason.slice(0, 300) }, await gymOpts(person.gym_id));
     txn = t.id;
   }
   await admin.from("account_credits").insert({ gym_id: person.gym_id, person_id: o.personId, amount_cents: o.amountCents, reason: o.reason, stripe_txn_id: txn, created_by: o.actor });

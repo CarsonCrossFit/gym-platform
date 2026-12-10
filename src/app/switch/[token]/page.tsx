@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { Button } from "@/components/ui";
 import { completeCheckout } from "@/lib/billing";
 import { createSwitchCheckout, switchPageData } from "@/lib/billing-switch";
-import { getStripe } from "@/lib/stripe";
+import { getStripe, withGymStripe } from "@/lib/stripe";
 import { money } from "@/lib/utils";
 import { JoinShell } from "@/app/join/shell";
 import type { Brand } from "@/lib/types";
@@ -18,11 +18,12 @@ const per = (i: string | null) => (i === "week" ? "a week" : i === "year" ? "a y
 export default async function SwitchPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ saved?: string; session_id?: string; desk?: string }> }) {
   const [{ token }, sp] = await Promise.all([params, searchParams]);
   if (!/^[A-Za-z0-9_-]{20,}$/.test(token)) notFound();
-  if (sp.session_id && getStripe()) { try { await completeCheckout(sp.session_id); } catch { /* the webhook retries */ } }
+  const admin = supabaseAdmin();
+  const { data: row } = await admin.from("billing_switch").select("gym_id").eq("token", token).maybeSingle();
+  if (!row) notFound();
+  if (sp.session_id && getStripe()) { try { await withGymStripe(row.gym_id, () => completeCheckout(sp.session_id!)); } catch { /* the webhook retries */ } }
   const d = await switchPageData(token);
   if (!d) notFound();
-  const admin = supabaseAdmin();
-  const { data: row } = await admin.from("billing_switch").select("gym_id").eq("token", token).single();
   const { data: s } = await admin.from("gym_settings").select("brand").eq("gym_id", row!.gym_id).single();
   const brand = (s?.brand ?? {}) as Brand;
   const desk = sp.desk === "1";
