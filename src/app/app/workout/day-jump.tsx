@@ -1,15 +1,16 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { CalendarDays } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
-/** "Pick a date" button: opens the phone's date picker and jumps straight to that day. */
-export function DayJump({ day, max, href }: { day: string; max?: string; href: string }) {
+/** The day's name doubles as the date picker: tap it and the phone's calendar opens. */
+export function DayJump({ day, max, href, label, sub }: { day: string; max?: string; href: string; label: string; sub?: string }) {
   const router = useRouter();
   return (
-    <label className="relative grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-line bg-surface cursor-pointer" title="Pick a date">
-      <CalendarDays size={18} aria-hidden />
-      <span className="sr-only">Pick a date</span>
-      <input type="date" value={day} max={max} data-testid="workout-date"
+    <label className="relative inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg pr-2 cursor-pointer hover:bg-black/5" title="Pick a date">
+      <h1 className="text-2xl font-black tracking-tight truncate">{label}</h1>
+      {sub && <span className="text-sm text-muted whitespace-nowrap">{sub}</span>}
+      <ChevronDown size={18} className="shrink-0 text-muted" aria-hidden />
+      <input type="date" value={day} max={max} data-testid="workout-date" aria-label="Pick a date"
         onChange={(e) => { const v = e.target.value; if (/^\d{4}-\d{2}-\d{2}$/.test(v)) router.push(href.replace("__DAY__", v)); }}
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
     </label>

@@ -9,7 +9,7 @@ import { localDate, addDays, fmtYmd, weekStart, DAY_SHORT } from "@/lib/time";
 import { workoutPrograms, levelNames, type Section } from "@/lib/workouts";
 import { cn } from "@/lib/utils";
 import { ScoreLogger, type Mine } from "./score-logger";
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Dumbbell, Trophy } from "lucide-react";
+import { ChevronLeft, ChevronRight, Dumbbell, Trophy } from "lucide-react";
 import { DayJump } from "./day-jump";
 
 export const metadata = { title: "Workout" };
@@ -44,42 +44,40 @@ export default async function WorkoutPage({ searchParams }: { searchParams: Prom
   const { data: scores } = w && who ? await supabase.from("workout_scores").select("id, section, display, division, note, is_pr, prev_display").eq("workout_id", w.id).eq("person_id", who.id) : { data: [] };
   const mine = new Map((scores ?? []).map((s) => [s.section as number, s as Mine]));
   const q = (o: Record<string, string>) => `/app/workout?${new URLSearchParams({ day, ...(program ? { program: program.key } : {}), ...(who && !who.isMe ? { who: who.id } : {}), ...o })}`;
+  const ws = weekStart(today);
+  const weekName = start === ws ? "This week" : start === addDays(ws, 7) ? "Next week" : start === addDays(ws, -7) ? "Last week" : `Week of ${fmtYmd(start, { month: "short", day: "numeric" })}`;
   const dayLabel = day === today ? "Today" : day === addDays(today, 1) ? "Tomorrow" : day === addDays(today, -1) ? "Yesterday" : fmtYmd(day);
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <Link href={q({ day: addDays(day, -1) })} aria-label="Day before" className="h-10 w-10 grid place-items-center rounded-lg border border-line bg-surface"><ChevronLeft size={18} /></Link>
-        <h1 className="text-2xl font-black tracking-tight flex-1 text-center">{dayLabel}</h1>
-        <Link href={q({ day: addDays(day, 1) })} aria-label="Day after" className={cn("h-10 w-10 grid place-items-center rounded-lg border border-line bg-surface", last && day >= last && "pointer-events-none opacity-40")}><ChevronRight size={18} /></Link>
-      </div>
-      {/* week strip: tap a day; double arrows jump a week; the calendar opens a date picker */}
+      {/* one header: the day name opens a date picker; the strip below picks a day, its arrows jump a week */}
       <div className="space-y-2" data-testid="week-strip">
         <div className="flex items-center gap-2">
-          <Link href={q({ day: addDays(day, -7) })} aria-label="Week before" className="h-10 w-10 shrink-0 grid place-items-center rounded-lg border border-line bg-surface"><ChevronsLeft size={18} /></Link>
-          <span className="flex-1 text-center text-sm font-medium text-muted">
-            {start === weekStart(today) ? "This week" : start === addDays(weekStart(today), 7) ? "Next week" : start === addDays(weekStart(today), -7) ? "Last week" : `Week of ${fmtYmd(start, { month: "short", day: "numeric" })}`}
-            {start !== weekStart(today) && <> · <Link href={q({ day: today })} className="text-brand-strong underline-offset-2 hover:underline">Today</Link></>}
-          </span>
-          <DayJump day={day} max={last ?? undefined} href={q({ day: "__DAY__" })} />
-          <Link href={q({ day: last && addDays(day, 7) > last ? last : addDays(day, 7) })} aria-label="Week after"
-            className={cn("h-10 w-10 shrink-0 grid place-items-center rounded-lg border border-line bg-surface", last && week[6] >= last && "pointer-events-none opacity-40")}><ChevronsRight size={18} /></Link>
+          <DayJump day={day} max={last ?? undefined} href={q({ day: "__DAY__" })} label={dayLabel}
+            sub={day === today || day === addDays(today, 1) || day === addDays(today, -1) ? fmtYmd(day, { weekday: "short", month: "short", day: "numeric" }) : undefined} />
+          <span className="ml-auto text-xs text-muted whitespace-nowrap">{weekName}</span>
+          {day !== today && <Link href={q({ day: today })} className="inline-flex h-9 shrink-0 items-center rounded-full border border-line bg-surface px-3 text-sm font-medium">Today</Link>}
         </div>
-        <div className="grid grid-cols-7 gap-1">
-          {week.map((d, i) => {
-            const off = !!last && d > last;
-            const on = d === day;
-            return (
-              <Link key={d} href={q({ day: d })} data-day={d} aria-current={on ? "date" : undefined} aria-disabled={off || undefined} tabIndex={off ? -1 : undefined}
-                className={cn("flex min-h-14 flex-col items-center justify-center rounded-xl border text-xs", on ? "bg-ink text-white border-ink" : "bg-surface border-line",
-                  d === today && !on && "border-brand", off && "pointer-events-none opacity-40")}>
-                <span className={cn(on ? "text-white/80" : "text-muted")}>{DAY_SHORT[i]}</span>
-                <span className="text-base font-semibold tabular-nums">{Number(d.slice(8))}</span>
-                <span className={cn("mt-0.5 h-1.5 w-1.5 rounded-full", hasWorkout.has(d) ? (on ? "bg-white" : "bg-brand") : "bg-transparent")} aria-hidden />
-                {hasWorkout.has(d) && <span className="sr-only">has a workout</span>}
-              </Link>
-            );
-          })}
+        <div className="flex items-stretch gap-1">
+          <Link href={q({ day: addDays(day, -7) })} aria-label="Week before" className="grid w-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-black/5"><ChevronLeft size={20} /></Link>
+          <div className="grid flex-1 grid-cols-7 gap-1">
+            {week.map((d, i) => {
+              const off = !!last && d > last;
+              const on = d === day;
+              return (
+                <Link key={d} href={q({ day: d })} data-day={d} aria-current={on ? "date" : undefined} aria-disabled={off || undefined} tabIndex={off ? -1 : undefined}
+                  className={cn("flex min-h-12 flex-col items-center justify-center rounded-xl text-xs", on ? "bg-ink text-white" : "bg-surface border border-line",
+                    d === today && !on && "border-brand", off && "pointer-events-none opacity-40")}>
+                  <span className={cn("leading-none", on ? "text-white/80" : "text-muted")}>{DAY_SHORT[i].slice(0, 1)}</span>
+                  <span className="mt-0.5 text-base font-semibold leading-none tabular-nums">{Number(d.slice(8))}</span>
+                  <span className={cn("mt-1 h-1 w-1 rounded-full", hasWorkout.has(d) ? (on ? "bg-white" : "bg-brand") : "bg-transparent")} aria-hidden />
+                  {hasWorkout.has(d) && <span className="sr-only">has a workout</span>}
+                </Link>
+              );
+            })}
+          </div>
+          <Link href={q({ day: last && addDays(day, 7) > last ? last : addDays(day, 7) })} aria-label="Week after"
+            className={cn("grid w-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-black/5", last && week[6] >= last && "pointer-events-none opacity-30")}><ChevronRight size={20} /></Link>
         </div>
       </div>
       {avail.length > 1 && (
