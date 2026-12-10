@@ -19,15 +19,15 @@ export function AccountBanner({ ctx, notice }: { ctx: GymContext; notice?: strin
     );
   const owner = ctx.role === "owner";
   const a = ctx.account;
-  if (owner && (a.status === "past_due" || a.status === "read_only" || a.status === "cancelled"))
+  if ((owner && a.status === "past_due") || a.read_only)
     return (
-      <div className={`${base} bg-red-50 text-red-800`} data-testid="account-banner" data-status={a.status}>
+      <div className={`${base} bg-red-50 text-red-800`} data-testid="account-banner" data-status={a.status} data-paused={a.read_only ? "1" : "0"}>
         <AlertTriangle size={16} className="shrink-0" />
         <span className="flex-1 min-w-0">
-          {a.status === "past_due" ? "The last payment for your gym software didn't go through." : "Your gym software account is paused, so screens are look-only."}
-          {" "}Your members&apos; bookings and payments keep working.
+          {a.status === "past_due" ? "The last payment for your gym software didn't go through." : "Your gym software account is paused, so these screens are look-only."}
+          {" "}Your members&apos; bookings and payments keep working{owner ? "." : ". Ask the owner to fix billing."}
         </span>
-        <Link href="/admin/settings/plan" className="font-semibold underline">Fix billing</Link>
+        {owner && <Link href="/admin/settings/plan" className="font-semibold underline">{a.status === "past_due" || a.status === "read_only" ? "Fix billing" : "Choose a plan"}</Link>}
       </div>
     );
   const days = trialDaysLeft(a);

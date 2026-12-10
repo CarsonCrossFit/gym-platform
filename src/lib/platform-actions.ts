@@ -153,6 +153,8 @@ export async function savePlatformSettings(_: R, fd: FormData): Promise<R> {
   const until = String(fd.get("banner_until") || "").trim();
   const email = String(fd.get("support_email") || "").trim();
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "The support email doesn't look right." };
+  const grace = Math.round(Number(fd.get("grace_days") ?? 14));
+  if (!(grace >= 0 && grace <= 60)) return { error: "Days to fix a failed payment must be 0 to 60." };
   const feePct = Number(String(fd.get("platform_fee") ?? "0").replace("%", "").trim() || 0);
   if (!(feePct >= 0 && feePct <= 10)) return { error: "Your cut must be between 0% and 10%." };
   const row = {
@@ -163,6 +165,7 @@ export async function savePlatformSettings(_: R, fd: FormData): Promise<R> {
     banner_until: until ? new Date(`${until}T23:59:59`).toISOString() : null,
     support_email: email || null,
     platform_fee_bps: Math.round(feePct * 100),
+    grace_days: grace,
     updated_at: new Date().toISOString(),
   };
   const { error } = await admin.from("platform_settings").update(row).eq("id", true);

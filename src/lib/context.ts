@@ -77,12 +77,17 @@ export const getContext = cache(async (): Promise<GymContext | null> => {
   };
 });
 
-export async function requireContext(allowed?: Role[]) {
+export const PAUSED_MESSAGE = "Your gym software account is paused, so changes are switched off. The owner can fix billing in Settings > Plan & billing.";
+
+export async function requireContext(allowed?: Role[], o: { whilePaused?: boolean } = {}) {
   const ctx = await getContext();
   if (!ctx) redirect("/login");
   if (allowed && !allowed.includes(ctx.role)) redirect(homeFor(ctx.role));
   // Support visits are look-only: no server action (save, send, charge...) runs, whatever the screen.
   if (ctx.support && (await headers()).get("next-action")) throw new Error("Support mode is read-only.");
+  // Unpaid software bill or a trial that ended: the office screens are look-only until billing is fixed.
+  // Members and coaches carry on, so classes, bookings and member payments keep running.
+  if (!o.whilePaused && ctx.account.read_only && DESK.includes(ctx.role) && (await headers()).get("next-action")) throw new Error(PAUSED_MESSAGE);
   return ctx;
 }
 

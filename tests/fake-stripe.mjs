@@ -5,7 +5,8 @@
 // GET /v2/core/accounts/:id, /v1/accounts/:id, /oauth/authorize (redirects back with a code), /oauth/token.
 //   node tests/fake-stripe.mjs            (port 4466)
 // Point the app at it with STRIPE_SECRET_KEY=sk_test_... and STRIPE_API_BASE=http://localhost:4466.
-// Test helpers: GET /_state, POST /_reset, POST /_customer {email,name,phone,card:true}, GET /_checkout/:id (pays/saves and redirects).
+// Test helpers: GET /_state, POST /_reset, POST /_customer {email,name,phone,card:true}, GET /_checkout/:id (pays/saves and redirects),
+// POST /_sub/:id {status} (Stripe moved a subscription on), GET /_portal (Stripe's billing page: straight back).
 import http from "node:http";
 import { randomBytes } from "node:crypto";
 
@@ -46,6 +47,10 @@ function addCard(customer) {
   const pm = { id: id("pm"), object: "payment_method", type: "card", customer, card: { brand: "visa", last4: "4242", exp_month: 12, exp_year: 2030 } };
   db.pms[pm.id] = pm;
   return pm;
+}
+function subOut(sub, expand) {
+  if (!expand.includes("default_payment_method") || typeof sub.default_payment_method !== "string") return sub;
+  return { ...sub, default_payment_method: db.pms._raw?.[sub.default_payment_method] ?? db.pms[sub.default_payment_method] ?? sub.default_payment_method };
 }
 function custObj(c) { return { ...c, object: "customer", deleted: undefined }; }
 function intervalSeconds(interval) { return interval === "week" ? 7 * 86400 : interval === "year" ? 366 * 86400 : 31 * 86400; }
@@ -93,6 +98,15 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(302, { location: back.toString() }); return res.end();
   }
   if (p === "/_reset") { reset(); return send(res, { ok: true }); }
+  if (p === "/_portal") { res.writeHead(302, { location: url.searchParams.get("return") || "/" }); return res.end(); }
+  if ((m = p.match(/^\/_sub\/(sub_\w+)$/)) && req.method === "POST") {
+    // test helper: Stripe moved the subscription on (trial over, a payment failed or recovered, cancelled)
+    const sub = (db.subs._raw ?? db.subs)[m[1]];
+    if (!sub) return err(res, 404, "no subscription");
+    if (form.status) sub.status = form.status;
+    if (form.status === "active" && sub.trial_end) { const it = sub.items.data[0]; it.current_period_start = now(); it.current_period_end = now() + intervalSeconds(it.price.recurring?.interval); }
+    return send(res, sub);
+  }
   if (p === "/_customer" && req.method === "POST") {
     const c = { id: id("cus"), email: form.email ?? null, name: form.name ?? null, phone: form.phone ?? null, metadata: {}, invoice_settings: { default_payment_method: null }, created: now() };
     db.customers[c.id] = c;
@@ -111,9 +125,11 @@ const server = http.createServer(async (req, res) => {
       const price = db.prices[s._items?.[0]?.price];
       if (!price) return err(res, 400, "no price on the session");
       const pm = addCard(s.customer);
-      const sub = { id: id("sub"), object: "subscription", customer: s.customer, status: "active", default_payment_method: pm.id, billing_cycle_anchor: now(),
-        trial_end: null, metadata: s._subData?.metadata ?? {}, application_fee_percent: s._subData?.application_fee_percent ? Number(s._subData.application_fee_percent) : null,
-        items: { object: "list", data: [{ id: id("si"), price, current_period_start: now(), current_period_end: now() + intervalSeconds(price.recurring?.interval) }] },
+      const trialEnd = s._subData?.trial_end ? Number(s._subData.trial_end) : null;
+      const sub = { id: id("sub"), object: "subscription", customer: s.customer, status: trialEnd ? "trialing" : "active", default_payment_method: pm.id, billing_cycle_anchor: now(),
+        trial_end: trialEnd, metadata: s._subData?.metadata ?? {}, application_fee_percent: s._subData?.application_fee_percent ? Number(s._subData.application_fee_percent) : null,
+        cancel_at_period_end: false, cancel_at: null,
+        items: { object: "list", data: [{ id: id("si"), price, current_period_start: now(), current_period_end: trialEnd ?? now() + intervalSeconds(price.recurring?.interval) }] },
         cancel_at_period_end: false, pause_collection: null };
       db.subs[sub.id] = sub; s.subscription = sub.id; s.payment_status = "paid";
     } else if (s.mode === "payment") {
@@ -222,7 +238,32 @@ const server = http.createServer(async (req, res) => {
     };
     db.subs[sub.id] = sub; return done(sub);
   }
-  if ((m = p.match(/^\/v1\/subscriptions\/(sub_\w+)$/))) { const s = db.subs[m[1]]; return s ? done(s) : err(res, 404, "No such subscription", "resource_missing"); }
+  if ((m = p.match(/^\/v1\/subscriptions\/(sub_\w+)$/))) {
+    const s = db.subs[m[1]];
+    if (!s) return err(res, 404, "No such subscription", "resource_missing");
+    if (req.method === "DELETE") { s.status = "canceled"; s.canceled_at = now(); return done(subOut(s, [])); }
+    if (req.method === "POST") {
+      if (form.cancel_at_period_end !== undefined) s.cancel_at_period_end = form.cancel_at_period_end === "true" || form.cancel_at_period_end === true;
+      if (form.metadata) s.metadata = { ...s.metadata, ...form.metadata };
+      if (form.default_payment_method) s.default_payment_method = form.default_payment_method;
+      if (form.pause_collection !== undefined) s.pause_collection = form.pause_collection || null;
+      const it = form.items?.[0];
+      if (it?.price) {
+        const price = db.prices[it.price];
+        if (!price) return err(res, 400, `No such price: '${it.price}'`);
+        const item = s.items.data.find((x) => x.id === it.id) ?? s.items.data[0];
+        item.price = price;
+        if (price.recurring?.interval !== undefined && s.status === "active") item.current_period_end = item.current_period_start + intervalSeconds(price.recurring.interval);
+        s.proration_behavior = form.proration_behavior ?? "create_prorations";
+      }
+    }
+    const ex = [].concat(form.expand ?? [], [...url.searchParams.entries()].filter(([k]) => k.startsWith("expand")).map(([, v]) => v));
+    return done(subOut(s, ex));
+  }
+  if (p === "/v1/billing_portal/sessions" && req.method === "POST") {
+    if (!db.customers[form.customer]) return err(res, 400, `No such customer: '${form.customer}'`);
+    return send(res, { id: id("bps"), object: "billing_portal.session", customer: form.customer, return_url: form.return_url, url: `http://localhost:${PORT}/_portal?return=${encodeURIComponent(form.return_url ?? "")}` });
+  }
 
   if (p === "/v1/checkout/sessions" && req.method === "POST") {
     const items = form.line_items ?? [];

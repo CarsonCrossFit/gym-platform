@@ -14,12 +14,13 @@ export default async function PlatformGym({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const supabase = await supabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
-  const [{ data: all }, { data: plans }, { data: setup }, { data: log }, { data: mine }] = await Promise.all([
+  const [{ data: all }, { data: plans }, { data: setup }, { data: log }, { data: mine }, { data: bill }] = await Promise.all([
     supabase.rpc("platform_gyms"),
     supabase.from("platform_plans").select("key, name, features, sort").order("sort"),
     supabase.rpc("gym_setup_progress", { p_gym: id }),
     supabase.from("platform_audit").select("at, action, actor_email, detail").eq("gym_id", id).order("at", { ascending: false }).limit(20),
     supabase.from("gym_users").select("role").eq("gym_id", id).eq("user_id", user?.id ?? "").maybeSingle(),
+    supabase.from("gym_accounts").select("stripe_customer_id, stripe_subscription_id, card_label, current_period_end, cancel_at_period_end, past_due_since, stripe_connect_id, stripe_connect_ready, uses_platform_stripe").eq("gym_id", id).maybeSingle(),
   ]);
   const g = ((all ?? []) as PlatformGym[]).find((x) => x.id === id);
   if (!g) notFound();
@@ -34,7 +35,8 @@ export default async function PlatformGym({ params }: { params: Promise<{ id: st
 
       <div className="grid lg:grid-cols-4 gap-3">
         <Card className="p-4"><p className="text-xs uppercase text-muted font-medium">Plan</p><p className="text-xl font-semibold mt-1">{g.plan_name}</p><Badge tone={g.status === "active" || g.status === "comped" ? "green" : g.status === "trial" ? "blue" : "red"}>{STATUS_LABEL[g.status]}</Badge>{g.status === "trial" && g.trial_ends_at && <p className="text-xs text-muted mt-1">Trial ends {fmtDate(g.trial_ends_at)}</p>}</Card>
-        <Card className="p-4"><p className="text-xs uppercase text-muted font-medium">Pays you</p><p className="text-xl font-semibold mt-1">{g.mrr_cents ? `${money(g.mrr_cents)}/mo` : "Nothing yet"}</p><p className="text-xs text-muted">{g.billing_interval === "year" ? "Billed yearly" : "Billed monthly"}</p></Card>
+        <Card className="p-4"><p className="text-xs uppercase text-muted font-medium">Pays you</p><p className="text-xl font-semibold mt-1">{g.mrr_cents ? `${money(g.mrr_cents)}/mo` : "Nothing yet"}</p><p className="text-xs text-muted" data-testid="gym-billing">{g.status === "comped" ? "Free" : bill?.stripe_subscription_id ? <>{bill.card_label ?? "Card on file"} · {g.billing_interval === "year" ? "yearly" : "monthly"}{bill.cancel_at_period_end ? ` · cancels ${fmtDate(bill.current_period_end)}` : bill.current_period_end ? ` · next bill ${fmtDate(bill.current_period_end)}` : ""}{bill.stripe_customer_id && <> · <a className="underline" target="_blank" rel="noreferrer" href={`https://dashboard.stripe.com/customers/${bill.stripe_customer_id}`}>Stripe</a></>}</> : "No card yet"}</p>
+          <p className="text-xs text-muted">Member payments: {bill?.uses_platform_stripe && !bill?.stripe_connect_id ? "your Stripe account" : bill?.stripe_connect_id ? (bill.stripe_connect_ready ? "their own Stripe" : "their Stripe, not ready") : "not set up"}</p></Card>
         <Card className="p-4"><p className="text-xs uppercase text-muted font-medium">Active members</p><p className="text-xl font-semibold mt-1">{g.active_members}{g.member_limit && g.status !== "comped" ? ` of ${g.member_limit}` : ""}</p><p className="text-xs text-muted">{g.checkins_14} check-ins in 2 weeks (before: {g.checkins_prev_14})</p></Card>
         <Card className="p-4" data-testid="gym-health" data-label={h.label}><p className="text-xs uppercase text-muted font-medium">Health</p><p className={cn("text-xl font-semibold mt-1", h.label === "Healthy" ? "text-emerald-700" : h.label === "Watch" ? "text-amber-700" : "text-red-700")}>{h.label} <span className="text-sm text-muted font-normal">{h.score}/100</span></p><p className="text-xs text-muted">Staff last signed in: {relDays(g.last_staff_login)}</p></Card>
       </div>
@@ -43,7 +45,7 @@ export default async function PlatformGym({ params }: { params: Promise<{ id: st
       <div className="grid lg:grid-cols-[1fr_380px] gap-5 items-start">
         <div className="space-y-5">
           <Card>
-            <CardHeader title="Plan and status" subtitle="Changes here take effect right away. Card billing for the software comes in a later step." />
+            <CardHeader title="Plan and status" subtitle={bill?.stripe_subscription_id ? "This gym pays by card. Changes here only change what the app unlocks, not what Stripe charges: for a price change, ask them to switch plans on their Plan & billing page." : "Changes here take effect right away."} />
             <div className="px-5 pb-5"><PlanStatus gym={id} plan={g.plan_key} interval={g.billing_interval} status={g.status} plans={(plans ?? []).map((p) => ({ key: p.key, name: p.name }))} /></div>
           </Card>
           <Card>

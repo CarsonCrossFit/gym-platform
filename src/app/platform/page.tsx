@@ -8,7 +8,7 @@ import { ChevronRight, Building2 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-type Metrics = { mrr_cents: number; gyms: number; paying: number; trials: number; trials_ending_7d: number; past_due: number; comped: number; new_30d: number; cancelled_30d: number; converted: number; signed_up: number };
+type Metrics = { mrr_cents: number; gyms: number; paying: number; trials: number; trials_ending_7d: number; trials_with_card?: number; cancelling?: number; past_due: number; comped: number; new_30d: number; cancelled_30d: number; converted: number; signed_up: number };
 
 export default async function PlatformHome() {
   const supabase = await supabaseServer();
@@ -29,7 +29,7 @@ export default async function PlatformHome() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-testid="platform-metrics">
         <StatCard label="Monthly recurring revenue" value={money(metrics.mrr_cents ?? 0)} hint={`${metrics.paying ?? 0} paying gym${metrics.paying === 1 ? "" : "s"}`} href="/platform/gyms?status=active" cta="See paying gyms" />
-        <StatCard label="Free trials" value={metrics.trials ?? 0} hint={`${metrics.trials_ending_7d ?? 0} end in the next 7 days`} href="/platform/gyms?status=trial" cta="See trials" />
+        <StatCard label="Free trials" value={metrics.trials ?? 0} hint={`${metrics.trials_with_card ?? 0} with a card · ${metrics.trials_ending_7d ?? 0} end in the next 7 days`} href="/platform/gyms?status=trial" cta="See trials" />
         <StatCard label="Payment problems" value={metrics.past_due ?? 0} tone={(metrics.past_due ?? 0) > 0 ? "down" : undefined} hint={(metrics.past_due ?? 0) > 0 ? "Failed or paused" : "None"} href="/platform/gyms?status=past_due" cta="See them" />
         <StatCard label="Trial to paid" value={conv === null ? "—" : `${conv}%`} hint={`${metrics.new_30d ?? 0} new in 30 days · ${metrics.cancelled_30d ?? 0} cancelled`} href="/platform/gyms" cta="See all gyms" />
       </div>

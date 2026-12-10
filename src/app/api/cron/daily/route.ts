@@ -7,6 +7,7 @@ import { syncAllXero } from "@/lib/xero";
 import { runJob } from "@/lib/monitor";
 import { switchReminders } from "@/lib/billing-switch";
 import { weeklyHealth } from "@/lib/health";
+import { softwareDaily } from "@/lib/software-billing";
 
 export const maxDuration = 300;
 
@@ -43,5 +44,7 @@ async function daily() {
   // Moving from Kilo: "add your card" reminders, then the Monday health email.
   const switching = await switchReminders();
   const health = await weeklyHealth();
-  return { billing, crm, notified, tabs, storeTabs, xero, switching, health };
+  // Gyms paying for the software: trial reminders, ended trials, bills unpaid past the grace period.
+  const software = await softwareDaily().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+  return { billing, crm, notified, tabs, storeTabs, xero, switching, health, software };
 }

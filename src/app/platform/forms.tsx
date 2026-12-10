@@ -57,7 +57,7 @@ export function PlanForm({ plan, isNew }: { plan: PlanRow; isNew?: boolean }) {
   );
 }
 
-export type PlatformSettings = { signups_open: boolean; trial_days: number; default_plan: string; banner: string | null; banner_until: string | null; support_email: string | null; platform_fee_bps: number };
+export type PlatformSettings = { signups_open: boolean; trial_days: number; default_plan: string; banner: string | null; banner_until: string | null; support_email: string | null; platform_fee_bps: number; grace_days: number };
 
 export function SettingsForm({ s, plans }: { s: PlatformSettings; plans: { key: string; name: string }[] }) {
   const f = useSubmit(savePlatformSettings);
@@ -68,6 +68,9 @@ export function SettingsForm({ s, plans }: { s: PlatformSettings; plans: { key: 
         <Field label="Free trial length (days)"><Input name="trial_days" type="number" min={0} max={90} defaultValue={s.trial_days} /></Field>
         <Field label="Plan new gyms try"><Select name="default_plan" defaultValue={s.default_plan}>{plans.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}</Select></Field>
         <Field label="Support email" hint="Shown to gyms when they need help"><Input name="support_email" type="email" defaultValue={s.support_email ?? ""} /></Field>
+        <Field label="Days to fix a failed payment" hint="After this many days unpaid, the gym's office screens go look-only. Members are never affected.">
+          <Input name="grace_days" type="number" min={0} max={60} defaultValue={s.grace_days ?? 14} />
+        </Field>
         <Field label="Your cut of member payments (%)" hint="Only for gyms with their own Stripe. 0 = none. Stripe adds its own card fee on top.">
           <Input name="platform_fee" inputMode="decimal" defaultValue={((s.platform_fee_bps ?? 0) / 100).toString()} />
         </Field>

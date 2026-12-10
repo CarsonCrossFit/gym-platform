@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { platformStripe, withStripeAccount, OtherGymError } from "@/lib/stripe";
 import { onAccountEvent } from "@/lib/stripe-connect";
+import { finishSoftwareCheckout, isSoftwareEvent, onSoftwareInvoice, syncSoftwareSubscription } from "@/lib/software-billing";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { completeCheckout, onInvoiceFailed, onInvoicePaid, onSubscriptionChanged, recordPaymentIntent, syncInvoice } from "@/lib/billing";
 
@@ -23,6 +24,8 @@ export async function POST(req: Request) {
 
   // A gym's own Stripe account: only accounts connected to a gym here, and handled inside that account.
   const account = event.account ?? null;
+  // A gym paying the platform for the software (the platform's own account, tagged gym_software)
+  if (!account && isSoftwareEvent(event.data.object)) return handleSoftware(event, admin);
   let gymId: string | null = null;   // the only gym this event may touch
   if (account) {
     if (event.type === "account.updated" || event.type === "account.application.deauthorized") {
@@ -44,6 +47,36 @@ export async function POST(req: Request) {
     gymId = direct?.length === 1 ? direct[0].gym_id : null;
   }
   return withStripeAccount(account, () => handle(event, admin), gymId);
+}
+
+async function handleSoftware(event: Stripe.Event, admin: ReturnType<typeof supabaseAdmin>) {
+  const { data: seen } = await admin.from("stripe_events").select("processed_at").eq("id", event.id).maybeSingle();
+  if (seen?.processed_at) return NextResponse.json({ ok: true, duplicate: true });
+  if (!seen) await admin.from("stripe_events").insert({ id: event.id, type: event.type });
+  try {
+    const o = event.data.object as unknown;
+    switch (event.type) {
+      case "checkout.session.completed":
+        await finishSoftwareCheckout((o as Stripe.Checkout.Session).id);
+        break;
+      case "customer.subscription.created":
+      case "customer.subscription.updated":
+      case "customer.subscription.deleted":
+        await syncSoftwareSubscription(o as Stripe.Subscription);
+        break;
+      case "invoice.paid":
+        await onSoftwareInvoice(o as Stripe.Invoice, true);
+        break;
+      case "invoice.payment_failed":
+        await onSoftwareInvoice(o as Stripe.Invoice, false);
+        break;
+    }
+    await admin.from("stripe_events").update({ processed_at: new Date().toISOString(), error: null }).eq("id", event.id);
+    return NextResponse.json({ ok: true, software: true });
+  } catch (e) {
+    await admin.from("stripe_events").update({ error: String((e as Error)?.message ?? e).slice(0, 500) }).eq("id", event.id);
+    return new NextResponse("Handler error", { status: 500 });
+  }
 }
 
 type Meta = Record<string, string> | null | undefined;
