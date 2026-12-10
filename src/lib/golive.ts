@@ -1,7 +1,7 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/server";
 import { getStripe, stripeMode } from "./stripe";
-import { emailConfigured } from "./email";
+import { emailConfigured, resendBase } from "./email";
 import { twilioConfigured } from "./sms";
 import { siteUrl } from "./site";
 
@@ -22,7 +22,7 @@ async function resendDomain(): Promise<{ verified: boolean | null; detail: strin
   const domain = (from.match(/@([^>\s]+)/)?.[1] ?? "").toLowerCase();
   if (!emailConfigured() || !domain) return { verified: false, detail: "Email isn't connected yet." };
   try {
-    const r = await fetch("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` }, signal: AbortSignal.timeout(TIMEOUT) });
+    const r = await fetch(`${resendBase()}/domains`, { headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` }, signal: AbortSignal.timeout(TIMEOUT) });
     if (r.status === 401 || r.status === 403) return { verified: null, detail: `Your Resend key can only send, so the app can't look up ${domain}. Tick this once Resend > Domains shows it as Verified.` };
     const j = (await r.json()) as { data?: { name: string; status: string }[] };
     const d = (j.data ?? []).find((x) => x.name.toLowerCase() === domain);
@@ -80,10 +80,11 @@ type CountRow = { plan?: string; status: string; n: number };
 export type ReconRow = { plan?: string; status: string; kilo: number; here: number; ok: boolean };
 
 export async function reconciliation(gymId: string, admin: Admin = supabaseAdmin()) {
-  const { data: counts } = await admin.rpc("golive_counts", { p_gym: gymId });
-  const here = (counts ?? {}) as { memberships: CountRow[]; people: CountRow[]; attendance: number; leads: number; paying: number; kilo_billed: number };
   const lastJob = async (kind: string) => (await admin.from("import_jobs").select("id, file_name, row_count, created_count, updated_count, skipped_count, created_at, source_counts").eq("gym_id", gymId).eq("kind", kind).order("created_at", { ascending: false }).limit(1).maybeSingle()).data;
   const [mJob, pJob, aJob, lJob] = await Promise.all([lastJob("memberships"), lastJob("members"), lastJob("attendance"), lastJob("leads")]);
+  const since = ((pJob?.source_counts as { started_at?: string } | null)?.started_at) ?? null;
+  const { data: counts } = await admin.rpc("golive_counts", { p_gym: gymId, p_since: since });
+  const here = (counts ?? {}) as { memberships: CountRow[]; people: CountRow[]; attendance: number; leads: number; paying: number; kilo_billed: number };
   const key = (r: CountRow) => `${(r.plan ?? "").toLowerCase()}|${r.status}`;
 
   const compare = (kilo: CountRow[], ours: CountRow[], withPlan: boolean) => {
@@ -100,16 +101,16 @@ export async function reconciliation(gymId: string, admin: Admin = supabaseAdmin
   const mKilo = ((mJob?.source_counts as { memberships?: CountRow[] } | null)?.memberships) ?? null;
   const pKilo = ((pJob?.source_counts as { people?: CountRow[] } | null)?.people) ?? null;
   const memberships = mKilo ? compare(mKilo, here.memberships ?? [], true) : [];
-  // Members file vs here: only statuses the file has (people created from leads or by hand aren't in it).
-  const people = pKilo ? compare(pKilo, (here.people ?? []).filter((r) => pKilo.some((k) => k.status === r.status)), false) : [];
+  // Members file vs here: everyone the last members file touched, by their status now.
+  const people = pKilo && since ? compare(pKilo, here.people ?? [], false) : [];
   const { data: totals } = await admin.from("golive_items").select("detail, updated_at").eq("gym_id", gymId).eq("key", "kilo_totals").maybeSingle();
   const kiloActive = (totals?.detail as { active?: number } | null)?.active ?? null;
-  const ready = !!mKilo && !!pKilo;
+  const ready = !!mKilo && !!pKilo && !!since;
   const matches = ready && memberships.every((r) => r.ok) && people.every((r) => r.ok) && (kiloActive === null || kiloActive === here.paying);
   return {
     jobs: { memberships: mJob, members: pJob, attendance: aJob, leads: lJob },
     memberships, people, here, kiloActive, kiloActiveAt: totals?.updated_at ?? null, ready, matches,
-    oldFiles: !mKilo && !!mJob,   // imported before the reconciliation existed: run the final import again
+    oldFiles: (!mKilo && !!mJob) || (!since && !!pJob),   // imported before the reconciliation existed: run the final import again
   };
 }
 

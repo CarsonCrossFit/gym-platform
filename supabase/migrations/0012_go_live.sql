@@ -55,6 +55,8 @@ grant select on public.billing_switch to authenticated;
 grant all on public.billing_switch to service_role;
 
 alter table public.import_jobs add column if not exists source_counts jsonb;
+-- When this person was last in a Kilo members file (the reconciliation counts exactly those people).
+alter table public.people add column if not exists kilo_seen_at timestamptz;
 
 create table if not exists public.app_errors (
   id          bigserial primary key,
@@ -130,7 +132,8 @@ grant execute on function public.log_app_error(text, text, text, text, text, tex
 -- Reconciliation: what's here now, by plan and status (Kilo memberships only)
 -- and members by status. Compared on the page with the Kilo file's counts.
 -- ---------------------------------------------------------------------
-create or replace function public.golive_counts(p_gym uuid) returns jsonb
+drop function if exists public.golive_counts(uuid);
+create or replace function public.golive_counts(p_gym uuid, p_since timestamptz default null) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 begin
   if not (app.is_system() or app.is_admin(p_gym)) then raise exception 'Not allowed'; end if;
@@ -142,7 +145,8 @@ begin
         group by 1, 2) q),
     'people', (select coalesce(jsonb_agg(jsonb_build_object('status', status, 'n', n) order by status), '[]'::jsonb) from (
         select status, count(*)::int n from public.people
-        where gym_id = p_gym and not is_sample and archived_at is null and status <> 'lead'
+        where gym_id = p_gym and not is_sample and archived_at is null and kilo_seen_at is not null
+          and (p_since is null or kilo_seen_at >= p_since)
         group by 1) q),
     'attendance', (select count(*)::int from public.check_ins where gym_id = p_gym and method = 'import'),
     'leads', (select count(*)::int from public.leads l join public.people p on p.id = l.person_id where l.gym_id = p_gym and not p.is_sample),
@@ -150,8 +154,8 @@ begin
     'kilo_billed', (select count(*)::int from public.memberships where gym_id = p_gym and not is_sample and billing = 'external' and status in ('active','past_due','frozen'))
   );
 end $$;
-revoke execute on function public.golive_counts(uuid) from public, anon;
-grant execute on function public.golive_counts(uuid) to authenticated, service_role;
+revoke execute on function public.golive_counts(uuid, timestamptz) from public, anon;
+grant execute on function public.golive_counts(uuid, timestamptz) to authenticated, service_role;
 
 -- ---------------------------------------------------------------------
 -- Weekly health numbers: the last 7 full days vs the 7 before.

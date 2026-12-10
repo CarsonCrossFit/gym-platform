@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dueDunningSteps, checkFreeze, addDays, nextBillDate, personStatusFrom, saveOfferFor, isRecurring } from "../src/lib/billing-rules.ts";
+import { dueDunningSteps, checkFreeze, addDays, nextBillDate, personStatusFrom, saveOfferFor, isRecurring, addPeriods, firstChargeDate } from "../src/lib/billing-rules.ts";
 
 const rules = { dunning_lock_day: 10, dunning_cancel_day: 21 };
 
@@ -60,4 +60,27 @@ test("cancel flow: one save offer matched to the reason", () => {
 test("plans: packs and drop-ins are not recurring", () => {
   assert.equal(isRecurring("once"), false);
   assert.equal(isRecurring("month"), true);
+});
+
+// Moving members from Kilo (Phase 8): first charge here = their Kilo bill day, rolled to the switch date
+test("addPeriods keeps the billing day where the month allows", () => {
+  assert.equal(addPeriods("2026-01-31", "month", 1), "2026-02-28");
+  assert.equal(addPeriods("2026-01-31", "month", 2), "2026-03-31");
+  assert.equal(addPeriods("2026-12-15", "month", 1), "2027-01-15");
+  assert.equal(addPeriods("2026-12-30", "week", 1), "2027-01-06");
+  assert.equal(addPeriods("2024-02-29", "year", 1), "2025-02-28");
+});
+
+test("firstChargeDate follows the Kilo bill day from the switch date on", () => {
+  // Kilo bills Dec 15, switch Jan 1: Kilo takes Dec 15, this app takes Jan 15
+  assert.equal(firstChargeDate("2026-12-15", "month", "2027-01-01"), "2027-01-15");
+  // Kilo's next bill is after the switch: this app takes it
+  assert.equal(firstChargeDate("2027-01-20", "month", "2027-01-01"), "2027-01-20");
+  // billed exactly on the switch date: this app takes it (Kilo bills only before it)
+  assert.equal(firstChargeDate("2027-01-01", "month", "2027-01-01"), "2027-01-01");
+  // a stale Kilo date months ago rolls forward whole months, keeping the day
+  assert.equal(firstChargeDate("2026-08-31", "month", "2027-01-01"), "2027-01-31");
+  assert.equal(firstChargeDate("2026-12-20", "week", "2027-01-01"), "2027-01-03");
+  // no Kilo date: billing starts on the switch date
+  assert.equal(firstChargeDate(null, "month", "2027-01-01"), "2027-01-01");
 });

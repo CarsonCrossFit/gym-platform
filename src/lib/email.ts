@@ -1,5 +1,10 @@
 import "server-only";
 
+/** Resend's API. Local tests can point it at tests/fake-resend.mjs; production always uses the real one. */
+export function resendBase() {
+  return (process.env.NODE_ENV !== "production" && process.env.RESEND_API_URL) || "https://api.resend.com";
+}
+
 export function emailConfigured() {
   return !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
 }
@@ -11,7 +16,7 @@ export async function resendSend(o: { to: string; subject: string; html: string;
   // "Gym Name <hello@domain>" when EMAIL_FROM is just an address
   const sender = o.fromName && !from.includes("<") ? `${o.fromName.replace(/[<>"]/g, "")} <${from}>` : from;
   try {
-    const r = await fetch("https://api.resend.com/emails", {
+    const r = await fetch(`${resendBase()}/emails`, {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ from: sender, to: o.to, subject: o.subject, html: o.html, text: o.text, reply_to: o.replyTo || undefined, headers: o.headers }),

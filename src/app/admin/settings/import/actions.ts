@@ -27,6 +27,7 @@ export async function runImport(kind: ImportKind, fileName: string, mapping: Rec
   const g = ctx.gymId;
   const tz = ctx.settings.contact.timezone || "America/Los_Angeles";
   const out: ImportSummary = { created: 0, updated: 0, skipped: 0, problems: [] };
+  const startedAt = new Date().toISOString();   // marks everyone in a members file, for the go-live reconciliation
 
   // Load everyone once so we can match quickly and never create duplicates.
   const people: P[] = [];
@@ -83,7 +84,7 @@ export async function runImport(kind: ImportKind, fileName: string, mapping: Rec
     for (const [idx, r] of rows.entries()) {
       const i = idx + 2;
       const before = find(r);
-      const extra: Record<string, unknown> = {};
+      const extra: Record<string, unknown> = { kilo_seen_at: startedAt };
       const st = mapStatus(r.status);
       if (st) extra.status = st;
       else if (!before) extra.status = "active";
@@ -123,6 +124,8 @@ export async function runImport(kind: ImportKind, fileName: string, mapping: Rec
         gym_id: g, person_id: p.id, plan_id: planId, status,
         start_date: parseDate(r.start_date), end_date: parseDate(r.end_date), next_bill_date: parseDate(r.next_bill_date),
         classes_remaining: r.classes_remaining ? Number(r.classes_remaining) || null : null,
+        // each member's own price from Kilo (grandfathered rates stay when billing moves here)
+        ...(r.price && Number(r.price.replace(/[^0-9.]/g, "")) > 0 ? { price_cents: Math.round(Number(r.price.replace(/[^0-9.]/g, "")) * 100) } : {}),
         kilo_id: r.membership_id?.trim() || null, source: "kilo",
       };
       let existingId: string | null = null;
@@ -196,7 +199,7 @@ export async function runImport(kind: ImportKind, fileName: string, mapping: Rec
   const { data: job } = await supabase.from("import_jobs").insert({
     gym_id: g, kind, file_name: fileName, row_count: rows.length, created_count: out.created, updated_count: out.updated,
     skipped_count: out.skipped, problems: out.problems.slice(0, 500), mapping, created_by: ctx.userId,
-    source_counts: sourceCounts(kind, rows),
+    source_counts: { ...sourceCounts(kind, rows), started_at: startedAt },
   }).select("id").single();
   out.jobId = job?.id;
   revalidatePath("/admin", "layout");
