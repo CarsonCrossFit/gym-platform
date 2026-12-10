@@ -1,33 +1,12 @@
 "use server";
 import Anthropic from "@anthropic-ai/sdk";
-import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { revalidatePath } from "next/cache";
 import { requireContext, STAFF } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
-import { SECTION_KINDS, SCORE_TYPES, LIFTS, workoutPrograms } from "@/lib/workouts";
+import { workoutPrograms } from "@/lib/workouts";
 import { addDays } from "@/lib/time";
-
-const Section = z.object({
-  kind: z.enum(SECTION_KINDS.map((k) => k.key) as [string, ...string[]]),
-  title: z.string(),
-  body: z.string(),
-  score: z.enum(SCORE_TYPES.map((k) => k.key) as [string, ...string[]]),
-  lift: z.enum(["", ...LIFTS.map((l) => l.key)] as [string, ...string[]]),
-  reps: z.number().int(),
-  cap_min: z.number().int(),
-  scaling: z.string(),
-});
-const Plan = z.object({
-  days: z.array(z.object({
-    date: z.string().describe("YYYY-MM-DD"),
-    title: z.string(),
-    benchmark: z.string().describe("Named benchmark workout like Fran or Grace, else empty"),
-    sections: z.array(Section),
-    coach_notes: z.string().describe("Coach-only notes: intent, stimulus, timing, cues, setup. Empty if none."),
-  })),
-  skipped: z.string().describe("Anything in the PDF that was not a daily workout and was left out, in one short sentence. Empty if nothing."),
-});
+import { Plan, programmingInstructions, parsePastedPlan, type PlanT } from "@/lib/programming-prompt";
 
 export type ImportResult = { error?: string; ok?: string; created?: string[]; skipped?: string[]; week?: string };
 
@@ -50,19 +29,9 @@ export async function importProgramming(_: ImportResult | null, fd: FormData): P
   const data = Buffer.from(await file.arrayBuffer()).toString("base64");
 
   const client = new Anthropic();
-  const instructions = `You turn a gym's programming PDF into structured daily workouts for its member app.
-The week starts Monday ${weekStart}. When the PDF names weekdays without dates, map Monday to ${weekStart}, Tuesday to ${addDays(weekStart, 1)}, and so on through Sunday ${addDays(weekStart, 6)}. When it has real dates, use them.
-For each training day, split the day into parts in order: warmup, skill, strength, wod, cooldown, or other.
-- body: the workout as members should read it, one movement or instruction per line, keeping reps, loads (e.g. 95/65 lb), distances and time domains exactly as written.
-- score: how members log it. "time" for For Time, "rounds_reps" for AMRAPs, "load" for heavy sets or finding a max, "reps" for max reps, "none" for warm-ups, cool-downs, accessory and skill work.
-- lift and reps: only for a "load" part that builds to a heavy single lift, e.g. back_squat with reps 5 for "build to a heavy 5". Otherwise lift "" and reps 0.
-- cap_min: the time cap in minutes, else 0.
-- scaling: the scaled / beginner / intermediate options written in the PDF, shortened. Empty if none.
-- title: short heading for the part (e.g. the workout's name), or empty.
-Put stimulus, intent, coaching cues, timing plans and setup notes in coach_notes, not in the member-facing parts.
-Leave out ads, cover pages and anything that is not a day's workout. Do not invent workouts that are not in the PDF.`;
+  const instructions = programmingInstructions(weekStart);
 
-  let parsed: z.infer<typeof Plan> | null = null;
+  let parsed: PlanT | null = null;
   try {
     const res = await client.messages.parse({
       model: "claude-opus-5-5",
@@ -84,7 +53,25 @@ Leave out ads, cover pages and anything that is not a day's workout. Do not inve
     throw e;
   }
   if (!parsed?.days.length) return { error: "No workouts found in that PDF." };
+  return savePlan(ctx, program, weekStart, replace, parsed);
+}
 
+/**
+ * The free way in: the coach gave the PDF and our prompt to their own Claude chat and pasted the
+ * JSON answer here. Same drafts as the upload, no API key.
+ */
+export async function importPastedProgramming(_: ImportResult | null, fd: FormData): Promise<ImportResult> {
+  const ctx = await requireContext(STAFF);
+  const programs = workoutPrograms(ctx.settings.programs);
+  const program = programs.find((p) => p.key === fd.get("program_key"))?.key ?? programs[0]?.key;
+  const weekStart = String(fd.get("week_start") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) return { error: "Pick the Monday of the week this programming is for." };
+  const r = parsePastedPlan(String(fd.get("pasted") ?? ""));
+  if ("error" in r) return { error: r.error };
+  return savePlan(ctx, program, weekStart, fd.get("replace") === "on", r.plan);
+}
+
+async function savePlan(ctx: Awaited<ReturnType<typeof requireContext>>, program: string, weekStart: string, replace: boolean, parsed: PlanT): Promise<ImportResult> {
   const supabase = await supabaseServer();
   const created: string[] = [], skipped: string[] = [];
   for (const d of parsed.days) {
