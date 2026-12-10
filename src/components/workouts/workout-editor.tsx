@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { Button, Field, Input, Select, Textarea, Badge } from "@/components/ui";
 import { Result } from "@/components/form-bits";
 import {
-  SECTION_KINDS, SCORE_TYPES, LIFTS, FORMATS, DIVISIONS, emptySection, formatOf, minutesLabel, scoreHint, hasLevels,
+  SECTION_KINDS, SCORE_TYPES, LIFTS, FORMATS, levelOptions, DEFAULT_LEVEL_NAMES, type LevelNames, emptySection, formatOf, minutesLabel, scoreHint, hasLevels,
   type Section, type SectionKind, type ScoreType, type Format,
 } from "@/lib/workouts";
 import { saveWorkout, deleteWorkout, copyWorkout, saveTemplate, deleteTemplate, type Template } from "@/lib/workout-actions";
@@ -21,7 +21,8 @@ type Naming = { kind: "section"; index: number } | { kind: "workout" } | null;
  * Build or edit a day's workout from parts: tap a part type to add it, pick how it's run (AMRAP, EMOM...),
  * write Rx / Scaled / Foundations side by side, reuse saved parts and whole workouts, and see how members will score it.
  */
-export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initialTemplates = [] }: {
+export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initialTemplates = [], names = DEFAULT_LEVEL_NAMES }: {
+  names?: LevelNames;
   w: EditorWorkout; back: string; releaseHour: number; nextDay: string; templates?: Template[];
 }) {
   const router = useRouter();
@@ -155,12 +156,12 @@ export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initia
 
             <div className={lv ? "grid gap-2 md:grid-cols-3" : ""}>
               <div>
-                {lv && <div className="text-xs font-bold text-muted mb-1">Rx</div>}
+                {lv && <div className="text-xs font-bold text-muted mb-1">{names.rx}</div>}
                 <Textarea rows={4} value={s.body} onChange={(e) => set(i, { body: e.target.value })} placeholder={s.kind === "wod" ? "21-15-9\nThrusters 95/65\nPull-ups" : "What to do"} aria-label={`Part ${i + 1} workout`} className="py-2" />
               </div>
               {lv && (["scaled", "foundations"] as const).map((k) => (
                 <div key={k}>
-                  <div className="text-xs font-bold text-muted mb-1">{k === "scaled" ? "Scaled" : "Foundations"}</div>
+                  <div className="text-xs font-bold text-muted mb-1">{k === "scaled" ? names.scaled : names.foundations}</div>
                   <Textarea rows={4} value={s.levels?.[k] ?? ""} onChange={(e) => set(i, { levels: { ...(s.levels ?? {}), [k]: e.target.value } })} aria-label={`Part ${i + 1} ${k}`} className="py-2"
                     placeholder={k === "scaled" ? "21-15-9\nThrusters 65/45\nBanded pull-ups" : "15-12-9\nPVC thrusters\nRing rows"} />
                 </div>
@@ -191,7 +192,7 @@ export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initia
                 <>
                   <span className="font-medium">{scoreHint(s)}</span>
                   <span className="text-muted">as</span>
-                  {DIVISIONS.map((d) => <Badge key={d.key}>{d.label}</Badge>)}
+                  {levelOptions(names).map((d) => <Badge key={d.key}>{d.label}</Badge>)}
                   {f.key && s.cap_min ? <span className="text-muted">· {f.key === "for_time" || f.key === "max_reps" ? `${s.cap_min} min cap` : `${s.cap_min} min`}</span> : null}
                 </>
               )}
@@ -199,11 +200,11 @@ export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initia
 
             <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
               <label className="inline-flex items-center gap-2"><input type="checkbox" className="h-5 w-5 accent-[var(--brand)]" checked={lv}
-                onChange={(e) => { const on = e.target.checked; setLevelsOpen((l) => { const c = [...l]; c[i] = on; return c; }); if (!on) set(i, { levels: null }); }} aria-label={`Part ${i + 1} levels`} />Rx / Scaled / Foundations side by side</label>
+                onChange={(e) => { const on = e.target.checked; setLevelsOpen((l) => { const c = [...l]; c[i] = on; return c; }); if (!on) set(i, { levels: null }); }} aria-label={`Part ${i + 1} levels`} />{names.rx} / {names.scaled} / {names.foundations} side by side</label>
               <label className="inline-flex items-center gap-2"><input type="checkbox" className="h-5 w-5 accent-[var(--brand)]" checked={s.tv !== false}
                 onChange={(e) => set(i, { tv: e.target.checked ? null : false })} /><Tv size={14} />Show on the TV</label>
             </div>
-            {!lv && <Field label="Scaling notes (optional)"><Textarea rows={2} value={s.scaling ?? ""} onChange={(e) => set(i, { scaling: e.target.value })} placeholder="Scaled: 65/45, banded pull-ups" className="py-2" /></Field>}
+            {!lv && <Field label="Scaling notes (optional)"><Textarea rows={2} value={s.scaling ?? ""} onChange={(e) => set(i, { scaling: e.target.value })} placeholder={`${names.scaled}: 65/45, banded pull-ups`} className="py-2" /></Field>}
           </div>
         );
       })}

@@ -6,7 +6,7 @@ import { Badge, Card } from "@/components/ui";
 import { WorkoutView } from "@/components/workouts/workout-view";
 import { Leaderboard } from "@/components/workouts/leaderboard";
 import { localDate, addDays, fmtYmd } from "@/lib/time";
-import { workoutPrograms, type Section } from "@/lib/workouts";
+import { workoutPrograms, levelNames, type Section } from "@/lib/workouts";
 import { cn } from "@/lib/utils";
 import { ScoreLogger, type Mine } from "./score-logger";
 import { ChevronLeft, ChevronRight, Dumbbell, Trophy } from "lucide-react";
@@ -17,6 +17,7 @@ export default async function WorkoutPage({ searchParams }: { searchParams: Prom
   const ctx = await requireContext();
   const sp = await searchParams;
   const supabase = await supabaseServer();
+  const names = levelNames(ctx.settings.rules);
   const tz = ctx.settings.contact.timezone || "America/Los_Angeles";
   const today = localDate(new Date(), tz);
   const day = sp.day && /^\d{4}-\d{2}-\d{2}$/.test(sp.day) ? sp.day : today;
@@ -63,13 +64,13 @@ export default async function WorkoutPage({ searchParams }: { searchParams: Prom
           {(w.title || w.benchmark) && (
             <div className="flex items-center gap-2"><h2 className="text-lg font-bold">{w.title}</h2>{w.benchmark && <Badge tone="violet"><Trophy size={12} />Benchmark: {w.benchmark}</Badge>}</div>
           )}
-          <WorkoutView sections={sections}>
+          <WorkoutView sections={sections} names={names}>
             {(s, i) => s.score === "none" || !who ? null : (
               <div className="mt-3 pt-3 border-t border-line space-y-3">
-                <ScoreLogger workoutId={w.id} section={i} score={s.score} personId={who.id} mine={mine.get(i) ?? null} canLog={day <= today} who={who.isMe ? null : who.first_name} />
+                <ScoreLogger workoutId={w.id} section={i} score={s.score} personId={who.id} mine={mine.get(i) ?? null} canLog={day <= today} who={who.isMe ? null : who.first_name} names={names} />
                 <details className="group" open={!!mine.get(i)}>
                   <summary className="text-sm font-semibold cursor-pointer select-none">Leaderboard</summary>
-                  <div className="mt-2"><Leaderboard workoutId={w.id} section={i} social /></div>
+                  <div className="mt-2"><Leaderboard workoutId={w.id} section={i} social names={names} /></div>
                 </details>
               </div>
             )}

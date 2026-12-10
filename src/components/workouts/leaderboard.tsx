@@ -3,6 +3,7 @@ import { Avatar, Badge } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { Trophy } from "lucide-react";
 import { ScoreSocial } from "./score-social";
+import { DEFAULT_LEVEL_NAMES, type LevelNames } from "@/lib/workouts";
 
 export type BoardComment = { id: string; name: string; body: string; mine: boolean };
 export type Board = {
@@ -16,16 +17,15 @@ export async function getBoard(workoutId: string, section: number, sessionId?: s
   return (data ?? []) as Board;
 }
 
-const DIV: Record<string, string> = { rx: "Rx", scaled: "Scaled", foundations: "Foundations" };
 
 /** Ranked scores, Rx first, then scaled, then foundations. First name + last initial only. */
-export async function Leaderboard({ workoutId, section, sessionId, big, social }: { workoutId: string; section: number; sessionId?: string | null; big?: boolean; social?: boolean }) {
+export async function Leaderboard({ workoutId, section, sessionId, big, social, names }: { workoutId: string; section: number; sessionId?: string | null; big?: boolean; social?: boolean; names?: LevelNames }) {
   const rows = await getBoard(workoutId, section, sessionId);
-  return <BoardList rows={rows} big={big} social={social} />;
+  return <BoardList rows={rows} big={big} social={social} names={names} />;
 }
 
 /** Ranked scores. With `social`, each score gets a fist bump button and comments; the TV just shows the bump count. */
-export function BoardList({ rows, big, social }: { rows: Board; big?: boolean; social?: boolean }) {
+export function BoardList({ rows, big, social, names = DEFAULT_LEVEL_NAMES }: { rows: Board; big?: boolean; social?: boolean; names?: LevelNames }) {
   if (!rows.length) return <p className={cn("text-muted", big ? "text-[1.5em]" : "text-sm")}>No scores yet.</p>;
   const ranked = rows.map((r, i) => ({ r, header: i === 0 || rows[i - 1].division !== r.division }))
     .map((x, i, all) => ({ ...x, rank: x.header ? 1 : all.slice(0, i).reverse().findIndex((y) => y.header) + 2 }));
@@ -34,7 +34,7 @@ export function BoardList({ rows, big, social }: { rows: Board; big?: boolean; s
       {ranked.map(({ r, header, rank }) => {
         return (
           <li key={r.person_id} className={cn(header && "pt-1")}>
-            {header && <div className={cn("text-xs font-bold text-muted pt-2 pb-1", big && "text-[0.65em]")}>{DIV[r.division] ?? r.division}</div>}
+            {header && <div className={cn("text-xs font-bold text-muted pt-2 pb-1", big && "text-[0.65em]")}>{names[r.division as keyof LevelNames] ?? r.division}</div>}
             <div className={cn("flex items-center gap-3 py-2", r.me && "bg-brand-soft -mx-2 px-2 rounded-lg")}>
               <span className={cn("w-[1.5em] text-right tabular-nums font-semibold", rank === 1 && "text-amber-600")}>{rank}</span>
               <Avatar name={r.name} src={r.photo} size={big ? 44 : 28} />

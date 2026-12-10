@@ -1,13 +1,14 @@
 "use client";
 import { useActionState } from "react";
-import { Card, CardHeader, Input } from "@/components/ui";
+import { Card, CardHeader, Field, Input } from "@/components/ui";
 import { SubmitButton, Result, FormActions } from "@/components/form-bits";
 import { savePrograms } from "../actions";
 import type { Program, Settings } from "@/lib/types";
+import type { LevelNames } from "@/lib/workouts";
 
 const DAYS: [string, string][] = [["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]];
 
-export function ProgramsForm({ programs, hours }: { programs: Program[]; hours: Settings["hours"] }) {
+export function ProgramsForm({ programs, hours, levels }: { programs: Program[]; hours: Settings["hours"]; levels: LevelNames }) {
   const [state, action] = useActionState(savePrograms, null);
   return (
     <form action={action} className="space-y-6">
@@ -22,6 +23,17 @@ export function ProgramsForm({ programs, hours }: { programs: Program[]; hours: 
             </div>
           ))}
         </div>
+      </Card>
+      <Card data-testid="level-names">
+        <CardHeader title="Workout levels" subtitle="What your gym calls its three workout levels. Members pick one when they log a score, and leaderboards group by it." />
+        <div className="grid gap-3 px-5 pb-5 sm:grid-cols-3">
+          {([["rx", "Top level", "Rx, Advanced, Freedom"], ["scaled", "Middle level", "Scaled, Intermediate"], ["foundations", "Starter level", "Foundations, Beginner"]] as const).map(([k, label, hint]) => (
+            <Field key={k} label={label} hint={`For example: ${hint}`}>
+              <Input name={`level_${k}`} defaultValue={levels[k]} maxLength={24} required />
+            </Field>
+          ))}
+        </div>
+        <p className="px-5 pb-5 -mt-2 text-sm text-muted">Renaming keeps every score already logged; only the names change.</p>
       </Card>
       <Card>
         <CardHeader title="Business hours" />

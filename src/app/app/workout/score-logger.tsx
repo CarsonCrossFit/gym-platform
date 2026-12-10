@@ -2,15 +2,15 @@
 import { useState, useTransition } from "react";
 import { Button, Input } from "@/components/ui";
 import { logScore, deleteScore } from "@/lib/workout-actions";
-import { DIVISIONS, scoreHint, type ScoreType } from "@/lib/workouts";
+import { levelOptions, scoreHint, type LevelNames, type ScoreType } from "@/lib/workouts";
 import { cn } from "@/lib/utils";
 import { Loader2, Trophy, Pencil, PartyPopper } from "lucide-react";
 
 export type Mine = { id: string; section: number; display: string; division: string; note: string | null; is_pr: boolean; prev_display: string | null };
 
 /** Log (or change) a score for one part of the workout. A PR gets a celebration. */
-export function ScoreLogger({ workoutId, section, score, personId, mine, canLog, who }: {
-  workoutId: string; section: number; score: ScoreType; personId: string; mine: Mine | null; canLog: boolean; who: string | null;
+export function ScoreLogger({ workoutId, section, score, personId, mine, canLog, who, names }: {
+  workoutId: string; section: number; score: ScoreType; personId: string; mine: Mine | null; canLog: boolean; who: string | null; names: LevelNames;
 }) {
   const [editing, setEditing] = useState(!mine);
   const [raw, setRaw] = useState(mine?.display.replace(/ lb$| reps$| rounds$/, "").replace(" + ", "+") ?? "");
@@ -35,7 +35,7 @@ export function ScoreLogger({ workoutId, section, score, personId, mine, canLog,
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-sm text-muted whitespace-nowrap">{who ? `${who}'s score` : "Your score"}</span>
           <span className="font-bold text-lg whitespace-nowrap">{mine.display}</span>
-          <span className="text-xs font-semibold text-muted">{DIVISIONS.find((d) => d.key === mine.division)?.label}</span>
+          <span className="text-xs font-semibold text-muted">{levelOptions(names).find((d) => d.key === mine.division)?.label}</span>
           {mine.is_pr && !party && <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 whitespace-nowrap"><Trophy size={14} />PR{mine.prev_display ? ` (was ${mine.prev_display})` : ""}</span>}
           <Button size="sm" variant="ghost" className="ml-auto" onClick={() => { setEditing(true); setParty(null); }}><Pencil size={14} />Change</Button>
         </div>
@@ -49,7 +49,7 @@ export function ScoreLogger({ workoutId, section, score, personId, mine, canLog,
         <Button onClick={save} disabled={pending || !raw.trim()}>{pending && <Loader2 size={16} className="animate-spin" />}{mine ? "Save" : "Log score"}</Button>
       </div>
       <div className="flex gap-1" role="radiogroup" aria-label="Division">
-        {DIVISIONS.map((d) => (
+        {levelOptions(names).map((d) => (
           <button key={d.key} type="button" role="radio" aria-checked={division === d.key} onClick={() => setDivision(d.key)}
             className={cn("h-8 px-3 rounded-full text-xs font-semibold border", division === d.key ? "bg-ink text-white border-ink" : "border-line bg-surface")}>{d.label}</button>
         ))}

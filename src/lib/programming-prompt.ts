@@ -4,7 +4,7 @@
 //      Claude's JSON answer back here. Free with any Claude plan, no API key.
 // Pure (no server imports), so the import card can build the prompt in the browser.
 import { z } from "zod";
-import { SECTION_KINDS, SCORE_TYPES, LIFTS, FORMATS } from "./workouts";
+import { SECTION_KINDS, SCORE_TYPES, LIFTS, FORMATS, DEFAULT_LEVEL_NAMES, type LevelNames } from "./workouts";
 import { addDays } from "./time";
 
 const KIND_KEYS = SECTION_KINDS.map((k) => k.key);
@@ -12,24 +12,25 @@ const SCORE_KEYS = SCORE_TYPES.map((k) => k.key);
 const LIFT_KEYS = LIFTS.map((l) => l.key);
 const FORMAT_KEYS = FORMATS.map((f) => f.key).filter(Boolean) as string[];
 
-export function programmingInstructions(weekStart: string) {
+export function programmingInstructions(weekStart: string, names: LevelNames = DEFAULT_LEVEL_NAMES) {
   return `You turn a gym's programming PDF into structured daily workouts for its member app.
 The week starts Monday ${weekStart}. When the PDF names weekdays without dates, map Monday to ${weekStart}, Tuesday to ${addDays(weekStart, 1)}, and so on through Sunday ${addDays(weekStart, 6)}. When it has real dates, use them.
 For each training day, split the day into parts in order, each with a kind: ${KIND_KEYS.join(", ")}.
-- body: the workout as members should read it, one movement or instruction per line, keeping reps, loads (e.g. 95/65 lb), distances and time domains exactly as written.
+- body: the workout as members should read it, one movement or instruction per line, keeping reps, loads (e.g. 95/65 lb), distances and time domains exactly as written. This is the gym's top level, "${names.rx}".
+- scaled and foundations: this gym has three levels: "${names.rx}" (top), "${names.scaled}" (middle) and "${names.foundations}" (starter). When the PDF writes out separate versions of a part for different levels (for example Mayhem's Freedom / Independence / Liberty, or Rx / Intermediate / Beginner, or Advanced / Intermediate / Beginner), put the top version in body, the middle version in scaled and the starter version in foundations, each written in full the same way as body. If a level is identical to the one above it, leave it empty. If the PDF has only one version, leave both empty.
 - score: how members log it. "time" for For Time, "rounds_reps" for AMRAPs, "load" for heavy sets or finding a max, "reps" for max reps, "none" for warm-ups, cool-downs, accessory and skill work.
 - lift and reps: only for a "load" part that builds to a heavy single lift, e.g. back_squat with reps 5 for "build to a heavy 5". Otherwise lift "" and reps 0.
 - format: how the part is run: ${FORMAT_KEYS.join(", ")}, or "" if none fits.
 - cap_min: the minutes for the format (the time cap for For Time, the length of an AMRAP or EMOM), else 0.
-- scaling: the scaled / beginner / intermediate options written in the PDF, shortened. Empty if none.
+- scaling: short scaling or substitution notes that are not a full separate version (e.g. "Sub ring rows for pull-ups"). Empty if none or if the versions are already in scaled / foundations.
 - title: short heading for the part (e.g. the workout's name), or empty.
 Put stimulus, intent, coaching cues, timing plans and setup notes in coach_notes, not in the member-facing parts.
 Leave out ads, cover pages and anything that is not a day's workout. Do not invent workouts that are not in the PDF.`;
 }
 
 /** The prompt a coach copies into their own Claude chat, together with the PDF. */
-export function pastePrompt(weekStart: string) {
-  return `I've attached our gym's programming PDF. ${programmingInstructions(weekStart)}
+export function pastePrompt(weekStart: string, names: LevelNames = DEFAULT_LEVEL_NAMES) {
+  return `I've attached our gym's programming PDF. ${programmingInstructions(weekStart, names)}
 
 Allowed values:
 - kind: ${KIND_KEYS.join(", ")}
@@ -45,7 +46,7 @@ Reply with ONLY the JSON below, filled in, in a single code block in your reply 
       "title": "",
       "benchmark": "named benchmark like Fran or Grace, else empty",
       "sections": [
-        { "kind": "wod", "title": "", "body": "line 1\\nline 2", "score": "time", "format": "for_time", "lift": "", "reps": 0, "cap_min": 0, "scaling": "" }
+        { "kind": "wod", "title": "", "body": "line 1\\nline 2", "scaled": "", "foundations": "", "score": "time", "format": "for_time", "lift": "", "reps": 0, "cap_min": 0, "scaling": "" }
       ],
       "coach_notes": ""
     }
@@ -65,6 +66,8 @@ export const PlanSection = z.object({
   format: z.enum(["", ...FORMAT_KEYS] as [string, ...string[]]),
   cap_min: z.number().int(),
   scaling: z.string(),
+  scaled: z.string().describe("The middle level's full version of this part, else empty"),
+  foundations: z.string().describe("The starter level's full version of this part, else empty"),
 });
 export const Plan = z.object({
   days: z.array(z.object({
@@ -85,7 +88,7 @@ const int = z.preprocess((v) => { const n = Math.round(Number(String(v ?? 0).rep
 const pick = (keys: string[], fallback: string) => z.preprocess((v) => { const s = String(v ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_"); return keys.includes(s) ? s : fallback; }, z.string());
 const LooseSection = z.object({
   kind: pick(KIND_KEYS, "other"), title: str, body: str, score: pick(SCORE_KEYS, "none"),
-  lift: pick(LIFT_KEYS, ""), reps: int, cap_min: int, scaling: str, format: pick(FORMAT_KEYS, ""),
+  lift: pick(LIFT_KEYS, ""), reps: int, cap_min: int, scaling: str, format: pick(FORMAT_KEYS, ""), scaled: str, foundations: str,
 });
 const LoosePlan = z.object({
   days: z.array(z.object({ date: str, title: str, benchmark: str, sections: z.array(LooseSection).catch([]), coach_notes: str })),

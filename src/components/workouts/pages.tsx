@@ -4,7 +4,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { Badge, ButtonLink, Card } from "@/components/ui";
 import { SetCrumb } from "@/components/breadcrumbs";
 import { localDate, addDays, weekStart, fmtYmd, DAY_SHORT } from "@/lib/time";
-import { workoutPrograms, sectionLabel, formatLine, type Workout, type Section } from "@/lib/workouts";
+import { workoutPrograms, sectionLabel, formatLine, levelNames, type Workout, type Section } from "@/lib/workouts";
 import { cn } from "@/lib/utils";
 import { WorkoutView } from "./workout-view";
 import { WorkoutEditor } from "./workout-editor";
@@ -39,7 +39,7 @@ export async function WorkoutWeek({ ctx, base, sp }: { ctx: GymContext; base: st
         <ButtonLink href={`${base}/announcements`} variant="ghost" size="sm" className="h-9"><Megaphone size={16} />Announcements</ButtonLink>
         <ButtonLink href={`/tv?program=${program}`} target="_blank" variant="ghost" size="sm" className="h-9"><Tv size={16} />TV mode</ButtonLink>
       </div>
-      <ImportCard programs={programs} program={program} nextMonday={addDays(weekStart(today), 7)} keyReady={!!process.env.ANTHROPIC_API_KEY} />
+      <ImportCard programs={programs} program={program} nextMonday={addDays(weekStart(today), 7)} keyReady={!!process.env.ANTHROPIC_API_KEY} names={levelNames(ctx.settings.rules)} />
       <div className="flex flex-wrap items-center gap-2">
         <ButtonLink href={q({ week: addDays(start, -7) })} variant="outline" size="sm" aria-label="Last week"><ChevronLeft size={16} /></ButtonLink>
         <span className="font-semibold">{fmtYmd(days[0], { month: "short", day: "numeric" })} – {fmtYmd(days[6], { month: "short", day: "numeric" })}</span>
@@ -95,7 +95,7 @@ export async function WorkoutDay({ ctx, base, day, sp }: { ctx: GymContext; base
       <>
         <SetCrumb id={day} label={label} />
         <h1 className="text-xl font-bold mb-4">{w ? "Edit" : "New"} workout: {label}</h1>
-        <WorkoutEditor back={back} releaseHour={releaseHour} nextDay={addDays(day, 1)} templates={(tpls ?? []) as Template[]} w={{
+        <WorkoutEditor names={levelNames(ctx.settings.rules)} back={back} releaseHour={releaseHour} nextDay={addDays(day, 1)} templates={(tpls ?? []) as Template[]} w={{
           id: w?.id ?? null, program_key: program.key, day, title: w?.title ?? "", sections: (w?.sections as Section[]) ?? [], benchmark: w?.benchmark ?? "",
           notes: n?.notes ?? "", is_published: w?.is_published ?? true, visible_from: localIso(w?.visible_from ?? null),
         }} />
@@ -113,12 +113,12 @@ export async function WorkoutDay({ ctx, base, day, sp }: { ctx: GymContext; base
         <ButtonLink href={`${base}/${day}?program=${program.key}&edit=1`}>Edit</ButtonLink>
       </div>
       <div className="grid gap-4 lg:grid-cols-[1fr_340px] items-start">
-        <WorkoutView sections={sections} notes={n?.notes} />
+        <WorkoutView sections={sections} notes={n?.notes} names={levelNames(ctx.settings.rules)} />
         <div className="space-y-4">
           {scored.map(({ s, i }) => (
             <Card key={i} className="p-4">
               <h2 className="font-semibold mb-2">Scores: {sectionLabel(s)}</h2>
-              <Leaderboard workoutId={w.id} section={i} social />
+              <Leaderboard workoutId={w.id} section={i} social names={levelNames(ctx.settings.rules)} />
             </Card>
           ))}
         </div>

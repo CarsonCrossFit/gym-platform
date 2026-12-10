@@ -8,7 +8,7 @@ const STEPS = [
   { icon: CalendarPlus, title: "Book your classes", body: "Tap Schedule at the bottom to see the week and save your spot. You'll get a reminder before class." },
   { icon: QrCode, title: "Check in when you arrive", body: "Tap Check in at the top and scan the code at the front desk, or just tell your coach." },
   { icon: Dumbbell, title: "Today's workout", body: "See the workout the night before. After class, log your score, see the leaderboard and fist-bump your friends." },
-  { icon: Flame, title: "Your stats and PRs", body: "Your week streak, a calendar of your classes, Rx rate and PR charts. Tell your coach how you're feeling before class." },
+  { icon: Flame, title: "Your stats and PRs", body: "Your week streak, a calendar of your classes and PR charts. Tell your coach how you're feeling before class." },
   { icon: Trophy, title: "Challenges", body: "Join gym challenges and earn points for coming to class, logging scores and hitting PRs." },
 ];
 

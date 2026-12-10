@@ -5,9 +5,10 @@ import { Button, Field, Input, Select, Textarea } from "@/components/ui";
 import { SubmitButton, Result } from "@/components/form-bits";
 import { importProgramming, importPastedProgramming, publishWeek } from "@/lib/programming-import";
 import { pastePrompt } from "@/lib/programming-prompt";
+import type { LevelNames } from "@/lib/workouts";
 import { Check, Copy, ExternalLink, FileUp, Send, Loader2, Sparkles } from "lucide-react";
 
-export function ImportCard({ programs, program, nextMonday, keyReady }: { programs: { key: string; name: string }[]; program: string; nextMonday: string; keyReady: boolean }) {
+export function ImportCard({ programs, program, nextMonday, keyReady, names }: { programs: { key: string; name: string }[]; program: string; nextMonday: string; keyReady: boolean; names?: LevelNames }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"upload" | "paste">(keyReady ? "upload" : "paste");
   const [week, setWeek] = useState(nextMonday);
@@ -38,7 +39,7 @@ export function ImportCard({ programs, program, nextMonday, keyReady }: { progra
   return (
     <div className="w-full rounded-2xl border border-line bg-surface p-4 space-y-3">
       <div className="flex items-center gap-2"><FileUp size={18} /><h2 className="font-semibold flex-1">Import a programming PDF</h2><button className="text-sm text-muted hover:underline min-h-10" onClick={() => setOpen(false)}>Close</button></div>
-      <p className="text-sm text-muted">Claude reads the PDF and fills in each day: parts, scoring, scaling, and coach notes. They&apos;re saved as drafts, so members see nothing until you post them.</p>
+      <p className="text-sm text-muted">Claude reads the PDF and fills in each day: parts, scoring, your levels side by side, and coach notes. They&apos;re saved as drafts, so members see nothing until you post them.</p>
       <div className="flex gap-1 rounded-xl bg-bg p-1" role="tablist">
         {tab("paste", "Use my Claude chat (free)")}
         {tab("upload", "Upload here (API key)")}
@@ -63,7 +64,7 @@ export function ImportCard({ programs, program, nextMonday, keyReady }: { progra
             <li>
               <span className="inline-flex flex-wrap items-center gap-2">Copy the prompt (it&apos;s set for the week above):
                 <Button type="button" size="sm" variant="outline" data-testid="copy-prompt"
-                  onClick={async () => { await navigator.clipboard.writeText(pastePrompt(week)); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>
+                  onClick={async () => { await navigator.clipboard.writeText(pastePrompt(week, names)); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>
                   {copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "Copied" : "Copy prompt"}
                 </Button>
               </span>

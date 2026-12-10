@@ -64,7 +64,12 @@ export async function savePrograms(_: R, fd: FormData): Promise<R> {
   }));
   const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
   const hours = Object.fromEntries(days.map((d) => [d, { open: String(fd.get(`open_${d}`) || "05:00"), close: String(fd.get(`close_${d}`) || "20:00"), closed: fd.get(`closed_${d}`) === "on" }]));
-  const { error } = await supabase.from("gym_settings").update({ programs, hours }).eq("gym_id", ctx.gymId);
+  const rules: Record<string, unknown> = { ...ctx.settings.rules };
+  for (const k of ["rx", "scaled", "foundations"]) {
+    const v = String(fd.get(`level_${k}`) ?? "").trim().slice(0, 24);
+    if (fd.has(`level_${k}`)) { if (v) rules[`level_${k}`] = v; else delete rules[`level_${k}`]; }
+  }
+  const { error } = await supabase.from("gym_settings").update({ programs, hours, rules }).eq("gym_id", ctx.gymId);
   if (error) return { error: error.message };
   revalidatePath("/admin/settings/programs");
   return { ok: "Saved" };

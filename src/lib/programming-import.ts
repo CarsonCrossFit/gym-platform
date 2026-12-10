@@ -4,7 +4,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { revalidatePath } from "next/cache";
 import { requireContext, STAFF } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
-import { workoutPrograms, type Section } from "@/lib/workouts";
+import { workoutPrograms, levelNames, type Section } from "@/lib/workouts";
 import { addDays } from "@/lib/time";
 import { Plan, programmingInstructions, parsePastedPlan, type PlanT } from "@/lib/programming-prompt";
 
@@ -29,7 +29,7 @@ export async function importProgramming(_: ImportResult | null, fd: FormData): P
   const data = Buffer.from(await file.arrayBuffer()).toString("base64");
 
   const client = new Anthropic();
-  const instructions = programmingInstructions(weekStart);
+  const instructions = programmingInstructions(weekStart, levelNames(ctx.settings.rules));
 
   let parsed: PlanT | null = null;
   try {
@@ -82,6 +82,7 @@ async function savePlan(ctx: Awaited<ReturnType<typeof requireContext>>, program
       kind: s.kind, title: s.title.trim(), body: s.body.trim(), score: s.score,
       lift: s.score === "load" && s.lift ? s.lift : null, reps: s.score === "load" && s.lift ? Math.min(20, Math.max(1, s.reps || 1)) : null,
       cap_min: s.cap_min > 0 ? s.cap_min : null, scaling: s.scaling.trim() || null, format: (s.format || null) as Section["format"],
+      levels: s.scaled?.trim() || s.foundations?.trim() ? { scaled: s.scaled?.trim() || null, foundations: s.foundations?.trim() || null } : null,
     }));
     const row = { gym_id: ctx.gymId, program_key: program, day: d.date, title: d.title.trim() || null, sections, benchmark: d.benchmark.trim() || null, is_published: false, visible_from: null, created_by: ctx.userId };
     const { data: saved, error } = await supabase.from("workouts").upsert(row, { onConflict: "gym_id,program_key,day" }).select("id").single();

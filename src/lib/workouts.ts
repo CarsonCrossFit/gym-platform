@@ -73,6 +73,16 @@ export const DIVISIONS = [
 ] as const;
 export type Division = (typeof DIVISIONS)[number]["key"];
 
+/** What this gym calls its three levels (Settings > Programs & levels), e.g. Advanced / Intermediate / Beginner.
+ *  Stored as rules.level_rx / level_scaled / level_foundations; the keys underneath never change. */
+export type LevelNames = Record<Division, string>;
+export const DEFAULT_LEVEL_NAMES: LevelNames = { rx: "Rx", scaled: "Scaled", foundations: "Foundations" };
+export function levelNames(rules?: Record<string, unknown> | null): LevelNames {
+  const pick = (k: Division) => { const v = String(rules?.[`level_${k}`] ?? "").trim(); return v ? v.slice(0, 24) : DEFAULT_LEVEL_NAMES[k]; };
+  return { rx: pick("rx"), scaled: pick("scaled"), foundations: pick("foundations") };
+}
+export const levelOptions = (names: LevelNames = DEFAULT_LEVEL_NAMES) => DIVISIONS.map((d) => ({ key: d.key, label: names[d.key] }));
+
 export type Section = {
   kind: SectionKind; title: string; body: string; score: ScoreType;
   lift?: string | null; reps?: number | null; cap_min?: number | null; scaling?: string | null;

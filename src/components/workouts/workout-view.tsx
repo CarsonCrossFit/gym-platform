@@ -1,9 +1,11 @@
-import { sectionLabel, liftLabel, SECTION_KINDS, formatLine, hasLevels, type Section } from "@/lib/workouts";
+import { sectionLabel, liftLabel, SECTION_KINDS, formatLine, hasLevels, DEFAULT_LEVEL_NAMES, type LevelNames, type Section } from "@/lib/workouts";
 import { Badge } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
 /** A workout's parts, read-only. Coach notes are passed in only on staff screens. */
-export function WorkoutView({ sections, notes, big, bare, className, cardClassName, wideLevels, only, children }: {
+export function WorkoutView({ sections, notes, big, bare, className, cardClassName, wideLevels, only, children, names = DEFAULT_LEVEL_NAMES }: {
+  /** The gym's level names (Rx / Scaled / Foundations by default). */
+  names?: LevelNames;
   sections: Section[]; notes?: string | null; big?: boolean; className?: string; cardClassName?: string;
   /** No card frame (the TV board draws its own). */
   bare?: boolean;
@@ -29,10 +31,10 @@ export function WorkoutView({ sections, notes, big, bare, className, cardClassNa
             </div>
             {hasLevels(s) ? (
               <div className={cn("grid gap-3 mt-2", big ? "grid-cols-3" : "sm:grid-cols-3")} data-levels>
-                {[["Rx", s.body], ["Scaled", s.levels?.scaled], ["Foundations", s.levels?.foundations]].map(([label, text]) => (
+                {[[names.rx, s.body], [names.scaled, s.levels?.scaled], [names.foundations, s.levels?.foundations]].map(([label, text]) => (
                   <div key={label} className={cn("rounded-xl bg-bg", big ? "p-[0.6em]" : "p-3")}>
                     <div className={cn("font-bold text-muted", big ? "text-[0.8em]" : "text-xs")}>{label}</div>
-                    <p className={cn("whitespace-pre-line mt-1 leading-relaxed", big ? "text-[1.45em] leading-snug" : "")}>{text || "Same as Rx"}</p>
+                    <p className={cn("whitespace-pre-line mt-1 leading-relaxed", big ? "text-[1.45em] leading-snug" : "")}>{text || `Same as ${names.rx}`}</p>
                   </div>
                 ))}
               </div>
