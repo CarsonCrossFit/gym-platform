@@ -14,6 +14,8 @@ import { Check, Clock, Loader2, CalendarPlus, AlertCircle, PartyPopper, Search, 
 export type ClassItem = {
   id: string; name: string; starts_at: string; ends_at: string; color: string; coach: string; room: string | null; note: string | null;
   capacity: number; booked: number; waiting: number; cancelled: boolean; cancel_reason: string | null;
+  /** Who's booked (first name + last initial); missing when the gym hides it. */
+  going?: Going[];
   booking: { id: string; status: string; position?: number | null } | null; lateAt: string;
   ages?: string | null; ageBlock?: string | null;
   /** Set when the list spans several days (search results): a heading shows where the day changes. */
@@ -50,12 +52,32 @@ export function ClassSearch({ initial }: { initial: string }) {
 }
 
 /** Member class list: one compact row per class with its button on the right. Blocked bookings explain why and offer the one-tap fix. */
+export type Going = { id: string; name: string; initials: string; photo: string | null; me: boolean };
+
+/** A row of little faces ("who's going"); tap it to see everyone. */
+function GoingRow({ going, onOpen }: { going: Going[]; onOpen: () => void }) {
+  const shown = going.slice(0, 4);
+  return (
+    <button type="button" onClick={onOpen} data-going className="mt-2 flex min-h-11 w-full items-center gap-2 rounded-lg text-left text-sm text-muted hover:bg-black/5 -mx-1 px-1">
+      <span className="flex -space-x-1.5">
+        {shown.map((g) => g.photo
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img key={g.id} src={g.photo} alt="" className="h-7 w-7 rounded-full object-cover ring-2 ring-surface" />
+          : <span key={g.id} className={cn("grid h-7 w-7 place-items-center rounded-full text-[11px] font-semibold ring-2 ring-surface", g.me ? "bg-emerald-600 text-white" : "bg-ink/80 text-white")}>{g.initials.slice(0, 1)}</span>)}
+      </span>
+      <span className="truncate">{going.length === 1 ? `${going[0].me ? "You're" : `${going[0].name} is`} going` : `${going.length} going`}</span>
+      <span className="ml-auto text-xs font-medium text-brand-strong whitespace-nowrap">See who</span>
+    </button>
+  );
+}
+
 export function ClassList({ items, personId, personName, tz, empty }: { items: ClassItem[]; personId: string; personName: string | null; tz: string; empty?: string | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<BookResult | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<ClassItem | null>(null);
+  const [who, setWho] = useState<ClassItem | null>(null);
   const [, start] = useTransition();
   // a second tap while the first is still on its way does nothing (no double booking or double cancel)
   const lock = useRef(new Set<string>());
@@ -133,6 +155,7 @@ export function ClassList({ items, personId, personName, tz, empty }: { items: C
               )}
             </div>
             {c.note && <p className="text-sm mt-1">{c.note}</p>}
+            {!c.cancelled && !!c.going?.length && <GoingRow going={c.going} onOpen={() => setWho(c)} />}
             {c.cancelled ? c.cancel_reason && <p className="text-sm text-muted mt-2">{c.cancel_reason}</p> : (
               mine ? (
                 <div className="mt-2.5 flex gap-2">
@@ -163,6 +186,22 @@ export function ClassList({ items, personId, personName, tz, empty }: { items: C
           {blocked?.fix_href && <Link href={blocked.fix_href} className="h-12 w-full rounded-lg bg-brand text-brand-fg font-medium flex items-center justify-center">{blocked.fix_label ?? "Fix it"}</Link>}
           <Button variant="ghost" size="lg" className="w-full" onClick={() => setBlocked(null)}>Close</Button>
         </div>
+      </Sheet>
+
+      <Sheet open={!!who} onClose={() => setWho(null)} title={who ? `${who.name} · ${fmtTime(who.starts_at, tz)}` : "Who's going"}>
+        <p className="text-sm text-muted mb-3">{who?.going?.length ?? 0} booked{who && who.waiting ? `, ${who.waiting} on the waitlist` : ""}</p>
+        <ul className="divide-y divide-line" data-going-list>
+          {(who?.going ?? []).map((g) => (
+            <li key={g.id} className="flex items-center gap-3 py-2">
+              {g.photo
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={g.photo} alt="" className="h-9 w-9 rounded-full object-cover" />
+                : <span className={cn("grid h-9 w-9 place-items-center rounded-full text-xs font-semibold text-white", g.me ? "bg-emerald-600" : "bg-ink/80")}>{g.initials}</span>}
+              <span className="font-medium">{g.name}{g.me && <span className="ml-1 text-muted font-normal">(you)</span>}</span>
+            </li>
+          ))}
+        </ul>
+        <Button variant="ghost" size="lg" className="w-full mt-3" onClick={() => setWho(null)}>Close</Button>
       </Sheet>
 
       <Sheet open={!!confirm} onClose={() => setConfirm(null)} title="Cancel this late?">

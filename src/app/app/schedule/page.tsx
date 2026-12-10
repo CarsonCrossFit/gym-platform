@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { requireContext } from "@/lib/context";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabaseServer, supabaseAdmin } from "@/lib/supabase/server";
 import { myFamily } from "@/lib/member";
 import { ensureSessions, bookableDays, tzOf, todayFor, getCoaches, coachNames, programColor, rule, SESSION_COLS, type Session } from "@/lib/schedule";
 import { fmtYmd } from "@/lib/time";
 import { cn } from "@/lib/utils";
-import { ClassList, ClassSearch, type ClassItem } from "./client";
+import { ClassList, ClassSearch, type ClassItem, type Going } from "./client";
 import { Sparkles, ChevronRight } from "lucide-react";
 
 export const metadata = { title: "Schedule" };
@@ -48,12 +48,27 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     positions.set(b.id, Number(n) || 1);
   }
   const byS = new Map((mine ?? []).map((b) => [b.session_id, b]));
+  // Who's going: first name + last initial of everyone booked, when the gym allows it. Read with the server key because
+  // members can't read other people's bookings; limited to this gym's sessions on screen and to names only.
+  const going = new Map<string, Going[]>();
+  if (ctx.settings.rules.show_class_roster !== false && list.length) {
+    const { data: rows } = await supabaseAdmin().from("bookings").select("session_id, person_id, people(first_name, last_name, photo_url)")
+      .eq("gym_id", ctx.gymId).in("session_id", list.map((s) => s.id)).in("status", ["booked", "attended"]).order("created_at");
+    for (const r of (rows ?? []) as unknown as { session_id: string; person_id: string; people: { first_name: string | null; last_name: string | null; photo_url: string | null } | null }[]) {
+      const p = r.people; if (!p) continue;
+      const first = (p.first_name ?? "").trim(), last = (p.last_name ?? "").trim();
+      const g = going.get(r.session_id) ?? [];
+      g.push({ id: r.person_id, name: [first, last ? `${last[0]}.` : ""].filter(Boolean).join(" ") || "Member", initials: ((first[0] ?? "") + (last[0] ?? "")).toUpperCase() || "?", photo: p.photo_url, me: me?.id === r.person_id });
+      going.set(r.session_id, g);
+    }
+  }
   const cutoffH = rule(ctx, "cancel_cutoff_hours", 2);
   const items: ClassItem[] = list.map((s) => {
     const b = byS.get(s.id);
     return {
       id: s.id, name: s.name, starts_at: s.starts_at, ends_at: s.ends_at, color: programColor(s.program_key), coach: coachNames(s.coach_ids, coaches),
       room: s.room, note: s.note, capacity: s.capacity, booked: s.booked_count, waiting: s.waitlist_count, cancelled: s.status === "cancelled", cancel_reason: s.cancel_reason,
+      going: going.get(s.id),
       booking: b && ["booked", "waitlisted", "attended"].includes(b.status) ? { id: b.id, status: b.status, position: positions.get(b.id) ?? null } : null,
       lateAt: new Date(new Date(s.starts_at).getTime() - cutoffH * 3600000).toISOString(),
       ...ageInfo(s.min_age ?? null, s.max_age ?? null, who, s.local_date),
