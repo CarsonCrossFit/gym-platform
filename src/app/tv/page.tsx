@@ -10,6 +10,8 @@ import { TvBoard, type TvCard } from "./tv-board";
 import { localDate, fmtYmd } from "@/lib/time";
 import { workoutPrograms, sectionLabel, type Section } from "@/lib/workouts";
 import { liveAnnouncements } from "@/lib/announcements";
+import { liveChallenges, standings } from "@/lib/challenges";
+import { StandingsList } from "@/components/challenges/standings";
 import { Megaphone } from "lucide-react";
 
 export const metadata = { title: "TV" };
@@ -30,12 +32,15 @@ export default async function TvPage({ searchParams }: { searchParams: Promise<R
   const programs = workoutPrograms(ctx.settings.programs);
   const program = programs.find((p) => p.key === sp.program) ?? programs[0];
   const zoom = Math.min(250, Math.max(50, Math.round(Number(sp.z) || 100)));
-  const dark = sp.dark === "1", clock = sp.clock !== "0", boardOn = sp.lb !== "0", annOn = sp.ann !== "0";
+  const dark = sp.dark === "1", clock = sp.clock !== "0", boardOn = sp.lb !== "0", annOn = sp.ann !== "0", chOn = sp.ch !== "0";
   const supabase = await supabaseServer();
-  const [{ data: w }, anns] = await Promise.all([
+  const [{ data: w }, anns, chals] = await Promise.all([
     supabase.from("workouts").select("id, title, sections, benchmark").eq("gym_id", ctx.gymId).eq("program_key", program?.key ?? "").eq("day", day).maybeSingle(),
     liveAnnouncements(ctx.gymId, today, "tv"),
+    liveChallenges(ctx.gymId, today, true),
   ]);
+  const ch = chals[0] ?? null;
+  const chRows = ch && chOn ? await standings(ch.id) : [];
   const sections = (w?.sections ?? []) as Section[];
   const hideParam = sp.hide;
   const hidden = hideParam === undefined ? sections.map((s, i) => (s.tv === false ? i : -1)).filter((i) => i >= 0)
@@ -65,6 +70,13 @@ export default async function TvPage({ searchParams }: { searchParams: Promise<R
     </div>
   ) });
 
+  if (ch && chOn) cards.push({ key: "ch", kind: "ann", label: "Challenge", node: (
+    <div data-testid="tv-challenge">
+      <h2 className="text-[1.1em] font-bold mb-[0.3em]">🏆 {ch.name}</h2>
+      <StandingsList rows={chRows} limit={5} big />
+    </div>
+  ) });
+
   return (
     <div className="h-dvh overflow-hidden bg-bg text-ink flex flex-col p-[1.6vmin] gap-[1.6vmin]" style={{ ...(dark ? DARK : {}), fontSize: `${zoom}%` }} data-dark={dark ? "1" : "0"}>
       <ThemeStyle accent={ctx.settings.brand.accent_color} />
@@ -72,7 +84,7 @@ export default async function TvPage({ searchParams }: { searchParams: Promise<R
       <Suspense>
         <TvControls programs={programs.map((p) => ({ key: p.key, name: p.name }))} program={program?.key ?? ""} day={day} today={today}
           parts={sections.map((s, i) => ({ i, key: keys[i], label: sectionLabel(s), shown: shown.includes(i) }))}
-          dark={dark} clock={clock} board={boardOn} ann={annOn} hasBoard={!!w && scored.length > 0} hasAnn={anns.length > 0} />
+          dark={dark} clock={clock} board={boardOn} ann={annOn} ch={chOn} hasBoard={!!w && scored.length > 0} hasAnn={anns.length > 0} hasCh={!!ch} />
       </Suspense>
       <header className="flex flex-wrap items-baseline gap-x-[2vmin] gap-y-1 shrink-0">
         <h1 className="text-[5.5vmin] font-black tracking-tight leading-none">{w?.title || program?.name || "Workout"}</h1>

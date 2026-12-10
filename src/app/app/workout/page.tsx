@@ -69,7 +69,7 @@ export default async function WorkoutPage({ searchParams }: { searchParams: Prom
                 <ScoreLogger workoutId={w.id} section={i} score={s.score} personId={who.id} mine={mine.get(i) ?? null} canLog={day <= today} who={who.isMe ? null : who.first_name} />
                 <details className="group" open={!!mine.get(i)}>
                   <summary className="text-sm font-semibold cursor-pointer select-none">Leaderboard</summary>
-                  <div className="mt-2"><Leaderboard workoutId={w.id} section={i} /></div>
+                  <div className="mt-2"><Leaderboard workoutId={w.id} section={i} social /></div>
                 </details>
               </div>
             )}

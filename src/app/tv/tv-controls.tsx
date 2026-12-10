@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 type Opts = {
   programs: { key: string; name: string }[]; program: string; day: string; today: string;
   parts: { i: number; key: string; label: string; shown: boolean }[];
-  dark: boolean; clock: boolean; board: boolean; ann: boolean; hasBoard: boolean; hasAnn: boolean;
+  dark: boolean; clock: boolean; board: boolean; ann: boolean; ch: boolean; hasBoard: boolean; hasAnn: boolean; hasCh: boolean;
 };
 
 const addDays = (d: string, n: number) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
@@ -46,6 +46,7 @@ export function TvControls(o: Opts) {
       const key = (e as CustomEvent<string>).detail;
       if (key === "lb") return toggle("lb", true);
       if (key === "ann") return toggle("ann", true);
+      if (key === "ch") return toggle("ch", true);
       const p = o.parts.find((x) => x.key === key);
       if (p) togglePart(p.i);
     };
@@ -74,6 +75,7 @@ export function TvControls(o: Opts) {
         {o.parts.map((p) => <button key={p.i} className={chip(p.shown)} aria-pressed={p.shown} onClick={() => togglePart(p.i)} data-tv-chip={p.i}>{p.label}</button>)}
         {o.hasBoard && <button className={chip(o.board)} aria-pressed={o.board} onClick={() => toggle("lb", o.board)}>Leaderboard</button>}
         {o.hasAnn && <button className={chip(o.ann)} aria-pressed={o.ann} onClick={() => toggle("ann", o.ann)}>Announcements</button>}
+        {o.hasCh && <button className={chip(o.ch)} aria-pressed={o.ch} onClick={() => toggle("ch", o.ch)}>Challenge</button>}
         <button className={chip(o.clock)} aria-pressed={o.clock} onClick={() => toggle("clock", o.clock)}>Clock</button>
         <span className="ml-auto inline-flex items-center gap-1">
           <span className="text-sm text-white/70 mr-1">All text</span>

@@ -13,7 +13,9 @@ import { fmtDay, fmtTime } from "@/lib/time";
 import { DismissNotes } from "./dismiss-notes";
 import { InstallHint } from "./install-hint";
 import { liveAnnouncements } from "@/lib/announcements";
-import { Megaphone } from "lucide-react";
+import { Megaphone, Trophy } from "lucide-react";
+import { liveChallenges, standings } from "@/lib/challenges";
+import { AppTour } from "./app-tour";
 
 export default async function MemberHome() {
   const ctx = await requireContext();
@@ -30,11 +32,17 @@ export default async function MemberHome() {
   const tz = tzOf(ctx);
   const today = localDate(new Date(), tz);
   const wPrograms = workoutPrograms(ctx.settings.programs).map((p) => p.key);
-  const [{ data: todays }, { data: shout }, anns] = await Promise.all([
+  const [{ data: todays }, { data: shout }, anns, live] = await Promise.all([
     supabase.from("workouts").select("id, program_key, title, sections, benchmark").eq("gym_id", ctx.gymId).eq("day", today),
     supabase.rpc("member_shoutouts", { p_gym: ctx.gymId }),
     liveAnnouncements(ctx.gymId, today, "app"),
+    liveChallenges(ctx.gymId, today),
   ]);
+  const chals = await Promise.all(live.slice(0, 3).map(async (c) => {
+    const rows = await standings(c.id);
+    const mine = rows.find((r) => r.me) ?? null;
+    return { c, mine, rank: mine ? rows.filter((r) => r.points > mine.points).length + 1 : 0 };
+  }));
   const wod = (todays ?? []).sort((a, b) => wPrograms.indexOf(a.program_key) - wPrograms.indexOf(b.program_key))[0];
   const wodPart = wod ? ((wod.sections as Section[]).find((x) => x.kind === "wod") ?? (wod.sections as Section[])[0]) : null;
   const shouts = ((shout ?? []) as { kind: string; name: string; photo: string | null; text: string }[]).slice(0, 5);
@@ -51,6 +59,7 @@ export default async function MemberHome() {
 
   return (
     <div className="space-y-5">
+      {isMember && <AppTour name={me?.preferred_name || me?.first_name || ""} />}
       <div>
         <p className="text-sm text-muted">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: ctx.settings.contact.timezone || "America/Los_Angeles" })}</p>
         <div className="flex items-center justify-between gap-3">
@@ -125,7 +134,7 @@ export default async function MemberHome() {
         </Card>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
+      <Link href="/app/stats" className="grid grid-cols-2 gap-3" data-tour="stats" aria-label="My stats">
         <Card className="p-4">
           <Flame size={20} className="text-brand" />
           <p className="mt-2 text-3xl font-black">{visits30 ?? 0}</p>
@@ -136,7 +145,8 @@ export default async function MemberHome() {
           <p className="mt-2 text-3xl font-black">{total ?? 0}</p>
           <p className="text-xs text-muted">total classes{lastVisit ? ` · last ${fmtDate(lastVisit.checked_in_at)}` : ""}</p>
         </Card>
-      </div>
+        <p className="col-span-2 -mt-1 text-xs text-muted text-right">Streak, calendar and PR charts in <span className="text-brand-strong font-semibold">My stats</span> ›</p>
+      </Link>
 
       <Link href={isMember ? "/app/schedule" : "/app/book"} className="block">
         <div className="rounded-2xl bg-brand text-brand-fg p-5 flex items-center gap-4 shadow-sm active:scale-[.99] transition">
@@ -149,7 +159,7 @@ export default async function MemberHome() {
         </div>
       </Link>
 
-      <Link href="/app/workout" className="block">
+      <Link href="/app/workout" className="block" data-tour="workout">
         <Card className="p-4">
           <div className="flex items-center gap-3">
             <div className="grid h-11 w-11 place-items-center rounded-xl bg-ink text-white"><Dumbbell size={20} /></div>
@@ -161,6 +171,21 @@ export default async function MemberHome() {
           </div>
         </Card>
       </Link>
+
+      {chals.length > 0 && (
+        <Link href="/app/challenges" className="block" data-testid="home-challenge">
+          <Card className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="grid h-11 w-11 place-items-center rounded-xl bg-amber-100 text-amber-700"><Trophy size={20} /></div>
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold truncate">{chals[0].c.name}</p>
+                <p className="text-sm text-muted truncate">{chals[0].mine ? `You're #${chals[0].rank} with ${chals[0].mine.points} points` : chals[0].c.everyone ? "Everyone's in. Come to class to score points." : "Tap to join"}{chals.length > 1 ? ` · +${chals.length - 1} more` : ""}</p>
+              </div>
+              <ChevronRight className="text-muted" />
+            </div>
+          </Card>
+        </Link>
+      )}
 
       {shouts.length > 0 && (
         <section>

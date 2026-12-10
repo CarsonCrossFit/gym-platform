@@ -23,15 +23,22 @@ export default async function LiftsPage({ searchParams }: { searchParams: Promis
   const { family } = await myFamily(ctx);
   const who = family.find((f) => f.id === sp.who) ?? family[0];
   if (!who) return <Card className="p-6 text-center text-muted">Your login isn&apos;t linked to a member profile yet. Ask the front desk.</Card>;
-  const [{ data: logs }, { data: bench }] = await Promise.all([
+  const [{ data: logs }, { data: bench }, { data: past }] = await Promise.all([
     supabase.from("lift_logs").select("id, lift, reps, weight_lb, on_date, is_pr, score_id").eq("person_id", who.id).order("on_date", { ascending: false }).limit(500),
     supabase.from("workout_scores").select("display, division, is_pr, workouts!inner(day, benchmark)").eq("person_id", who.id).not("workouts.benchmark", "is", null),
+    supabase.from("imported_results").select("id, on_date, name, display, division, note").eq("person_id", who.id).order("on_date", { ascending: false }).limit(1000),
   ]);
   const all = (logs ?? []) as Log[];
   // best per lift + reps
   const best = new Map<string, Log>();
   for (const l of all) { const k = `${l.lift}:${l.reps}`; const b = best.get(k); if (!b || Number(l.weight_lb) > Number(b.weight_lb)) best.set(k, l); }
-  const lifts = LIFTS.filter((l) => [...best.keys()].some((k) => k.startsWith(`${l.key}:`)));
+  // the usual lifts first, then anything else brought over from another app (kettlebell, thruster, ...)
+  const known = new Set<string>(LIFTS.map((l) => l.key));
+  const others = [...new Set(all.map((l) => l.lift))].filter((k) => !known.has(k)).sort().map((k) => ({ key: k, label: liftLabel(k), oly: false }));
+  const lifts = [...LIFTS.filter((l) => [...best.keys()].some((k) => k.startsWith(`${l.key}:`))), ...others];
+  type Past = { id: string; on_date: string; name: string; display: string; division: string | null; note: string | null };
+  const pastBy = new Map<string, Past[]>();
+  for (const r of (past ?? []) as Past[]) pastBy.set(r.name, [...(pastBy.get(r.name) ?? []), r]);
   const maxes = Object.fromEntries(LIFTS.map((l) => [l.key, Number(best.get(`${l.key}:1`)?.weight_lb ?? 0)]));
   const benches = new Map<string, Bench[]>();
   for (const b of (bench ?? []) as unknown as Bench[]) { const k = b.workouts.benchmark; benches.set(k, [...(benches.get(k) ?? []), b]); }
@@ -51,7 +58,7 @@ export default async function LiftsPage({ searchParams }: { searchParams: Promis
         {lifts.length ? (
           <Card><ul className="divide-y divide-line">
             {lifts.map((l) => {
-              const reps = [...best.entries()].filter(([k]) => k.startsWith(`${l.key}:`)).map(([, v]) => v).sort((a, b) => a.reps - b.reps);
+              const reps = [...best.entries()].filter(([k]) => k.split(":")[0] === l.key).map(([, v]) => v).sort((a, b) => a.reps - b.reps);
               return (
                 <li key={l.key} className="px-4 py-3">
                   <div className="flex items-center gap-2"><span className="font-semibold flex-1">{l.label}</span>{l.oly && <Badge tone="violet">Olympic</Badge>}</div>
@@ -99,6 +106,30 @@ export default async function LiftsPage({ searchParams }: { searchParams: Promis
           </div>
         ) : <Card className="p-5 text-sm text-muted">Benchmark workouts (like Fran or the Foundations 7-minute test) show up here so you can see your progress.</Card>}
       </section>
+
+      {pastBy.size > 0 && (
+        <section data-testid="past-results">
+          <h2 className="font-semibold">Past results</h2>
+          <p className="text-sm text-muted mb-2">Brought over from the app you used before.</p>
+          <Card><ul className="divide-y divide-line text-sm">
+            {[...pastBy.entries()].slice(0, 60).map(([name, rows]) => (
+              <li key={name} className="px-4 py-3" data-past={name}>
+                <p className="font-semibold">{name}{rows.length > 1 && <span className="ml-2 text-xs font-normal text-muted">{rows.length} times</span>}</p>
+                <ul className="mt-1 space-y-0.5">
+                  {rows.slice(0, 5).map((r) => (
+                    <li key={r.id} className="flex items-center gap-2">
+                      <span className="text-muted w-24">{fmtYmd(r.on_date, { month: "short", day: "numeric", year: "2-digit" })}</span>
+                      <span className="font-semibold tabular-nums">{r.display}</span>
+                      {r.division && <span className="text-xs uppercase text-muted">{r.division === "rx" ? "Rx" : r.division}</span>}
+                      {r.note && <span className="text-xs text-muted truncate">{r.note}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul></Card>
+        </section>
+      )}
 
       <section>
         <h2 className="font-semibold mb-2">Recent</h2>

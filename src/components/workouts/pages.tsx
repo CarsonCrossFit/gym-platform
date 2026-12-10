@@ -10,7 +10,7 @@ import { WorkoutView } from "./workout-view";
 import { WorkoutEditor } from "./workout-editor";
 import { Leaderboard } from "./leaderboard";
 import { ImportCard, PublishWeekButton } from "./import-card";
-import { ChevronLeft, ChevronRight, Plus, Tv, Megaphone } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Tv, Megaphone, Trophy } from "lucide-react";
 import type { Template } from "@/lib/workout-actions";
 
 const ymd = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null);
@@ -35,7 +35,8 @@ export async function WorkoutWeek({ ctx, base, sp }: { ctx: GymContext; base: st
           <Link key={p.key} href={`${base}?program=${p.key}&week=${start}`}
             className={cn("h-9 px-3 inline-flex items-center rounded-full text-sm font-medium border", p.key === program ? "bg-ink text-white border-ink" : "bg-surface border-line hover:bg-bg")}>{p.name}</Link>
         ))}
-        <ButtonLink href={`${base}/announcements`} variant="ghost" size="sm" className="ml-auto h-9"><Megaphone size={16} />Announcements</ButtonLink>
+        <ButtonLink href={`${base}/challenges`} variant="ghost" size="sm" className="ml-auto h-9"><Trophy size={16} />Challenges</ButtonLink>
+        <ButtonLink href={`${base}/announcements`} variant="ghost" size="sm" className="h-9"><Megaphone size={16} />Announcements</ButtonLink>
         <ButtonLink href={`/tv?program=${program}`} target="_blank" variant="ghost" size="sm" className="h-9"><Tv size={16} />TV mode</ButtonLink>
       </div>
       <ImportCard programs={programs} program={program} nextMonday={addDays(weekStart(today), 7)} keyReady={!!process.env.ANTHROPIC_API_KEY} />
@@ -117,7 +118,7 @@ export async function WorkoutDay({ ctx, base, day, sp }: { ctx: GymContext; base
           {scored.map(({ s, i }) => (
             <Card key={i} className="p-4">
               <h2 className="font-semibold mb-2">Scores: {sectionLabel(s)}</h2>
-              <Leaderboard workoutId={w.id} section={i} />
+              <Leaderboard workoutId={w.id} section={i} social />
             </Card>
           ))}
         </div>

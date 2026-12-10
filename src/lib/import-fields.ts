@@ -1,6 +1,6 @@
 // Field definitions for the Kilo (or any CSV) import wizard. Aliases are matched case-insensitively
 // against the file's column headers to pre-fill the mapping.
-export type ImportKind = "members" | "memberships" | "attendance" | "leads";
+export type ImportKind = "members" | "memberships" | "attendance" | "leads" | "prs" | "results";
 export type FieldDef = { key: string; label: string; aliases: string[]; required?: boolean };
 
 const person: FieldDef[] = [
@@ -12,7 +12,34 @@ const person: FieldDef[] = [
   { key: "phone", label: "Phone", aliases: ["phone", "mobile", "cell", "phone number", "mobile phone", "cell phone"] },
 ];
 
+// History files from another app (Fenyx Core / Base44 exports put the athlete's email in "created_by" or "user_email").
+const athlete: FieldDef[] = [
+  { key: "full_name", label: "Athlete name", aliases: ["athlete", "athlete name", "full name", "member", "member name", "user name", "client name"] },
+  { key: "first_name", label: "First name", aliases: ["first name", "first", "firstname"] },
+  { key: "last_name", label: "Last name", aliases: ["last name", "last", "lastname", "surname"] },
+  { key: "email", label: "Email", aliases: ["email", "athlete email", "user email", "member email", "email address", "created by", "created by email", "owner"] },
+  { key: "phone", label: "Phone", aliases: ["phone", "mobile", "phone number"] },
+];
+
 export const FIELDS: Record<ImportKind, FieldDef[]> = {
+  prs: [
+    ...athlete,
+    { key: "lift", label: "Lift / exercise", aliases: ["lift", "exercise", "movement", "exercise name", "lift name", "movement name", "pr name", "category", "title", "name of lift"], required: true },
+    { key: "reps", label: "Reps (1 for a 1-rep max)", aliases: ["reps", "rep max", "rm", "rep scheme", "rep count", "repetitions"] },
+    { key: "weight", label: "Weight", aliases: ["weight", "load", "weight lb", "weight lbs", "lbs", "max", "value", "result", "score", "pr value", "amount"], required: true },
+    { key: "unit", label: "Unit (lb or kg)", aliases: ["unit", "units", "weight unit", "uom"] },
+    { key: "on_date", label: "Date", aliases: ["date", "date achieved", "achieved on", "pr date", "logged on", "performed on", "date logged", "created date", "created at"] },
+    { key: "note", label: "Note", aliases: ["note", "notes", "comment", "comments"] },
+  ],
+  results: [
+    ...athlete,
+    { key: "workout", label: "Workout name", aliases: ["workout", "workout name", "wod", "wod name", "wod title", "workout title", "benchmark", "title", "metcon", "name of workout"], required: true },
+    { key: "score", label: "Score", aliases: ["score", "result", "time", "display", "score display", "total", "rounds", "reps", "value"], required: true },
+    { key: "division", label: "Rx / scaled", aliases: ["rx", "rx scaled", "is rx", "division", "level", "scaling", "scaled"] },
+    { key: "on_date", label: "Date", aliases: ["date", "workout date", "wod date", "performed on", "date logged", "created date", "created at"], required: true },
+    { key: "note", label: "Note", aliases: ["note", "notes", "comment", "comments"] },
+  ],
+
   members: [
     ...person,
     { key: "birthday", label: "Birthday", aliases: ["birthday", "date of birth", "dob", "birth date", "birthdate"] },
@@ -63,7 +90,9 @@ export function autoMap(kind: ImportKind, headers: string[]) {
   const used = new Set<string>();
   const map: Record<string, string> = {};
   for (const f of FIELDS[kind]) {
-    const h = headers.find((h) => !used.has(h) && (norm(h) === norm(f.label) || f.aliases.includes(norm(h))));
+    // exact label first, then aliases in the order listed (so "user email" beats "created by")
+    const h = headers.find((h) => !used.has(h) && norm(h) === norm(f.label))
+      ?? f.aliases.map((a) => headers.find((h) => !used.has(h) && norm(h) === a)).find(Boolean);
     if (h) { map[f.key] = h; used.add(h); }
   }
   return map;

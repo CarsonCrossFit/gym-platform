@@ -4,6 +4,7 @@ import { requireContext, ADMIN } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { type ImportKind, parseDate, parseDateTime, yes, mapStatus, membershipStatus, sourceCounts } from "@/lib/import-fields";
 import { normPhone } from "@/lib/utils";
+import { liftKey, repsOf, weightLb, divisionOf } from "@/lib/history-import";
 
 type Row = Record<string, string>;
 export type ImportSummary = { created: number; updated: number; skipped: number; problems: { row: number; issue: string }[]; jobId?: string; error?: string };
@@ -193,6 +194,94 @@ export async function runImport(kind: ImportKind, fileName: string, mapping: Rec
       if (error) { out.problems.push({ row: i, issue: error.message }); out.skipped++; continue; }
       if (r.notes?.trim() && !lead) await supabase.from("activities").insert({ gym_id: g, person_id: p.id, kind: "note", body: r.notes.trim(), created_by: ctx.userId });
       if (lead || before) out.updated++; else out.created++;
+    }
+  }
+
+  if (kind === "prs" || kind === "results") {
+    // History from another app: only for people already here (never creates anyone), and safe to run twice.
+    type Res = { gym_id: string; person_id: string; on_date: string; name: string; display: string; division: string | null; note: string | null; source: string };
+    type Lift = { gym_id: string; person_id: string; lift: string; reps: number; weight_lb: number; on_date: string; note: string | null; source: string; is_pr: boolean };
+    const results: Res[] = [], liftRows: (Lift & { row: number })[] = [];
+    const today = new Date().toISOString().slice(0, 10);
+    for (const [idx, r] of rows.entries()) {
+      const i = idx + 2;
+      const p = find(r);
+      if (!p) { out.problems.push({ row: i, issue: "No matching member here (check the email or name)" }); out.skipped++; continue; }
+      const on = parseDate(r.on_date) ?? (kind === "prs" ? today : null);
+      if (!on) { out.problems.push({ row: i, issue: `Can't read the date "${r.on_date ?? ""}"` }); out.skipped++; continue; }
+      const note = r.note?.trim().slice(0, 500) || null;
+      if (kind === "prs") {
+        const name = r.lift?.trim();
+        if (!name) { out.problems.push({ row: i, issue: "Missing lift" }); out.skipped++; continue; }
+        const reps = repsOf(r.reps, name);
+        const lb = weightLb(r.weight, r.unit);
+        if (lb !== null && reps >= 1 && reps <= 20 && lb < 2000) {
+          liftRows.push({ row: i, gym_id: g, person_id: p.id, lift: liftKey(name), reps, weight_lb: lb, on_date: on, note, source: "import", is_pr: false });
+        } else if (r.weight?.trim()) {
+          // a time, reps or distance PR ("Fran 3:45", "1 mile 6:10"): keep it as a result instead
+          const display = `${r.weight.trim()}${r.unit?.trim() && !r.weight.includes(r.unit.trim()) ? ` ${r.unit.trim()}` : ""}`;
+          results.push({ gym_id: g, person_id: p.id, on_date: on, name: name.slice(0, 120), display: display.slice(0, 120), division: null, note, source: "import" });
+        } else { out.problems.push({ row: i, issue: "Missing weight" }); out.skipped++; }
+      } else {
+        const name = r.workout?.trim(), score = r.score?.trim();
+        if (!name || !score) { out.problems.push({ row: i, issue: !name ? "Missing workout name" : "Missing score" }); out.skipped++; continue; }
+        results.push({ gym_id: g, person_id: p.id, on_date: on, name: name.slice(0, 120), display: score.slice(0, 120), division: divisionOf(r.division), note, source: "import" });
+      }
+    }
+
+    if (liftRows.length) {
+      // what's already here for these people, so a second run adds nothing and PR flags follow the real order
+      const ids = [...new Set(liftRows.map((l) => l.person_id))];
+      const have: { person_id: string; lift: string; reps: number; weight_lb: number; on_date: string; source: string | null }[] = [];
+      for (let k = 0; k < ids.length; k += 200) {
+        for (let from = 0; ; from += 1000) {
+          const { data } = await supabase.from("lift_logs").select("person_id, lift, reps, weight_lb, on_date, source").in("person_id", ids.slice(k, k + 200)).range(from, from + 999);
+          have.push(...(data ?? []));
+          if (!data || data.length < 1000) break;
+        }
+      }
+      const sig = (l: { person_id: string; lift: string; reps: number; weight_lb: number; on_date: string }) => `${l.person_id}|${l.lift}|${l.reps}|${Number(l.weight_lb)}|${l.on_date}`;
+      const seen = new Set(have.filter((h) => h.source === "import").map(sig));
+      const fresh: (Lift & { row: number })[] = [];
+      for (const l of liftRows) { const k = sig(l); if (seen.has(k)) { out.updated++; continue; } seen.add(k); fresh.push(l); }
+      // a PR = heavier than anything earlier for the same person, lift and reps
+      const all = [...have.map((h) => ({ ...h, weight_lb: Number(h.weight_lb), mine: null as Lift | null })), ...fresh.map((f) => ({ ...f, mine: f as Lift }))]
+        .sort((a, b) => a.on_date.localeCompare(b.on_date));
+      const best = new Map<string, number>();
+      for (const a of all) {
+        const k = `${a.person_id}|${a.lift}|${a.reps}`;
+        const prev = best.get(k);
+        if (a.mine) a.mine.is_pr = prev !== undefined && a.weight_lb > prev;
+        if (prev === undefined || a.weight_lb > prev) best.set(k, a.weight_lb);
+      }
+      for (let k = 0; k < fresh.length; k += 500) {
+        const chunk = fresh.slice(k, k + 500);
+        const { error } = await supabase.from("lift_logs").insert(chunk.map((l) => ({ gym_id: l.gym_id, person_id: l.person_id, lift: l.lift, reps: l.reps, weight_lb: l.weight_lb, on_date: l.on_date, note: l.note, source: l.source, is_pr: l.is_pr })));
+        if (error) { out.problems.push({ row: chunk[0].row, issue: error.message }); out.skipped += chunk.length; continue; }
+        out.created += chunk.length;
+      }
+    }
+
+    if (results.length) {
+      // last row wins when the file has the same person, day and workout twice
+      const uniq = new Map(results.map((x) => [`${x.person_id}|${x.on_date}|${x.name.toLowerCase()}`, x]));
+      const ids = [...new Set(results.map((x) => x.person_id))];
+      const before = new Set<string>();
+      for (let k = 0; k < ids.length; k += 200) {
+        for (let from = 0; ; from += 1000) {
+          const { data } = await supabase.from("imported_results").select("person_id, on_date, name").in("person_id", ids.slice(k, k + 200)).range(from, from + 999);
+          (data ?? []).forEach((d) => before.add(`${d.person_id}|${d.on_date}|${d.name.toLowerCase()}`));
+          if (!data || data.length < 1000) break;
+        }
+      }
+      out.skipped += results.length - uniq.size;
+      const list = [...uniq.entries()];
+      for (let k = 0; k < list.length; k += 500) {
+        const chunk = list.slice(k, k + 500);
+        const { error } = await supabase.from("imported_results").upsert(chunk.map(([, v]) => v), { onConflict: "person_id,on_date,name" });
+        if (error) { out.problems.push({ row: 0, issue: error.message }); out.skipped += chunk.length; continue; }
+        for (const [key] of chunk) { if (before.has(key)) out.updated++; else out.created++; }
+      }
     }
   }
 

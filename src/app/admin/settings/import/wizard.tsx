@@ -7,14 +7,17 @@ import { FIELDS, autoMap, type ImportKind } from "@/lib/import-fields";
 import { runImport, type ImportSummary } from "./actions";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { normPhone, cn } from "@/lib/utils";
-import { Upload, Users, CreditCard, CalendarCheck2, Target, Loader2, CheckCircle2, AlertTriangle, ArrowLeft } from "lucide-react";
+import { Upload, Users, CreditCard, CalendarCheck2, Target, Loader2, CheckCircle2, AlertTriangle, ArrowLeft, Trophy, ListChecks } from "lucide-react";
 
 const KINDS: { k: ImportKind; label: string; help: string; icon: React.ReactNode }[] = [
   { k: "members", label: "Members", help: "Names, contact details, birthdays, status. Start here.", icon: <Users size={20} /> },
   { k: "memberships", label: "Memberships", help: "Which plan or package each person has, dates and credits left.", icon: <CreditCard size={20} /> },
   { k: "attendance", label: "Attendance history", help: "Every check-in. Powers last-visit and at-risk colors.", icon: <CalendarCheck2 size={20} /> },
   { k: "leads", label: "Leads", help: "Prospects who haven't joined yet.", icon: <Target size={20} /> },
+  { k: "prs", label: "PR history", help: "Best lifts from another app, like Fenyx. Goes to each member's Lifts page.", icon: <Trophy size={20} /> },
+  { k: "results", label: "Results history", help: "Past workout scores from another app, like Fenyx.", icon: <ListChecks size={20} /> },
 ];
+const HISTORY: ImportKind[] = ["prs", "results"];
 
 type Row = Record<string, string>;
 
@@ -25,7 +28,8 @@ export function ImportWizard({ gymId }: { gymId: string }) {
   const [headers, setHeaders] = useState<string[]>([]);
   const [raw, setRaw] = useState<Row[]>([]);
   const [map, setMap] = useState<Record<string, string>>({});
-  const [existing, setExisting] = useState<{ emails: Set<string>; phones: Set<string>; kilo: Set<string> } | null>(null);
+  const [existing, setExisting] = useState<{ emails: Set<string>; phones: Set<string>; kilo: Set<string>; names: Set<string> } | null>(null);
+  const history = HISTORY.includes(kind);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ImportSummary | null>(null);
   const [err, setErr] = useState("");
@@ -53,11 +57,16 @@ export function ImportWizard({ gymId }: { gymId: string }) {
       const hasName = r.first_name || r.full_name;
       const hasId = r.kilo_id || r.email || r.phone;
       if (!hasName && !hasId) issues.push("No name or contact");
-      else if (!hasName && kind !== "attendance" && kind !== "memberships") issues.push("Missing name");
+      else if (!hasName && kind !== "attendance" && kind !== "memberships" && !HISTORY.includes(kind)) issues.push("Missing name");
       if (kind === "members" && !r.email) issues.push("Missing email");
       if (r.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email)) issues.push("Email looks wrong");
       if (kind === "attendance" && !r.checked_in_at) issues.push("Missing date");
       if (kind === "memberships" && !r.plan_name) issues.push("Missing plan");
+      if (kind === "prs" && !r.lift) issues.push("Missing lift");
+      if (kind === "prs" && !r.weight) issues.push("Missing weight");
+      if (kind === "results" && !r.workout) issues.push("Missing workout");
+      if (kind === "results" && !r.score) issues.push("Missing score");
+      if (kind === "results" && !r.on_date) issues.push("Missing date");
       const e = r.email?.toLowerCase(), p = normPhone(r.phone);
       let dupe: number | null = null;
       if (kind === "members" || kind === "leads") {
@@ -67,7 +76,11 @@ export function ImportWizard({ gymId }: { gymId: string }) {
         if (p && !seenP.has(p)) seenP.set(p, i + 2);
       }
       if (dupe) issues.push(`Duplicate of row ${dupe}`);
-      const exists = !!existing && ((r.kilo_id && existing.kilo.has(r.kilo_id)) || (e && existing.emails.has(e)) || (p && existing.phones.has(p)));
+      const name = (r.full_name || `${r.first_name ?? ""} ${r.last_name ?? ""}`).toLowerCase().replace(/\s+/g, " ").trim();
+      const exists = !!existing && ((r.kilo_id && existing.kilo.has(r.kilo_id)) || (e && existing.emails.has(e)) || (p && existing.phones.has(p))
+        || (HISTORY.includes(kind) && !!name && existing.names.has(name)));
+      // history files never add people, so a row nobody matches is skipped
+      if (HISTORY.includes(kind) && existing && !exists) issues.push("No matching member");
       return { issues, exists };
     });
   }, [mapped, existing, kind]);
@@ -75,13 +88,16 @@ export function ImportWizard({ gymId }: { gymId: string }) {
   const toPreview = async () => {
     setBusy(true);
     const sb = supabaseBrowser();
-    const emails = new Set<string>(), phones = new Set<string>(), kilo = new Set<string>();
+    const emails = new Set<string>(), phones = new Set<string>(), kilo = new Set<string>(), names = new Set<string>();
     for (let from = 0; ; from += 1000) {
-      const { data } = await sb.from("people").select("email, phone, kilo_id").eq("gym_id", gymId).is("archived_at", null).range(from, from + 999);
-      (data ?? []).forEach((p) => { if (p.email) emails.add(p.email.toLowerCase()); if (p.phone) phones.add(normPhone(p.phone)!); if (p.kilo_id) kilo.add(p.kilo_id); });
+      const { data } = await sb.from("people").select("email, phone, kilo_id, first_name, last_name").eq("gym_id", gymId).is("archived_at", null).range(from, from + 999);
+      (data ?? []).forEach((p) => {
+        if (p.email) emails.add(p.email.toLowerCase()); if (p.phone) phones.add(normPhone(p.phone)!); if (p.kilo_id) kilo.add(p.kilo_id);
+        names.add(`${p.first_name} ${p.last_name}`.toLowerCase().replace(/\s+/g, " ").trim());
+      });
       if (!data || data.length < 1000) break;
     }
-    setExisting({ emails, phones, kilo });
+    setExisting({ emails, phones, kilo, names });
     setBusy(false);
     setStep(3);
   };
@@ -136,6 +152,13 @@ export function ImportWizard({ gymId }: { gymId: string }) {
               <span className="text-xs text-muted">.csv files from Kilo, PushPress, Wodify, a spreadsheet…</span>
               <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); }} />
             </label>
+            {history && (
+              <div className="rounded-xl border border-line bg-bg p-4 text-sm space-y-1" data-testid="history-help">
+                <p className="font-semibold">Getting the file out of Fenyx Core</p>
+                <p className="text-muted">Exporting only reads your data; nothing in Fenyx changes. In Base44, open your app, then <b>Dashboard</b> &rsaquo; <b>Data</b>, pick the {kind === "prs" ? "PR" : "results"} table, click the <b>&middot;&middot;&middot;</b> (More actions) button and choose <b>Export</b>. Clear any search first so every row comes out.</p>
+                <p className="text-muted">Members are matched by email, then name. Nobody new is added: import members from Kilo first. Running the same file twice doesn&apos;t double anything.{kind === "prs" ? " Times and rep counts (like a Fran time) are kept as results." : ""}</p>
+              </div>
+            )}
             {err && <p className="text-sm text-red-600">{err}</p>}
           </div>
         )}
@@ -165,11 +188,19 @@ export function ImportWizard({ gymId }: { gymId: string }) {
 
         {step === 3 && (
           <div className="space-y-4">
-            <div className="flex flex-wrap gap-2">
-              <Badge tone="green">{raw.length - updates - problems} new</Badge>
-              <Badge tone="blue">{updates} already here (will update, not duplicate)</Badge>
-              <Badge tone={problems ? "yellow" : "gray"}>{problems} with problems</Badge>
-            </div>
+            {history ? (
+              <div className="flex flex-wrap gap-2" data-testid="history-badges">
+                <Badge tone="green">{updates} matched to a member</Badge>
+                <Badge tone={raw.length - updates ? "yellow" : "gray"}>{raw.length - updates} no matching member (skipped)</Badge>
+                <Badge tone={problems ? "yellow" : "gray"}>{problems} with problems</Badge>
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                <Badge tone="green">{raw.length - updates - problems} new</Badge>
+                <Badge tone="blue">{updates} already here (will update, not duplicate)</Badge>
+                <Badge tone={problems ? "yellow" : "gray"}>{problems} with problems</Badge>
+              </div>
+            )}
             <div className="rounded-xl border border-line overflow-auto max-h-[420px]">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-bg text-xs text-muted text-left">
@@ -181,7 +212,7 @@ export function ImportWizard({ gymId }: { gymId: string }) {
                       <td className="px-3 py-2 text-muted">{i + 2}</td>
                       {Object.keys(map).filter((k) => map[k]).slice(0, 5).map((k) => <td key={k} className="px-3 py-2 truncate max-w-48">{r[k]}</td>)}
                       <td className="px-3 py-2">
-                        {checks[i].issues.length ? <span className="text-amber-800 inline-flex items-center gap-1"><AlertTriangle size={14} />{checks[i].issues.join(", ")}</span> : checks[i].exists ? <span className="text-sky-700">Update</span> : <span className="text-emerald-700">New</span>}
+                        {checks[i].issues.length ? <span className="text-amber-800 inline-flex items-center gap-1"><AlertTriangle size={14} />{checks[i].issues.join(", ")}</span> : history ? <span className="text-emerald-700">Matched</span> : checks[i].exists ? <span className="text-sky-700">Update</span> : <span className="text-emerald-700">New</span>}
                       </td>
                     </tr>
                   ))}
@@ -189,7 +220,7 @@ export function ImportWizard({ gymId }: { gymId: string }) {
               </table>
             </div>
             {raw.length > 300 && <p className="text-xs text-muted">Showing the first 300 rows. All {raw.length} will be imported.</p>}
-            <p className="text-sm text-muted">Rows with problems are still imported where possible (a missing email is fine); rows that can&apos;t be matched or named are skipped and listed afterwards. Duplicates in the file are merged into one person.</p>
+            {history ? <p className="text-sm text-muted">Only rows matched to a member are imported. Lifts land on each member&apos;s Lifts page and PR chart; scores show under &ldquo;Past results&rdquo;. Imported PRs don&apos;t earn challenge points.</p> : <p className="text-sm text-muted">Rows with problems are still imported where possible (a missing email is fine); rows that can&apos;t be matched or named are skipped and listed afterwards. Duplicates in the file are merged into one person.</p>}
             {err && <p className="text-sm text-red-600">{err}</p>}
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setStep(2)}><ArrowLeft size={16} />Fix columns</Button>

@@ -2,8 +2,13 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { Avatar, Badge } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { Trophy } from "lucide-react";
+import { ScoreSocial } from "./score-social";
 
-export type Board = { person_id: string; name: string; photo: string | null; display: string; division: string; is_pr: boolean; note: string | null; me: boolean }[];
+export type BoardComment = { id: string; name: string; body: string; mine: boolean };
+export type Board = {
+  id: string; person_id: string; name: string; photo: string | null; display: string; division: string; is_pr: boolean; note: string | null; me: boolean;
+  bumps: number; bumped: boolean; comments: BoardComment[];
+}[];
 
 export async function getBoard(workoutId: string, section: number, sessionId?: string | null) {
   const supabase = await supabaseServer();
@@ -14,12 +19,13 @@ export async function getBoard(workoutId: string, section: number, sessionId?: s
 const DIV: Record<string, string> = { rx: "Rx", scaled: "Scaled", foundations: "Foundations" };
 
 /** Ranked scores, Rx first, then scaled, then foundations. First name + last initial only. */
-export async function Leaderboard({ workoutId, section, sessionId, big }: { workoutId: string; section: number; sessionId?: string | null; big?: boolean }) {
+export async function Leaderboard({ workoutId, section, sessionId, big, social }: { workoutId: string; section: number; sessionId?: string | null; big?: boolean; social?: boolean }) {
   const rows = await getBoard(workoutId, section, sessionId);
-  return <BoardList rows={rows} big={big} />;
+  return <BoardList rows={rows} big={big} social={social} />;
 }
 
-export function BoardList({ rows, big }: { rows: Board; big?: boolean }) {
+/** Ranked scores. With `social`, each score gets a fist bump button and comments; the TV just shows the bump count. */
+export function BoardList({ rows, big, social }: { rows: Board; big?: boolean; social?: boolean }) {
   if (!rows.length) return <p className={cn("text-muted", big ? "text-[1.5em]" : "text-sm")}>No scores yet.</p>;
   const ranked = rows.map((r, i) => ({ r, header: i === 0 || rows[i - 1].division !== r.division }))
     .map((x, i, all) => ({ ...x, rank: x.header ? 1 : all.slice(0, i).reverse().findIndex((y) => y.header) + 2 }));
@@ -35,7 +41,9 @@ export function BoardList({ rows, big }: { rows: Board; big?: boolean }) {
               <span className="flex-1 min-w-0 truncate">{r.name}{r.me && <span className="text-muted text-sm"> (you)</span>}</span>
               {r.is_pr && <Badge tone="yellow" className={big ? "text-[0.75em]" : ""}><Trophy size={big ? 18 : 12} />PR</Badge>}
               <span className="font-semibold tabular-nums">{r.display}</span>
+              {!social && r.bumps > 0 && <span className={cn("tabular-nums text-muted", big ? "text-[0.7em]" : "text-xs")} aria-label={`${r.bumps} fist bumps`}>👊 {r.bumps}</span>}
             </div>
+            {social && <ScoreSocial scoreId={r.id} bumps={r.bumps} bumped={r.bumped} comments={r.comments} mine={r.me} name={r.name.split(" ")[0]} />}
           </li>
         );
       })}

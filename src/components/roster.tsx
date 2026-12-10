@@ -99,6 +99,12 @@ function RowMenu({ r, canWaive, profile, onDone, sessionId }: { r: RosterRow; ca
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-1 mb-2">{r.flags.map((f) => <Badge key={f.label} tone={f.tone}>{f.label}</Badge>)}</div>
+      {r.feeling && (
+        <div className="rounded-xl bg-bg px-3 py-2 text-sm" data-testid="roster-feeling">
+          <span className="font-medium">Today:</span> energy {r.feeling.energy}/5 · sleep {r.feeling.sleep}/5 · soreness {r.feeling.soreness}/5
+          {r.feeling.note && <p className="text-muted mt-0.5">“{r.feeling.note}”</p>}
+        </div>
+      )}
       <Link href={profile} className="flex h-12 items-center rounded-xl border border-line px-4 font-medium">Open profile &amp; notes</Link>
       {["booked", "waitlisted"].includes(r.status) && <>
         {canWaive && r.status === "booked" && <label className="flex items-center gap-2 text-sm py-1"><input type="checkbox" checked={waive} onChange={(e) => setWaive(e.target.checked)} />Don&apos;t count it as a late cancel</label>}
