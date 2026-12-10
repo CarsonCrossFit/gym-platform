@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import type { ComponentProps, ReactNode } from "react";
+import { isValidElement, type ComponentProps, type ReactNode } from "react";
 
 /* ---------- Button ---------- */
 /**
@@ -55,15 +55,27 @@ export function Select({ className, ...p }: ComponentProps<"select">) {
 export function Label({ className, ...p }: ComponentProps<"label">) {
   return <label className={cn("block text-sm font-medium text-ink mb-1.5", className)} {...p} />;
 }
-/** Label above, the field, then a hint or an error under it. Wraps the field in its label so it is always named. */
+/** Label above, the field, then a hint or an error under it. A single field is wrapped in its label so it is always named. */
 export function Field({ label, hint, error, children, className }: { label: string; hint?: string; error?: string | null; children: ReactNode; className?: string }) {
+  const single = isValidElement(children) && ([Input, Select, Textarea, "input", "select", "textarea"] as unknown[]).includes(children.type);
+  const note = error ? <p className="mt-1 text-sm text-red-700" role="alert">{error}</p> : hint && <p className="mt-1 text-xs text-muted">{hint}</p>;
+  if (!single) {
+    // a group (radio buttons, two inputs side by side): a label inside would only name the first control
+    return (
+      <div className={className} role="group" aria-label={label}>
+        <p className="block text-sm font-medium text-ink mb-1.5">{label}</p>
+        {children}
+        {note}
+      </div>
+    );
+  }
   return (
     <div className={className}>
       <label className="block">
         <span className="block text-sm font-medium text-ink mb-1.5">{label}</span>
         {children}
       </label>
-      {error ? <p className="mt-1 text-sm text-red-700" role="alert">{error}</p> : hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+      {note}
     </div>
   );
 }
