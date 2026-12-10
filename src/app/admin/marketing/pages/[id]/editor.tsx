@@ -37,7 +37,7 @@ export function PageEditor({ id, gymSlug, base, events, initial }: {
         </div>
         {id && (
           <>
-            <button type="button" className="h-11 w-11 grid place-items-center rounded-xl hover:bg-black/5" aria-label="Copy link"
+            <button type="button" className="h-11 w-11 grid place-items-center rounded-lg hover:bg-black/5" aria-label="Copy link"
               onClick={async () => { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
               {copied ? <Check size={18} className="text-emerald-600" /> : <Copy size={18} />}
             </button>

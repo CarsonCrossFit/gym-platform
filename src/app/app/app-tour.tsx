@@ -28,7 +28,7 @@ export function AppTour({ name }: { name: string }) {
   const Icon = s.icon;
   return (
     <div className="fixed inset-0 z-[100] bg-black/50 grid place-items-end sm:place-items-center p-3" role="dialog" aria-modal="true" aria-label="App tour" data-testid="app-tour">
-      <div className="w-full max-w-sm rounded-3xl bg-surface p-5 shadow-2xl">
+      <div className="w-full max-w-sm rounded-3xl bg-surface p-5 shadow-[var(--shadow-float)]">
         <div className="flex items-center justify-between mb-3">
           <span className="text-xs font-semibold text-muted">{step === 0 && name ? `Welcome, ${name}! ` : ""}{step + 1} of {STEPS.length}</span>
           <button className="p-1 text-muted" onClick={done} aria-label="Skip the tour"><X size={18} /></button>

@@ -99,7 +99,7 @@ export function FreezeForm({ maxWeeks, nextBill, isAdmin, pending, onSubmit, com
         <p className="text-sm font-medium mb-2">How long?</p>
         <div className="flex flex-wrap gap-2">
           {choices.map((w) => (
-            <button type="button" key={w} onClick={() => setWeeks(w)} className={`h-11 min-w-16 px-3 rounded-xl border text-sm font-medium ${weeks === w ? "border-brand bg-brand-soft text-brand-strong" : "border-line"}`}>
+            <button type="button" key={w} onClick={() => setWeeks(w)} className={`h-11 min-w-16 px-3 rounded-lg border text-sm font-medium ${weeks === w ? "border-brand bg-brand-soft text-brand-strong" : "border-line"}`}>
               {w} wk{w > 1 ? "s" : ""}
             </button>
           ))}
@@ -110,7 +110,7 @@ export function FreezeForm({ maxWeeks, nextBill, isAdmin, pending, onSubmit, com
           <p className="text-sm font-medium mb-2">Starting</p>
           <div className="grid grid-cols-2 gap-2">
             {(["today", "next"] as const).map((v) => (
-              <button type="button" key={v} onClick={() => setWhen(v)} className={`h-11 rounded-xl border text-sm font-medium ${when === v ? "border-brand bg-brand-soft text-brand-strong" : "border-line"}`}>
+              <button type="button" key={v} onClick={() => setWhen(v)} className={`h-11 rounded-lg border text-sm font-medium ${when === v ? "border-brand bg-brand-soft text-brand-strong" : "border-line"}`}>
                 {v === "today" ? "Today" : `Next bill (${new Date(`${nextBill}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })})`}
               </button>
             ))}
@@ -138,7 +138,7 @@ function CancelForm({ nextBill, pending, onSubmit }: { nextBill: string | null; 
       <Field label="Comment (optional)"><Textarea name="comment" className="min-h-16" /></Field>
       <div className="grid grid-cols-2 gap-2">
         {(["period_end", "now"] as const).map((v) => (
-          <button type="button" key={v} onClick={() => setWhen(v)} className={`h-11 rounded-xl border text-sm font-medium ${when === v ? "border-brand bg-brand-soft text-brand-strong" : "border-line"}`}>
+          <button type="button" key={v} onClick={() => setWhen(v)} className={`h-11 rounded-lg border text-sm font-medium ${when === v ? "border-brand bg-brand-soft text-brand-strong" : "border-line"}`}>
             {v === "now" ? "Right now" : nextBill ? `End of period (${new Date(`${nextBill}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })})` : "End of period"}
           </button>
         ))}
@@ -207,7 +207,7 @@ export function SellPlan({ personId, plans, hasCard, stripeOn, label = "Sell a p
             <p className="text-sm font-medium mb-2">Payment</p>
             <div className="grid gap-2">
               {methods.map((x) => (
-                <button type="button" key={x.v} onClick={() => setMethod(x.v as typeof method)} className={`h-11 px-3 rounded-xl border text-sm text-left font-medium ${method === x.v ? "border-brand bg-brand-soft text-brand-strong" : "border-line"}`}>{x.l}</button>
+                <button type="button" key={x.v} onClick={() => setMethod(x.v as typeof method)} className={`h-11 px-3 rounded-lg border text-sm text-left font-medium ${method === x.v ? "border-brand bg-brand-soft text-brand-strong" : "border-line"}`}>{x.l}</button>
               ))}
             </div>
           </div>

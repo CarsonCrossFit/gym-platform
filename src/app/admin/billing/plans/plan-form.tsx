@@ -78,7 +78,7 @@ export function PlanForm({ plan, programs }: { plan?: PlanFormValues; programs: 
         </div>
       </Card>
       <div className="lg:sticky lg:top-6 space-y-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted">How members see it</p>
+        <p className="text-xs font-medium text-muted">How members see it</p>
         <Card className="p-5">
           <p className="font-semibold">{name || "Plan name"}</p>
           <p className="mt-2 text-3xl font-semibold tracking-tight">${price || "0"}<span className="text-sm font-normal text-muted">{recurring ? intervalLabel(interval) : ""}</span></p>

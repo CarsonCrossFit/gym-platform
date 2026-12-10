@@ -15,11 +15,11 @@ export function ProfileActions({ personId, archived, isAdmin, hasEmail, hasLogin
 
   return (
     <div className="relative">
-      <button onClick={() => setMenu((m) => !m)} onBlur={() => setTimeout(() => setMenu(false), 150)} className="grid h-11 w-11 place-items-center rounded-xl border border-line hover:bg-bg" aria-label="More actions">
+      <button onClick={() => setMenu((m) => !m)} onBlur={() => setTimeout(() => setMenu(false), 150)} className="grid h-11 w-11 place-items-center rounded-lg border border-line hover:bg-bg" aria-label="More actions">
         {pending ? <Loader2 size={18} className="animate-spin" /> : <MoreHorizontal size={18} />}
       </button>
       {menu && (
-        <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-line bg-surface p-1 shadow-xl">
+        <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-line bg-surface p-1 shadow-[var(--shadow-float)]">
           {hasEmail && (
             <MenuItem icon={<Send size={16} />} label={hasLogin ? "Resend app invite" : "Invite to the app"} onClick={() => { setDlg("invite"); setInvite(null); start(async () => setInvite(await invitePerson(personId))); }} />
           )}
@@ -74,13 +74,13 @@ function MergeForm({ keepId, gymId }: { keepId: string; gymId: string }) {
               .or(`first_name.ilike.%${s}%,last_name.ilike.%${s}%,email.ilike.%${s}%`).limit(6);
             setHits((data as Hit[]) ?? []);
           }}
-          className="w-full h-11 rounded-xl border border-line px-3"
+          className="w-full h-11 rounded-lg border border-line px-3"
           placeholder="Name or email"
         />
       </Field>
       <div className="space-y-1">
         {hits.map((h) => (
-          <button type="button" key={h.id} onClick={() => setPick(h)} className={`w-full text-left rounded-xl border px-3 py-2 text-sm ${pick?.id === h.id ? "border-brand bg-brand-soft" : "border-line"}`}>
+          <button type="button" key={h.id} onClick={() => setPick(h)} className={`w-full text-left rounded-lg border px-3 py-2 text-sm ${pick?.id === h.id ? "border-brand bg-brand-soft" : "border-line"}`}>
             <span className="font-medium">{h.first_name} {h.last_name}</span> <span className="text-muted">{h.email ?? h.phone}</span>
           </button>
         ))}

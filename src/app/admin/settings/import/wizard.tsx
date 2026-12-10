@@ -139,7 +139,7 @@ export function ImportWizard({ gymId }: { gymId: string }) {
             </div>
             <div className="grid sm:grid-cols-2 gap-3">
               {KINDS.map((k) => (
-                <button key={k.k} onClick={() => setKind(k.k)} className={cn("text-left rounded-xl border p-4 flex gap-3 transition", kind === k.k ? "border-brand ring-4 ring-brand bg-brand-soft/40" : "border-line hover:border-zinc-400")}>
+                <button key={k.k} onClick={() => setKind(k.k)} className={cn("text-left rounded-lg border p-4 flex gap-3 transition", kind === k.k ? "border-brand ring-4 ring-brand bg-brand-soft/40" : "border-line hover:border-zinc-400")}>
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface border border-line">{k.icon}</span>
                   <span><span className="font-semibold block">{k.label}</span><span className="text-sm text-muted">{k.help}</span></span>
                 </button>

@@ -41,7 +41,7 @@ export function SessionEditor({ s, coaches }: { s: S; coaches: { id: string; nam
             {coaches.map((c) => {
               const on = coachIds.includes(c.id);
               return <button type="button" key={c.id} aria-pressed={on} onClick={() => setCoachIds(on ? coachIds.filter((x) => x !== c.id) : [...coachIds, c.id])}
-                className={`h-9 px-3 rounded-xl border text-sm ${on ? "border-brand bg-brand-soft text-brand-strong" : "border-line"}`}>{c.name.replace(/ \(sample\)$/, "")}</button>;
+                className={`h-9 px-3 rounded-lg border text-sm ${on ? "border-brand bg-brand-soft text-brand-strong" : "border-line"}`}>{c.name.replace(/ \(sample\)$/, "")}</button>;
             })}
           </div>
         </Field>

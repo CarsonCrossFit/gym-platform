@@ -67,8 +67,8 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
           {!!result.summary?.length && (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {result.summary.map((s) => (
-                <div key={s.label} className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted">{s.label}</p>
+                <div key={s.label} className="rounded-2xl border border-line bg-surface p-4">
+                  <p className="text-xs font-medium text-muted">{s.label}</p>
                   <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{fmtCell(s.value, s.fmt)}</p>
                 </div>
               ))}

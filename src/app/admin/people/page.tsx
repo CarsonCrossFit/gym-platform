@@ -46,7 +46,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
           <>
             {/* desktop table */}
             <table className="hidden md:table w-full text-sm">
-              <thead className="text-left text-xs uppercase tracking-wide text-muted bg-bg/60">
+              <thead className="text-left text-xs text-muted bg-bg/60">
                 <tr>
                   <th className="px-5 py-3 font-medium">Name</th>
                   <th className="px-3 py-3 font-medium">Status</th>

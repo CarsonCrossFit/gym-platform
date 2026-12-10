@@ -76,7 +76,7 @@ export function CampaignEditor({ id, status, sendAt, tz, me, draft: d0, segments
               <div role="radiogroup" className="grid grid-cols-3 gap-2">
                 {([["sms", "Text", MessageSquareText], ["email", "Email", Mail], ["push", "App push", Bell]] as const).map(([k, l, Icon]) => (
                   <button key={k} type="button" role="radio" aria-checked={d.channel === k} disabled={!editable} onClick={() => set("channel", k)}
-                    className={cn("min-h-12 rounded-xl border text-sm font-semibold inline-flex items-center justify-center gap-2", d.channel === k ? "border-brand bg-brand-soft text-brand-strong" : "border-line")}>
+                    className={cn("min-h-12 rounded-lg border text-sm font-semibold inline-flex items-center justify-center gap-2", d.channel === k ? "border-brand bg-brand-soft text-brand-strong" : "border-line")}>
                     <Icon size={16} />{l}
                   </button>
                 ))}

@@ -35,7 +35,7 @@ export function LandingForm({ gymSlug, pageSlug, cta, askPhone, utm, refCode, so
       </div>
       {state?.error && <p role="alert" className="rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-800">{state.error}</p>}
       <button type="submit" disabled={pending}
-        className="w-full min-h-12 rounded-2xl bg-brand text-brand-fg font-semibold text-[16px] disabled:opacity-50 flex items-center justify-center gap-2 active:scale-[.99] transition">
+        className="w-full min-h-12 rounded-lg bg-brand text-brand-fg font-semibold text-[16px] disabled:opacity-50 flex items-center justify-center gap-2 transition">
         {pending && <Loader2 size={18} className="animate-spin" />}{cta}
       </button>
     </form>

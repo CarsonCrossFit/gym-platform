@@ -16,10 +16,10 @@ export default async function Account() {
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-bold tracking-tight">Account</h1>
-      <Link href="/app/membership" className="block rounded-2xl border border-line bg-surface p-4 shadow-sm active:bg-bg">
+      <Link href="/app/membership" className="block rounded-2xl border border-line bg-surface p-4 active:bg-bg">
         <div className="flex items-center gap-3">
           <div className="flex-1">
-            <p className="text-xs uppercase tracking-wide text-muted">Membership</p>
+            <p className="text-xs text-muted">Membership</p>
             <p className="text-lg font-semibold mt-0.5">{(ms?.plans as unknown as { name: string } | null)?.name ?? "No active plan"}</p>
             {ms && <p className={`text-sm ${ms.status === "past_due" ? "text-red-600 font-medium" : "text-muted"}`}>{ms.status === "frozen" ? "Frozen" : ms.status === "past_due" ? "Payment needs attention" : "Active"}{ms.classes_remaining != null ? ` · ${ms.classes_remaining} classes left` : ""}{ms.next_bill_date && ms.status === "active" ? ` · next bill ${new Date(`${ms.next_bill_date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}</p>}
             <p className="text-xs text-muted mt-1">Payments, card, freeze, change plan or cancel</p>

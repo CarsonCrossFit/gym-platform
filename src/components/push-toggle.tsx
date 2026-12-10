@@ -60,7 +60,7 @@ export function PushToggle() {
       {(state === "off" || state === "on") && (
         <button onClick={state === "on" ? turnOff : turnOn} disabled={busy} role="switch" aria-checked={state === "on"} aria-label="Notifications"
           className={`relative h-7 w-12 shrink-0 rounded-full transition ${state === "on" ? "bg-brand" : "bg-zinc-300"}`}>
-          {busy ? <Loader2 size={14} className="absolute inset-0 m-auto animate-spin text-white" /> : <span className={`absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition ${state === "on" ? "translate-x-5" : ""}`} />}
+          {busy ? <Loader2 size={14} className="absolute inset-0 m-auto animate-spin text-white" /> : <span className={`absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white transition ${state === "on" ? "translate-x-5" : ""}`} />}
         </button>
       )}
     </div>

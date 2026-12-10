@@ -19,7 +19,7 @@ export function ImportCard({ programs, program, nextMonday, keyReady }: { progra
   const state = mode === "upload" ? upState : pasteState;
   const tab = (m: "upload" | "paste", label: string) => (
     <button type="button" onClick={() => setMode(m)} data-testid={`import-mode-${m}`}
-      className={`flex-1 rounded-lg px-3 min-h-10 text-sm font-medium ${mode === m ? "bg-surface shadow-sm text-ink" : "text-muted"}`}>{label}</button>
+      className={`flex-1 rounded-lg px-3 min-h-10 text-sm font-medium ${mode === m ? "bg-surface text-ink" : "text-muted"}`}>{label}</button>
   );
   const fields = (
     <div className="grid gap-2 sm:grid-cols-2">

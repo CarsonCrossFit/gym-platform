@@ -212,11 +212,11 @@ function GlobalSearch() {
         }}
         placeholder="Search name, email or phone"
         aria-label="Search people"
-        className="w-full h-11 rounded-xl bg-surface border border-line pl-10 pr-14 text-[15px] focus:outline-none focus:ring-4 ring-brand focus:border-brand"
+        className="w-full h-11 rounded-xl bg-surface border border-line pl-10 pr-14 text-base focus:outline-none focus:ring-4 ring-brand focus:border-brand"
       />
-      <kbd className="hidden md:block absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-muted border border-line rounded px-1.5 py-0.5">Ctrl K</kbd>
+      <kbd className="hidden md:block absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted border border-line rounded px-1.5 py-0.5">Ctrl K</kbd>
       {open && q.trim().length >= 2 && (
-        <div className="absolute left-0 right-0 mt-2 rounded-xl border border-line bg-surface shadow-xl overflow-hidden">
+        <div className="absolute left-0 right-0 mt-2 rounded-xl border border-line bg-surface shadow-[var(--shadow-float)] overflow-hidden">
           {hits.length === 0 ? (
             <p className="px-4 py-3 text-sm text-muted">No one matches &ldquo;{q}&rdquo;</p>
           ) : (

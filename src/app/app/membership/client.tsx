@@ -65,7 +65,7 @@ export function MemberMembershipActions({ m, plans, maxWeeks }: { m: M; plans: P
           <div className="space-y-2">
             <p className="text-sm text-muted mb-1">Sorry to see you go. What&apos;s the main reason?</p>
             {CANCEL_REASONS.map((r) => (
-              <button key={r} onClick={() => setReason(r)} className="w-full h-12 px-4 rounded-xl border border-line text-left font-medium active:bg-bg">{r}</button>
+              <button key={r} onClick={() => setReason(r)} className="w-full h-12 px-4 rounded-lg border border-line text-left font-medium active:bg-bg">{r}</button>
             ))}
           </div>
         ) : (

@@ -32,7 +32,7 @@ export function BarChart({ rows, x, y, fmt, xFmt = "text" }: { rows: Record<stri
           </div>
         ))}
       </div>
-      <div className="flex justify-between text-[11px] text-muted mt-1">
+      <div className="flex justify-between text-xs text-muted mt-1">
         <span>{data[0].label}</span>
         {data.length > 1 && <span>{data[data.length - 1].label}</span>}
       </div>
@@ -57,7 +57,7 @@ export function HeatMap({ cells }: { cells: { dow: number; hour: number; n: numb
       <div className="h-5 text-xs text-muted" aria-live="polite">
         {active ? <>{DAYS[active.dow - 1]} {hourLabel(active.hour)} · <span className="font-medium text-ink">{active.n} visit{active.n === 1 ? "" : "s"}</span></> : "Darker = busier. Hover a square for the count."}
       </div>
-      <table className="mt-1 border-separate border-spacing-[2px] text-[11px]" onPointerLeave={() => setActive(null)}>
+      <table className="mt-1 border-separate border-spacing-[2px] text-xs" onPointerLeave={() => setActive(null)}>
         <thead><tr><th />{cols.map((h) => <th key={h} className="font-normal text-muted w-7">{hourLabel(h)}</th>)}</tr></thead>
         <tbody>
           {DAYS.map((d, di) => (

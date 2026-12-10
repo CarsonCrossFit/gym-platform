@@ -65,7 +65,7 @@ export function AppStore({ products, personId, today, tabOn }: { products: Produ
         })}
       </div>
       {cart.length > 0 && (
-        <div className="sticky bottom-20 rounded-2xl border border-line bg-surface shadow-lg p-4 space-y-3">
+        <div className="sticky bottom-20 rounded-2xl border border-line bg-surface shadow-[var(--shadow-float)] p-4 space-y-3">
           <ul className="space-y-2" aria-label="Your order">
             {cart.map((l) => (
               <li key={l.variant} className="flex items-center gap-2 text-sm">

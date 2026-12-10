@@ -23,7 +23,7 @@ export function LegalShell({ p, title, children }: { p: ProductInfo; title: stri
         )}
         <h1 className="text-4xl font-black tracking-tight">{title}</h1>
         <p className="text-muted mt-2">Last updated {fmtDate(`${p.updated}T12:00:00Z`)}</p>
-        <div className="legal mt-8 space-y-4 text-[15px] leading-relaxed [&_h2]:text-xl [&_h2]:font-bold [&_h2]:mt-8 [&_h2]:text-ink [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-1 [&_a]:underline">
+        <div className="legal mt-8 space-y-4 text-base leading-relaxed [&_h2]:text-xl [&_h2]:font-bold [&_h2]:mt-8 [&_h2]:text-ink [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-1 [&_a]:underline">
           {children}
         </div>
       </main>

@@ -27,14 +27,14 @@ export function WellnessForm({ personId, today, initial }: { personId: string; t
             {[1, 2, 3, 4, 5].map((n) => (
               <button key={n} type="button" role="radio" aria-checked={v[s.key] === n} aria-label={`${s.label} ${n}`}
                 onClick={() => setV((x) => ({ ...x, [s.key]: n }))}
-                className={cn("h-10 w-10 rounded-xl border text-sm font-semibold tabular-nums", v[s.key] === n ? "bg-brand text-brand-fg border-brand" : "bg-surface border-line")}>{n}</button>
+                className={cn("h-10 w-10 rounded-lg border text-sm font-semibold tabular-nums", v[s.key] === n ? "bg-brand text-brand-fg border-brand" : "bg-surface border-line")}>{n}</button>
             ))}
             <span className="text-xs text-muted w-16 text-right">{s.high}</span>
           </div>
         </div>
       ))}
       <input value={v.note} onChange={(e) => setV((x) => ({ ...x, note: e.target.value }))} maxLength={280} placeholder="Anything your coach should know? (optional)" aria-label="Note for your coach"
-        className="w-full h-10 rounded-xl border border-line bg-surface px-3 text-sm" />
+        className="w-full h-10 rounded-lg border border-line bg-surface px-3 text-sm" />
       <div className="flex items-center gap-3">
         <Button disabled={pending || !v.energy || !v.sleep || !v.soreness} onClick={() => start(async () => setState(await saveWellness(personId, today, v)))}>
           {pending && <Loader2 size={16} className="animate-spin" />}{initial ? "Update" : "Save"}

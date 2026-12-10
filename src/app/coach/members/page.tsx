@@ -22,7 +22,7 @@ export default async function CoachMembers({ searchParams }: { searchParams: Pro
       </div>
       <form className="relative">
         <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
-        <input name="q" defaultValue={q} placeholder="Search by name" className="w-full h-12 rounded-2xl border border-line bg-surface pl-11 pr-4 text-[16px] focus:outline-none focus:ring-4 ring-brand focus:border-brand" />
+        <input name="q" defaultValue={q} placeholder="Search by name" className="w-full h-12 rounded-lg border border-line bg-surface pl-11 pr-4 text-[16px] focus:outline-none focus:ring-4 ring-brand focus:border-brand" />
       </form>
       <Card>
         <ul className="divide-y divide-line">

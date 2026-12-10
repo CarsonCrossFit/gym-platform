@@ -84,7 +84,7 @@ async function List({ sp, owners, stages, staff }: { sp: Sp; owners: Record<stri
       {rows.length === 0 ? <Empty icon={<Target />} title="No leads match" body="Try a different filter." /> : (
         <Card className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted uppercase tracking-wide">
+            <thead className="text-left text-xs text-muted">
               <tr className="border-b border-line">
                 <th className="px-4 py-3 font-medium">Name</th><th className="px-4 py-3 font-medium">Stage</th><th className="px-4 py-3 font-medium hidden md:table-cell">Source</th>
                 <th className="px-4 py-3 font-medium hidden lg:table-cell">Interest</th><th className="px-4 py-3 font-medium hidden md:table-cell">Owner</th>

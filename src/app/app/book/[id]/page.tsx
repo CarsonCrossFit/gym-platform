@@ -36,7 +36,7 @@ export default async function BookResource({ params, searchParams }: { params: P
       <div className="flex gap-1.5 overflow-x-auto -mx-4 px-4 pb-1 scrollbar-none">
         {days.map((d) => (
           <Link key={d} href={q({ d })} className={cn("w-[52px] shrink-0 rounded-2xl border py-2 text-center", d === day ? "bg-brand text-brand-fg border-brand" : "bg-surface border-line")}>
-            <span className="block text-[11px] font-medium opacity-80">{d === today ? "Today" : fmtYmd(d, { weekday: "short" })}</span>
+            <span className="block text-xs font-medium opacity-80">{d === today ? "Today" : fmtYmd(d, { weekday: "short" })}</span>
             <span className="block text-lg font-bold leading-tight">{fmtYmd(d, { day: "numeric" })}</span>
           </Link>
         ))}

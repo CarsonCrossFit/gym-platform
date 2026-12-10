@@ -10,11 +10,11 @@ export function ShareLink({ link, text }: { link: string; text: string }) {
       <p className="text-sm font-mono break-all rounded-xl bg-bg border border-line px-3 py-2">{link}</p>
       <div className="grid grid-cols-2 gap-2">
         {canShare ? (
-          <button onClick={() => navigator.share({ title: "Free intro", text, url: link }).catch(() => {})} className="h-12 rounded-xl bg-brand text-brand-fg font-semibold inline-flex items-center justify-center gap-2"><Share2 size={18} />Share</button>
+          <button onClick={() => navigator.share({ title: "Free intro", text, url: link }).catch(() => {})} className="h-12 rounded-lg bg-brand text-brand-fg font-semibold inline-flex items-center justify-center gap-2"><Share2 size={18} />Share</button>
         ) : (
           <a href={`sms:?&body=${encodeURIComponent(`${text} ${link}`)}`} className="h-12 rounded-xl bg-brand text-brand-fg font-semibold inline-flex items-center justify-center gap-2"><MessageSquareText size={18} />Text it</a>
         )}
-        <button onClick={async () => { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }} className="h-12 rounded-xl border border-line font-semibold inline-flex items-center justify-center gap-2">
+        <button onClick={async () => { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }} className="h-12 rounded-lg border border-line font-semibold inline-flex items-center justify-center gap-2">
           {copied ? <Check size={18} /> : <Copy size={18} />}{copied ? "Copied" : "Copy link"}
         </button>
       </div>

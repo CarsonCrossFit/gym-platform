@@ -111,7 +111,7 @@ export default async function MemberHome() {
       )}
 
       {pastDue && (
-        <Link href="/app/membership" className="block rounded-2xl border border-red-200 bg-red-50 p-4 active:scale-[.99] transition">
+        <Link href="/app/membership" className="block rounded-2xl border border-red-200 bg-red-50 p-4 transition">
           <p className="font-semibold text-red-900">Your last payment didn&apos;t go through</p>
           <p className="text-sm text-red-900/80 mt-0.5">{pastDue.booking_locked ? "Booking is paused until it's fixed. " : ""}Tap to update your card. It takes a minute.</p>
         </Link>
@@ -149,7 +149,7 @@ export default async function MemberHome() {
       </Link>
 
       <Link href={isMember ? "/app/schedule" : "/app/book"} className="block">
-        <div className="rounded-2xl bg-brand text-brand-fg p-5 flex items-center gap-4 shadow-sm active:scale-[.99] transition">
+        <div className="rounded-2xl bg-brand text-brand-fg p-5 flex items-center gap-4 transition">
           <CalendarPlus size={28} />
           <div className="flex-1">
             <p className="text-lg font-bold">{isMember ? "Book a class" : "Book an intro"}</p>

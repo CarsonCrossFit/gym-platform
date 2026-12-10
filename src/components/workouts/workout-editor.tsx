@@ -155,12 +155,12 @@ export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initia
 
             <div className={lv ? "grid gap-2 md:grid-cols-3" : ""}>
               <div>
-                {lv && <div className="text-xs font-bold uppercase tracking-wide text-muted mb-1">Rx</div>}
+                {lv && <div className="text-xs font-bold text-muted mb-1">Rx</div>}
                 <Textarea rows={4} value={s.body} onChange={(e) => set(i, { body: e.target.value })} placeholder={s.kind === "wod" ? "21-15-9\nThrusters 95/65\nPull-ups" : "What to do"} aria-label={`Part ${i + 1} workout`} className="py-2" />
               </div>
               {lv && (["scaled", "foundations"] as const).map((k) => (
                 <div key={k}>
-                  <div className="text-xs font-bold uppercase tracking-wide text-muted mb-1">{k === "scaled" ? "Scaled" : "Foundations"}</div>
+                  <div className="text-xs font-bold text-muted mb-1">{k === "scaled" ? "Scaled" : "Foundations"}</div>
                   <Textarea rows={4} value={s.levels?.[k] ?? ""} onChange={(e) => set(i, { levels: { ...(s.levels ?? {}), [k]: e.target.value } })} aria-label={`Part ${i + 1} ${k}`} className="py-2"
                     placeholder={k === "scaled" ? "21-15-9\nThrusters 65/45\nBanded pull-ups" : "15-12-9\nPVC thrusters\nRing rows"} />
                 </div>

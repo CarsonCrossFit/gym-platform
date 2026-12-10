@@ -28,7 +28,7 @@ export function BrandingForm({ brand, contact }: { brand: Brand; contact: Contac
             <Field label="Brand color">
               <div className="flex flex-wrap items-center gap-2">
                 {SWATCHES.map((s) => (
-                  <button type="button" key={s} onClick={() => setColor(s)} aria-label={`Use ${s}`} className={`h-9 w-9 rounded-full border-2 ${color.toLowerCase() === s.toLowerCase() ? "border-ink scale-110" : "border-white shadow"}`} style={{ background: s }} />
+                  <button type="button" key={s} onClick={() => setColor(s)} aria-label={`Use ${s}`} className={`h-9 w-9 rounded-full border-2 ${color.toLowerCase() === s.toLowerCase() ? "border-ink scale-110" : "border-white "}`} style={{ background: s }} />
                 ))}
                 <label className="inline-flex items-center gap-2 text-sm text-muted ml-1">
                   <input type="color" name="accent_color" value={color} onChange={(e) => setColor(e.target.value)} className="h-9 w-12 rounded border border-line bg-transparent" /> Custom

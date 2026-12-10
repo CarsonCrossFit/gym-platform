@@ -40,7 +40,7 @@ export default async function LandingPage({ params, searchParams }: { params: Pr
       )}
       {referrer && <p className="text-sm font-semibold text-brand mb-1">{referrer} invited you!</p>}
       <h1 className="text-[28px] leading-tight font-bold tracking-tight">{p.headline}</h1>
-      {p.subhead && <p className="text-muted mt-2 text-[17px]">{p.subhead}</p>}
+      {p.subhead && <p className="text-muted mt-2 text-lg">{p.subhead}</p>}
       {d.event && (
         <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-brand-soft text-brand-strong px-3 h-9 text-sm font-semibold">
           <CalendarHeart size={16} />{fmtYmd(d.event.starts_on, { weekday: "short", month: "short", day: "numeric" })} to {fmtYmd(d.event.ends_on, { weekday: "short", month: "short", day: "numeric" })}
@@ -54,7 +54,7 @@ export default async function LandingPage({ params, searchParams }: { params: Pr
           ))}
         </ul>
       )}
-      {p.details && <div className="mt-5 text-[15px] leading-relaxed text-ink/90 space-y-3">{p.details.split(/\n\s*\n/).map((x: string, i: number) => <p key={i}>{x}</p>)}</div>}
+      {p.details && <div className="mt-5 text-base leading-relaxed text-ink/90 space-y-3">{p.details.split(/\n\s*\n/).map((x: string, i: number) => <p key={i}>{x}</p>)}</div>}
       {d.event?.closed ? (
         <p className="mt-6 rounded-2xl border border-line bg-surface p-4 text-center">{d.event.spotsLeft === 0 ? "Sorry, this event is full." : "Sign-ups for this event are closed."} {d.phone ? <>Questions? Call <a className="underline" href={`tel:${d.phone}`}>{d.phone}</a>.</> : null}</p>
       ) : (

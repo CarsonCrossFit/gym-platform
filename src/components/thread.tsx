@@ -76,7 +76,7 @@ export function MessageList({ messages: saved, tz, className, personId }: { mess
                 {m.subject && m.kind === "email" && <p className={cn("font-semibold mb-1", mine ? "text-white" : "")}>{m.subject}</p>}
                 {m.body}
               </div>
-              <p className={cn("mt-1 text-[11px] text-muted flex flex-wrap items-center gap-x-2", mine ? "justify-end" : "")}>
+              <p className={cn("mt-1 text-xs text-muted flex flex-wrap items-center gap-x-2", mine ? "justify-end" : "")}>
                 <span className="inline-flex items-center gap-1"><Icon size={12} />{KIND_LABEL[m.kind] ?? m.kind}</span>
                 {m.automation && <span className="inline-flex items-center gap-1"><Bot size={12} />{m.automation}{m.test ? " (test)" : ""}</span>}
                 {m.campaign && <span className="inline-flex items-center gap-1"><Megaphone size={12} />Campaign</span>}
@@ -155,7 +155,7 @@ export function Composer({ person, replies, defaultChannel, preview, autoFocus }
         <div role="tablist" aria-label="Send as" className="inline-flex rounded-xl bg-zinc-100 p-0.5">
           {([["sms", "Text", canText], ["email", "Email", canEmail], ["app", "App", true]] as const).map(([k, l, ok]) => (
             <button key={k} role="tab" aria-selected={channel === k} type="button" onClick={() => setChannel(k)}
-              className={cn("h-8 px-3 rounded-[10px] text-sm font-medium", channel === k ? "bg-surface shadow-sm text-ink" : "text-muted", !ok && "line-through opacity-60")}>
+              className={cn("h-8 px-3 rounded-[10px] text-sm font-medium", channel === k ? "bg-surface text-ink" : "text-muted", !ok && "line-through opacity-60")}>
               {l}
             </button>
           ))}

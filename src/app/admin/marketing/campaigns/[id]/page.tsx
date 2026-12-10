@@ -40,7 +40,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
         <PageHeader title={c.name} subtitle={`${channelLabel(c.channel)} sent ${fmtDateTime(c.sent_at, tz)} to ${describeFilter(c.filter as SegmentFilter)}`} />
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           {tiles.map(([l, v, h]) => (
-            <Card key={l} className="p-4"><p className="text-xs uppercase tracking-wide text-muted font-medium">{l}</p><p className="text-2xl font-semibold mt-1">{v}</p>{h && <p className="text-xs text-muted mt-0.5">{h}</p>}</Card>
+            <Card key={l} className="p-4"><p className="text-xs text-muted font-medium">{l}</p><p className="text-2xl font-semibold mt-1">{v}</p>{h && <p className="text-xs text-muted mt-0.5">{h}</p>}</Card>
           ))}
         </div>
         {s.queued ? <p className="text-sm text-muted">{s.queued} still sending (texts wait for quiet hours to end).</p> : null}

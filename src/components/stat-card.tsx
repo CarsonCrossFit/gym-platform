@@ -20,19 +20,19 @@ export function StatCard({
   const body = (
     <>
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted">{label}</p>
+        <p className="text-sm text-muted">{label}</p>
         {href && <ArrowUpRight size={16} className="text-muted opacity-0 -translate-x-1 translate-y-1 transition group-hover:opacity-100 group-hover:translate-x-0 group-hover:translate-y-0 group-focus-visible:opacity-100" aria-hidden />}
       </div>
-      <p className="mt-1.5 text-3xl font-semibold tracking-tight">{value}</p>
+      <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{value}</p>
       {children}
       {hint && <p className={cn("mt-1 text-xs", tone === "down" ? "text-red-600" : tone === "up" ? "text-emerald-700" : "text-muted")}>{hint}</p>}
       {href && cta && <p className="mt-2 text-xs font-medium text-brand-strong">{cta}</p>}
     </>
   );
   return (
-    <div className={cn("group relative rounded-2xl border border-line bg-surface shadow-sm transition hover:shadow-md hover:-translate-y-0.5 hover:border-zinc-300 focus-within:ring-2 focus-within:ring-brand", className)}>
+    <div className={cn("group relative rounded-xl border border-line bg-surface transition-colors hover:border-line-strong hover:bg-subtle/40 focus-within:ring-2 focus-within:ring-brand", className)}>
       {href ? (
-        <Link href={href} className="block p-4 pb-3 rounded-2xl outline-none" aria-label={`${label}: open details`}>{body}</Link>
+        <Link href={href} className="block p-4 pb-3 rounded-xl outline-none" aria-label={`${label}: open details`}>{body}</Link>
       ) : (
         <div className="p-4 pb-3">{body}</div>
       )}
@@ -54,7 +54,7 @@ function Sparkline({ points, label }: { points: SparkPoint[]; label: string }) {
   const shown = active ?? last;
   return (
     <div className="relative px-4 pb-3">
-      <div className="flex items-center justify-between text-[11px] text-muted h-4" aria-live="polite">
+      <div className="flex items-center justify-between text-xs text-muted h-4" aria-live="polite">
         <span>{points[shown].label}</span>
         <span className="font-medium text-ink">{points[shown].display}</span>
       </div>

@@ -16,7 +16,7 @@ export default async function HelpPage() {
       <div className="grid sm:grid-cols-2 gap-4">
         {GUIDES.map((g) => (
           <Link key={g.key} href={`/admin/help/${g.key}`} className="group" data-testid={`guide-${g.key}`}>
-            <Card className="p-5 h-full transition group-hover:shadow-md group-hover:-translate-y-0.5">
+            <Card className="p-5 h-full transition">
               <p className="font-semibold flex items-center justify-between">{g.title}{g.key === mine && <span className="text-xs font-medium text-brand-strong">Yours</span>}</p>
               <p className="text-sm text-muted mt-1">{g.intro}</p>
               <p className="text-sm font-medium text-brand-strong mt-3 inline-flex items-center gap-1">Open<ArrowRight size={14} /></p>

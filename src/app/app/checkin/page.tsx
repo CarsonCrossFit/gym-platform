@@ -18,7 +18,7 @@ export default async function CheckinCode() {
       <h1 className="text-2xl font-bold tracking-tight">Check-in code</h1>
       <p className="text-sm text-muted -mt-3">Hold it up to the front desk tablet. Turn your screen brightness up if it doesn&apos;t scan.</p>
       {codes.map((c) => (
-        <div key={c.id} className="rounded-3xl border border-line bg-white p-6 shadow-sm">
+        <div key={c.id} className="rounded-3xl border border-line bg-white p-6">
           <div className="mx-auto w-full max-w-[280px] [&_svg]:w-full [&_svg]:h-auto" dangerouslySetInnerHTML={{ __html: c.svg }} />
           <p className="mt-3 text-lg font-bold">{c.first_name} {c.last_name}</p>
         </div>

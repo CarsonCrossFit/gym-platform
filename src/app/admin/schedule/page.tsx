@@ -143,7 +143,7 @@ async function Week({ sp, coaches }: { sp: Sp; coaches: Awaited<ReturnType<typeo
               <div key={d} className={cn("rounded-2xl border border-line bg-surface/60 p-2 min-h-24", isToday && "ring-2 ring-brand/40")}>
                 <div className="px-1.5 pb-2 flex items-baseline justify-between">
                   <p className={cn("text-sm font-semibold", isToday && "text-brand-strong")}>{DAY_SHORT[i]} <span className="font-normal text-muted">{fmtYmd(d, { day: "numeric" })}</span></p>
-                  {isToday && <span className="text-[11px] font-medium text-brand-strong">Today</span>}
+                  {isToday && <span className="text-xs font-medium text-brand-strong">Today</span>}
                 </div>
                 {closed.has(d) && (
                   <div className="mb-2 rounded-xl bg-red-50 text-red-800 px-2 py-1.5 text-xs">
@@ -169,17 +169,17 @@ function SessionChip({ s, tz, coaches }: { s: Session; tz: string; coaches: Awai
   const off = s.status === "cancelled";
   return (
     <Link href={`/admin/schedule/session/${s.id}`}
-      className={cn("block rounded-xl border border-line bg-surface px-2.5 py-2 hover:shadow-sm hover:border-zinc-300 transition", off && "opacity-55")}
+      className={cn("block rounded-xl border border-line bg-surface px-2.5 py-2 hover:border-zinc-300 transition", off && "opacity-55")}
       style={{ borderLeft: `3px solid ${programColor(s.program_key)}` }}>
       <p className={cn("text-xs font-semibold tabular-nums", off && "line-through")}>{fmtTime(s.starts_at, tz)}</p>
-      <p className={cn("text-[13px] font-medium leading-tight", off && "line-through")}>{s.name}</p>
-      {off ? <p className="text-[11px] text-red-700 mt-0.5">Cancelled</p> : <>
-        <p className="text-[11px] text-muted truncate">{coachNames(s.coach_ids, coaches) || "No coach"}</p>
+      <p className={cn("text-xs font-medium leading-tight", off && "line-through")}>{s.name}</p>
+      {off ? <p className="text-xs text-red-700 mt-0.5">Cancelled</p> : <>
+        <p className="text-xs text-muted truncate">{coachNames(s.coach_ids, coaches) || "No coach"}</p>
         <div className="mt-1.5 flex items-center gap-1.5">
           <div className="h-1.5 flex-1 rounded-full bg-zinc-100 overflow-hidden"><div className="h-full rounded-full bg-ink/70" style={{ width: `${pct}%` }} /></div>
-          <span className="text-[11px] tabular-nums text-muted flex items-center gap-0.5"><Users size={10} />{s.booked_count}/{s.capacity}</span>
+          <span className="text-xs tabular-nums text-muted flex items-center gap-0.5"><Users size={10} />{s.booked_count}/{s.capacity}</span>
         </div>
-        {s.waitlist_count > 0 && <p className="text-[11px] mt-1 font-medium text-amber-800">{s.waitlist_count} waiting</p>}
+        {s.waitlist_count > 0 && <p className="text-xs mt-1 font-medium text-amber-800">{s.waitlist_count} waiting</p>}
       </>}
     </Link>
   );

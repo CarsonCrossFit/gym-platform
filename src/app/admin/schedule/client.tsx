@@ -154,7 +154,7 @@ function CopyDay() {
 export function RemoveClosure({ day }: { day: string }) {
   const [pending, start] = useTransition();
   const router = useRouter();
-  return <button disabled={pending} onClick={() => start(async () => { await removeClosure(day); router.refresh(); })} className="mt-1 underline text-[11px]">Reopen</button>;
+  return <button disabled={pending} onClick={() => start(async () => { await removeClosure(day); router.refresh(); })} className="mt-1 underline text-xs">Reopen</button>;
 }
 
 /* ---------------- Weekly class row ---------------- */

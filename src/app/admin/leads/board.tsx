@@ -73,7 +73,7 @@ export function Board({ stages, leads, owners, today, tz }: { stages: Stage[]; l
         <div className="grid grid-cols-2 gap-2">
           {LOST_REASONS.map((r) => (
             <button key={r} type="button" onClick={() => setReason(r)} aria-pressed={reason === r}
-              className={cn("min-h-11 px-3 rounded-xl border text-sm font-medium text-left", reason === r ? "border-brand bg-brand-soft text-brand-strong" : "border-line")}>{r}</button>
+              className={cn("min-h-11 px-3 rounded-lg border text-sm font-medium text-left", reason === r ? "border-brand bg-brand-soft text-brand-strong" : "border-line")}>{r}</button>
           ))}
         </div>
         <Button size="lg" className="w-full mt-4" disabled={!reason} onClick={() => {
@@ -101,7 +101,7 @@ function Card({ l, stages, owner, today, tz, dragging, onDragStart, onDragEnd, o
   const contact = l.last_contact_at ? Math.floor((Date.now() - new Date(l.last_contact_at).getTime()) / 86400000) : null;
   return (
     <article draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", l.id); onDragStart(); }} onDragEnd={onDragEnd}
-      className={cn("group rounded-xl bg-surface border border-line shadow-sm hover:shadow-md transition cursor-grab active:cursor-grabbing", dragging && "opacity-40")}>
+      className={cn("group rounded-xl bg-surface border border-line transition cursor-grab active:cursor-grabbing", dragging && "opacity-40")}>
       <Link href={`/admin/leads/${l.id}`} className="block p-3 pb-2" draggable={false}>
         <div className="flex items-start gap-2">
           <p className="font-semibold text-[14px] leading-tight flex-1 truncate">{l.first_name} {l.last_name}</p>
@@ -114,7 +114,7 @@ function Card({ l, stages, owner, today, tz, dragging, onDragStart, onDragEnd, o
           </p>
         )}
         {l.stage === "lost" && l.lost_reason && <p className="mt-1.5 text-xs text-muted">Reason: {l.lost_reason}</p>}
-        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
           <span title="Days in this stage">{days === 0 ? "Today" : `${days}d in stage`}</span>
           {contact != null && <span title="Last contact">{contact === 0 ? "Contacted today" : `Contacted ${contact}d ago`}</span>}
           {contact == null && !["won", "lost"].includes(l.stage) && <span className="text-red-600 font-medium">Not contacted</span>}
@@ -126,8 +126,8 @@ function Card({ l, stages, owner, today, tz, dragging, onDragStart, onDragEnd, o
         </div>
       </Link>
       <div className="flex items-center gap-1 border-t border-line px-2 py-1">
-        {owner && <span className="text-[11px] text-muted truncate flex-1" title="Lead owner">{owner.split(" ")[0]}</span>}
-        {!owner && <span className="text-[11px] text-amber-700 flex-1">No owner</span>}
+        {owner && <span className="text-xs text-muted truncate flex-1" title="Lead owner">{owner.split(" ")[0]}</span>}
+        {!owner && <span className="text-xs text-amber-700 flex-1">No owner</span>}
         {l.phone && <a href={`tel:${l.phone}`} className="p-2 text-muted hover:text-ink" aria-label={`Call ${l.first_name}`}><Phone size={14} /></a>}
         <label className="relative p-2 text-muted hover:text-ink cursor-pointer" title="Move to…">
           <MoveRight size={14} aria-hidden />

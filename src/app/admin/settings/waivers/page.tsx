@@ -18,9 +18,9 @@ export default async function Page() {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-3 gap-3">
-        <Card className="p-4"><p className="text-xs text-muted uppercase tracking-wide">Signed current</p><p className="text-2xl font-bold">{counts.current}</p></Card>
-        <Card className="p-4"><p className="text-xs text-muted uppercase tracking-wide">Out of date</p><p className="text-2xl font-bold text-amber-700">{counts.outdated}</p></Card>
-        <Card className="p-4"><p className="text-xs text-muted uppercase tracking-wide">Missing</p><p className="text-2xl font-bold text-red-600">{counts.missing}</p></Card>
+        <Card className="p-4"><p className="text-xs text-muted">Signed current</p><p className="text-2xl font-bold">{counts.current}</p></Card>
+        <Card className="p-4"><p className="text-xs text-muted">Out of date</p><p className="text-2xl font-bold text-amber-700">{counts.outdated}</p></Card>
+        <Card className="p-4"><p className="text-xs text-muted">Missing</p><p className="text-2xl font-bold text-red-600">{counts.missing}</p></Card>
       </div>
       <WaiverEditor title={current?.title ?? ""} body={current?.body ?? ""} version={current?.version ?? 0} />
       <Card>

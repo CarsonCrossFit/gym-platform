@@ -97,7 +97,7 @@ export function ClassList({ items, personId, personName, tz }: { items: ClassIte
       <Sheet open={!!blocked} onClose={() => setBlocked(null)} title="Can't book that one yet">
         <div className="flex gap-3">
           <AlertCircle size={22} className="text-amber-600 shrink-0 mt-0.5" />
-          <p className="text-[15px]">{blocked?.message}</p>
+          <p className="text-base">{blocked?.message}</p>
         </div>
         <div className="mt-5 space-y-2">
           {blocked?.fix_href && <Link href={blocked.fix_href} className="h-12 w-full rounded-xl bg-brand text-brand-fg font-semibold flex items-center justify-center">{blocked.fix_label ?? "Fix it"}</Link>}
@@ -106,7 +106,7 @@ export function ClassList({ items, personId, personName, tz }: { items: ClassIte
       </Sheet>
 
       <Sheet open={!!confirm} onClose={() => setConfirm(null)} title="Cancel this late?">
-        <p className="text-[15px]">It&apos;s inside the cancellation window, so this counts as a <b>late cancel</b>{confirm ? "" : ""}. Cancelling still frees your spot for someone on the waitlist.</p>
+        <p className="text-base">It&apos;s inside the cancellation window, so this counts as a <b>late cancel</b>{confirm ? "" : ""}. Cancelling still frees your spot for someone on the waitlist.</p>
         <div className="mt-5 space-y-2">
           <Button variant="danger" size="lg" className="w-full" onClick={() => confirm && cancel(confirm)}>Cancel anyway</Button>
           <Button variant="ghost" size="lg" className="w-full" onClick={() => setConfirm(null)}>Keep my spot</Button>

@@ -266,7 +266,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               </ul>
             )}
           </Card>
-          <Link href="/admin/people?waiver=needs" className="group flex items-start gap-3 rounded-2xl border border-line bg-surface p-5 shadow-sm transition hover:shadow-md hover:-translate-y-0.5">
+          <Link href="/admin/people?waiver=needs" className="group flex items-start gap-3 rounded-2xl border border-line bg-surface p-5 transition">
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-700"><FileSignature size={18} /></div>
             <div className="flex-1">
               <p className="font-semibold">{waiverRows.length} need a waiver</p>
@@ -274,7 +274,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </div>
             <ChevronRight size={18} className="text-muted mt-2.5 transition group-hover:translate-x-0.5" />
           </Link>
-          <Link href="/admin/billing?view=failed" className="group flex items-start gap-3 rounded-2xl border border-line bg-surface p-5 shadow-sm transition hover:shadow-md hover:-translate-y-0.5">
+          <Link href="/admin/billing?view=failed" className="group flex items-start gap-3 rounded-2xl border border-line bg-surface p-5 transition">
             <div className={`grid h-10 w-10 place-items-center rounded-xl ${(pastDue.count ?? 0) > 0 ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}><CreditCard size={18} /></div>
             <div className="flex-1">
               <p className="font-semibold">{(pastDue.count ?? 0) > 0 ? `${pastDue.count} failed payment${pastDue.count === 1 ? "" : "s"}` : "No failed payments"}</p>

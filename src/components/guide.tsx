@@ -6,7 +6,7 @@ export function GuideView({ g, gymName }: { g: Guide; gymName: string }) {
   return (
     <Card className="p-5 sm:p-6 space-y-5 print:shadow-none print:border-0" data-guide={g.key}>
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">{gymName} · staff guide</p>
+        <p className="text-xs font-semibold text-muted">{gymName} · staff guide</p>
         <h2 className="text-xl font-bold mt-1">{g.title}</h2>
         <p className="text-sm text-muted mt-1">{g.intro}</p>
       </div>

@@ -9,7 +9,7 @@ import { RunButton, XeroSettingsForm } from "./xero-client";
 
 export const metadata = { title: "Xero" };
 
-const Code = ({ children }: { children: React.ReactNode }) => <code className="rounded bg-surface border border-line px-1.5 py-0.5 text-[13px] break-all text-ink">{children}</code>;
+const Code = ({ children }: { children: React.ReactNode }) => <code className="rounded bg-surface border border-line px-1.5 py-0.5 text-xs break-all text-ink">{children}</code>;
 const when = (iso: string | null | undefined, tz: string) => iso ? new Date(iso).toLocaleString("en-US", { timeZone: tz, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "never";
 const dayLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
 

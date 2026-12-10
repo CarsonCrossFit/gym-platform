@@ -37,7 +37,7 @@ export default async function SignPage({ params, searchParams }: { params: Promi
         <p className="text-sm text-brand font-semibold">Version {tmpl.version}</p>
         <h1 className="text-2xl font-bold tracking-tight">{tmpl.title}</h1>
         <p className="text-muted mt-1">For <span className="font-semibold text-ink">{person.first_name} {person.last_name}</span>{minor ? ` (age ${age}). A parent or guardian signs on their behalf.` : ""}</p>
-        <div className="mt-5 rounded-2xl border border-line bg-surface p-5 max-h-[45dvh] overflow-y-auto text-[15px] leading-relaxed space-y-3">
+        <div className="mt-5 rounded-2xl border border-line bg-surface p-5 max-h-[45dvh] overflow-y-auto text-base leading-relaxed space-y-3">
           {tmpl.body.split(/\n\s*\n/).map((para: string, i: number) => <p key={i}>{para}</p>)}
         </div>
         <SignForm

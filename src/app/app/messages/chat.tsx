@@ -40,11 +40,11 @@ export function MemberChat({ initial, tz, linked }: { initial: M[]; tz: string; 
           return (
             <div key={m.id} className={cn("flex", mine ? "justify-end" : "justify-start")}>
               <div className="max-w-[85%]">
-                <div className={cn("rounded-2xl px-3.5 py-2.5 text-[15px] whitespace-pre-wrap break-words", mine ? "bg-brand text-white rounded-br-md" : "bg-surface border border-line rounded-bl-md")}>
+                <div className={cn("rounded-2xl px-3.5 py-2.5 text-base whitespace-pre-wrap break-words", mine ? "bg-brand text-white rounded-br-md" : "bg-surface border border-line rounded-bl-md")}>
                   {m.subject && m.kind === "email" && <p className="font-semibold mb-1">{m.subject}</p>}
                   {m.body}
                 </div>
-                <p className={cn("mt-1 text-[11px] text-muted", mine && "text-right")}>{m.kind === "text" ? "Text · " : m.kind === "email" ? "Email · " : ""}{when(m.created_at)}</p>
+                <p className={cn("mt-1 text-xs text-muted", mine && "text-right")}>{m.kind === "text" ? "Text · " : m.kind === "email" ? "Email · " : ""}{when(m.created_at)}</p>
               </div>
             </div>
           );

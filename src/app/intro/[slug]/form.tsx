@@ -75,8 +75,8 @@ export function IntroForm({ slug, tz, days, interests, utm, refCode, source, emb
             <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 snap-x">
               {days.map((d) => (
                 <button type="button" key={d.ymd} onClick={() => { setDay(d.ymd); setSlot(null); }} aria-pressed={day === d.ymd}
-                  className={cn("shrink-0 snap-start w-16 h-16 rounded-2xl border flex flex-col items-center justify-center", day === d.ymd ? "border-brand bg-brand text-brand-fg" : "border-line bg-surface")}>
-                  <span className="text-[11px] font-medium uppercase opacity-80">{fmtYmd(d.ymd, { weekday: "short" })}</span>
+                  className={cn("shrink-0 snap-start w-16 h-16 rounded-lg border flex flex-col items-center justify-center", day === d.ymd ? "border-brand bg-brand text-brand-fg" : "border-line bg-surface")}>
+                  <span className="text-xs font-medium opacity-80">{fmtYmd(d.ymd, { weekday: "short" })}</span>
                   <span className="text-lg font-semibold leading-tight">{fmtYmd(d.ymd, { day: "numeric" })}</span>
                 </button>
               ))}
@@ -84,7 +84,7 @@ export function IntroForm({ slug, tz, days, interests, utm, refCode, source, emb
             <div className="grid grid-cols-3 gap-2 mt-3">
               {slots.map((s) => (
                 <button type="button" key={s.at} onClick={() => setSlot(s)} aria-pressed={slot?.at === s.at}
-                  className={cn("h-12 rounded-xl border text-sm font-semibold tabular-nums transition active:scale-95", slot?.at === s.at ? "border-brand bg-brand text-brand-fg" : "border-line bg-surface")}>
+                  className={cn("h-12 rounded-lg border text-sm font-semibold tabular-nums transition active:scale-95", slot?.at === s.at ? "border-brand bg-brand text-brand-fg" : "border-line bg-surface")}>
                   {fmtTime(s.at, tz)}
                 </button>
               ))}
@@ -119,7 +119,7 @@ export function IntroForm({ slug, tz, days, interests, utm, refCode, source, emb
 
       <div className="sticky bottom-0 -mx-4 px-4 py-3 bg-bg/95 backdrop-blur pb-safe">
         <button type="submit" disabled={pending || (!noTime && !slot)}
-          className="w-full h-13 min-h-12 rounded-2xl bg-brand text-brand-fg font-semibold text-[16px] disabled:opacity-50 flex items-center justify-center gap-2 active:scale-[.99] transition">
+          className="w-full h-13 min-h-12 rounded-lg bg-brand text-brand-fg font-semibold text-[16px] disabled:opacity-50 flex items-center justify-center gap-2 transition">
           {pending && <Loader2 size={18} className="animate-spin" />}
           {noTime ? "Send" : slot ? `Book ${fmtYmd(day, { weekday: "short" })} at ${fmtTime(slot.at, tz)}` : "Pick a time above"}
         </button>

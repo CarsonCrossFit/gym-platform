@@ -79,7 +79,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
               {filter !== "open" && <input type="hidden" name="f" value={filter} />}
               <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
               <input name="q" defaultValue={sp.q} placeholder="Search by name" aria-label="Search conversations"
-                className="w-full h-10 rounded-xl border border-line bg-bg pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-brand" />
+                className="w-full h-10 rounded-lg border border-line bg-bg pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-brand" />
             </form>
             <div className="flex gap-1 overflow-x-auto scrollbar-none">
               {FILTERS.map((f) => (
@@ -113,8 +113,8 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
                       </p>
                       <div className="mt-1 flex items-center gap-1.5">
                         <Badge tone={statusTone[c.person_status] ?? "gray"}>{STATUS_LABEL[c.person_status as PersonStatus] ?? c.person_status}</Badge>
-                        {c.assigned_to && <span className="text-[11px] text-muted">→ {staffName.get(c.assigned_to) ?? "Staff"}</span>}
-                        {c.unread > 0 && <span className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-brand text-white text-[11px] font-bold grid place-items-center" aria-label={`${c.unread} unread`}>{c.unread}</span>}
+                        {c.assigned_to && <span className="text-xs text-muted">→ {staffName.get(c.assigned_to) ?? "Staff"}</span>}
+                        {c.unread > 0 && <span className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-brand text-white text-xs font-bold grid place-items-center" aria-label={`${c.unread} unread`}>{c.unread}</span>}
                       </div>
                     </div>
                   </Link>

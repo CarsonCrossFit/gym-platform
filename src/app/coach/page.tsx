@@ -43,8 +43,8 @@ export default async function CoachToday({ searchParams }: { searchParams: Promi
 
       {hasMine && (
         <div className="flex gap-1 rounded-xl bg-zinc-100 p-1 text-sm font-medium w-fit">
-          <Link href="/coach" className={cn("px-3 h-8 grid place-items-center rounded-lg", !showAll && "bg-surface shadow-sm")}>My classes</Link>
-          <Link href="/coach?all=1" className={cn("px-3 h-8 grid place-items-center rounded-lg", showAll && "bg-surface shadow-sm")}>All classes</Link>
+          <Link href="/coach" className={cn("px-3 h-8 grid place-items-center rounded-lg", !showAll && "bg-surface ")}>My classes</Link>
+          <Link href="/coach?all=1" className={cn("px-3 h-8 grid place-items-center rounded-lg", showAll && "bg-surface ")}>All classes</Link>
         </div>
       )}
 
@@ -91,7 +91,7 @@ function ClassCard({ s, tz, coach, big, day }: { s: Session; tz: string; coach: 
   const now = Date.now(), live = new Date(s.starts_at).getTime() - 15 * 60000 < now && new Date(s.ends_at).getTime() > now;
   return (
     <Link href={`/coach/class/${s.id}`} className="block">
-      <Card className={cn("flex items-center gap-3 px-4 active:scale-[.99] transition", big ? "py-4" : "py-3")} style={{ borderLeft: `4px solid ${programColor(s.program_key)}` }}>
+      <Card className={cn("flex items-center gap-3 px-4 transition", big ? "py-4" : "py-3")} style={{ borderLeft: `4px solid ${programColor(s.program_key)}` }}>
         <div className="w-20 shrink-0">
           {day && <p className="text-xs text-muted">{fmtYmd(s.local_date, { weekday: "short", month: "short", day: "numeric" })}</p>}
           <p className={cn("font-semibold tabular-nums", big && "text-lg")}>{fmtTime(s.starts_at, tz)}</p>
@@ -102,8 +102,8 @@ function ClassCard({ s, tz, coach, big, day }: { s: Session; tz: string; coach: 
         </div>
         <div className="text-right">
           <p className="text-sm font-semibold tabular-nums flex items-center gap-1 justify-end"><Users size={14} />{s.booked_count}/{s.capacity}</p>
-          {s.waitlist_count > 0 && <p className="text-[11px] text-amber-800">{s.waitlist_count} waiting</p>}
-          {s.attended_count > 0 && <p className="text-[11px] text-emerald-700">{s.attended_count} in</p>}
+          {s.waitlist_count > 0 && <p className="text-xs text-amber-800">{s.waitlist_count} waiting</p>}
+          {s.attended_count > 0 && <p className="text-xs text-emerald-700">{s.attended_count} in</p>}
         </div>
         <ChevronRight size={18} className="text-muted" />
       </Card>

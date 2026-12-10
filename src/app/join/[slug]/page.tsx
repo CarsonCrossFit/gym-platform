@@ -22,7 +22,7 @@ export default async function JoinPlans({ params }: { params: Promise<{ slug: st
       <div className="mt-5 space-y-3">
         {d.plans.length === 0 && <p className="text-muted">No plans are open for online sign-up right now. Please contact the gym.</p>}
         {d.plans.map((p) => (
-          <Link key={p.id} href={`/join/${slug}/${p.id}`} className="group flex items-center gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm transition hover:shadow-md hover:border-brand active:scale-[.99]">
+          <Link key={p.id} href={`/join/${slug}/${p.id}`} className="group flex items-center gap-4 rounded-2xl border border-line bg-surface p-5 transition hover:border-brand">
             <div className="flex-1 min-w-0">
               <p className="font-semibold text-lg">{p.name}</p>
               <p className="text-sm text-muted">{p.description || planBlurb(p)}</p>

@@ -24,14 +24,14 @@ export function SlotPicker({ resourceId, personId, name, tz, slots }: { resource
       <div className="grid grid-cols-3 gap-2">
         {shown.map((s) => (
           <button key={s.starts_at} disabled={!s.available} onClick={() => { setRes(null); setPick(s); }}
-            className={cn("h-12 rounded-xl border text-sm font-semibold tabular-nums", s.available ? "border-line bg-surface active:scale-95 transition" : "border-transparent bg-zinc-100 text-zinc-400 line-through")}>
+            className={cn("h-12 rounded-lg border text-sm font-semibold tabular-nums", s.available ? "border-line bg-surface active:scale-95 transition" : "border-transparent bg-zinc-100 text-zinc-400 line-through")}>
             {fmtTime(s.starts_at, tz)}
           </button>
         ))}
       </div>
       <Sheet open={!!pick} onClose={() => setPick(null)} title={name}>
         {pick && <>
-          <p className="text-[15px]">{fmtDay(pick.starts_at, tz)} at <b>{fmtTime(pick.starts_at, tz)}</b></p>
+          <p className="text-base">{fmtDay(pick.starts_at, tz)} at <b>{fmtTime(pick.starts_at, tz)}</b></p>
           {res && !res.ok && <div className="mt-3 rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-950">{res.message}{res.fix_href && <> <Link href={res.fix_href} className="underline font-semibold">{res.fix_label}</Link></>}</div>}
           <Button size="lg" className="w-full mt-4" disabled={pending} onClick={() => start(async () => {
             const r = await bookAppointment(resourceId, personId, pick.starts_at);

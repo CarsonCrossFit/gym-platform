@@ -83,7 +83,7 @@ export function AutomationBuilder({ id, enabled, prebuilt, me, draft: d0, stages
           <li className="relative pl-14 pb-3">
             <Rail day="Start" icon={Zap} tone="brand" />
             <Card className="p-4 space-y-3 border-brand/40">
-              <p className="text-xs font-semibold uppercase tracking-wide text-brand-strong">When this happens</p>
+              <p className="text-xs font-semibold text-brand-strong">When this happens</p>
               <Select aria-label="Trigger" value={d.trigger} onChange={(e) => update({ trigger: e.target.value, trigger_config: {} })}>
                 {[...new Set(TRIGGERS.map((t) => t.group))].map((g) => (
                   <optgroup key={g} label={g}>{TRIGGERS.filter((t) => t.group === g).map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</optgroup>
@@ -139,10 +139,10 @@ export function AutomationBuilder({ id, enabled, prebuilt, me, draft: d0, stages
             </ol>
             {test.messages.length > 0 && (
               <div className="space-y-2 pt-2 border-t border-line">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted">What they got</p>
+                <p className="text-xs font-semibold text-muted">What they got</p>
                 {test.messages.map((m, i) => (
                   <div key={i} className="rounded-xl bg-zinc-100 px-3 py-2 text-sm whitespace-pre-wrap">
-                    <p className="text-[11px] text-muted mb-0.5">{m.kind === "text" ? "Text" : m.kind === "email" ? "Email" : m.kind === "app" ? "App" : "Push"} · {m.status === "sent" ? "sent" : `not sent: ${m.error ?? m.status}`}</p>
+                    <p className="text-xs text-muted mb-0.5">{m.kind === "text" ? "Text" : m.kind === "email" ? "Email" : m.kind === "app" ? "App" : "Push"} · {m.status === "sent" ? "sent" : `not sent: ${m.error ?? m.status}`}</p>
                     {m.subject && <p className="font-semibold">{m.subject}</p>}{m.body}
                   </div>
                 ))}
@@ -170,7 +170,7 @@ function Rail({ day, icon: Icon, tone, end }: { day: string; icon: typeof Mail |
         tone === "brand" ? "bg-brand text-white" : tone === "amber" ? "bg-amber-100 text-amber-800" : tone === "muted" ? "bg-zinc-100 text-muted" : "bg-ink text-white")} aria-hidden>
         {Icon ? <Icon size={16} /> : <span className="h-2 w-2 rounded-full bg-zinc-400" />}
       </span>
-      {day && <span className="absolute -left-1 top-11 w-12 text-center text-[10px] font-semibold text-muted leading-tight">{day}</span>}
+      {day && <span className="absolute -left-1 top-11 w-12 text-center text-xs font-semibold text-muted leading-tight">{day}</span>}
     </>
   );
 }
@@ -185,7 +185,7 @@ function AddHere({ open, onOpen, onPick }: { open: boolean; onOpen: () => void; 
       <button type="button" onClick={onOpen} aria-expanded={open} className="h-9 px-3 rounded-full border border-dashed border-zinc-300 text-xs font-medium text-muted hover:text-ink hover:border-zinc-400 inline-flex items-center gap-1"><Plus size={14} />Add step</button>
       {open && (
         <div className="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-          {NEW_STEPS.map((n) => <button key={n.label} type="button" onClick={() => onPick(n.make())} className="min-h-11 px-3 rounded-xl border border-line bg-surface text-sm text-left inline-flex items-center gap-2 hover:border-brand"><n.icon size={16} className="text-muted shrink-0" />{n.label}</button>)}
+          {NEW_STEPS.map((n) => <button key={n.label} type="button" onClick={() => onPick(n.make())} className="min-h-11 px-3 rounded-lg border border-line bg-surface text-sm text-left inline-flex items-center gap-2 hover:border-brand"><n.icon size={16} className="text-muted shrink-0" />{n.label}</button>)}
         </div>
       )}
     </div>

@@ -13,7 +13,7 @@ export default async function PlatformAudit() {
       <PageHeader title="Activity log" subtitle="Every plan change, trial extension, support visit and settings change, newest first." />
       <Card className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="audit-table">
-          <thead className="text-left text-xs uppercase tracking-wide text-muted"><tr className="border-b border-line"><th className="px-4 py-3">When</th><th className="px-4 py-3">Who</th><th className="px-4 py-3">What</th><th className="px-4 py-3">Gym</th></tr></thead>
+          <thead className="text-left text-xs text-muted"><tr className="border-b border-line"><th className="px-4 py-3">When</th><th className="px-4 py-3">Who</th><th className="px-4 py-3">What</th><th className="px-4 py-3">Gym</th></tr></thead>
           <tbody className="divide-y divide-line">
             {(data ?? []).map((r) => {
               const gym = (r.gyms as unknown as { name: string } | null)?.name;

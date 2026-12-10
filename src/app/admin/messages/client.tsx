@@ -63,7 +63,7 @@ export function NewMessageButton() {
           <div className="relative">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
             <input autoFocus value={q} onChange={(e) => find(e.target.value)} placeholder="Name, email or phone" aria-label="Find a person"
-              className="w-full h-11 rounded-xl border border-line pl-9 pr-3 outline-none focus:ring-2 focus:ring-brand" />
+              className="w-full h-11 rounded-lg border border-line pl-9 pr-3 outline-none focus:ring-2 focus:ring-brand" />
           </div>
           <ul className="divide-y divide-line">
             {hits.map((h) => (

@@ -44,7 +44,7 @@ export default async function Book() {
         {list.map((r) => {
           const Icon = ICON[r.kind as keyof typeof ICON] ?? Flame;
           return (
-            <Link key={r.id} href={`/app/book/${r.id}`} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 active:scale-[.99] transition">
+            <Link key={r.id} href={`/app/book/${r.id}`} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 transition">
               <div className="grid h-11 w-11 place-items-center rounded-xl bg-brand-soft text-brand-strong"><Icon size={20} /></div>
               <div className="flex-1"><p className="font-semibold">{r.name}</p><p className="text-sm text-muted">{r.description || `${r.slot_minutes} minutes`}</p></div>
               <ChevronRight className="text-muted" />

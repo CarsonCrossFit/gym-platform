@@ -86,7 +86,7 @@ export function RemoveEntry({ id }: { id: string }) {
   return (
     <>
       <button type="button" disabled={pending} onClick={() => start(async () => { const r = await deleteEntry(id); if (r?.error) setErr(r.error); })}
-        className="grid h-10 w-10 place-items-center rounded-xl text-muted hover:text-red-600 hover:bg-red-50" aria-label="Remove this entry"><Trash2 size={16} /></button>
+        className="grid h-10 w-10 place-items-center rounded-lg text-muted hover:text-red-600 hover:bg-red-50" aria-label="Remove this entry"><Trash2 size={16} /></button>
       {err && <span className="text-xs text-red-600">{err}</span>}
     </>
   );
@@ -214,7 +214,7 @@ export function RemoveButton({ kind, id, personId, label }: { kind: "cert" | "ra
   return (
     <button type="button" disabled={pending} aria-label={label}
       onClick={() => { if (confirm(`${label}?`)) start(async () => { await (kind === "cert" ? deleteCert(id, personId) : deleteRate(id, personId)); }); }}
-      className="grid h-10 w-10 place-items-center rounded-xl text-muted hover:text-red-600 hover:bg-red-50">{pending ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}</button>
+      className="grid h-10 w-10 place-items-center rounded-lg text-muted hover:text-red-600 hover:bg-red-50">{pending ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}</button>
   );
 }
 

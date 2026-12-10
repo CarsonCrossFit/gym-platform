@@ -3,7 +3,7 @@ import { requireContext } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { myFamily } from "@/lib/member";
 import { Badge, Card } from "@/components/ui";
-import { LIFTS, liftLabel } from "@/lib/workouts";
+import { LIFTS, liftLabel, DIVISIONS } from "@/lib/workouts";
 import { localDate, addDays, fmtYmd } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { LiftLogger, PercentCalc } from "./lifts-client";
@@ -95,7 +95,7 @@ export default async function LiftsPage({ searchParams }: { searchParams: Promis
                       <li key={i} className="flex items-center gap-2">
                         <span className="text-muted w-24">{fmtYmd(r.workouts.day, { month: "short", day: "numeric", year: "2-digit" })}</span>
                         <span className="font-semibold tabular-nums">{r.display}</span>
-                        <span className="text-xs uppercase text-muted">{r.division}</span>
+                        <span className="text-xs text-muted">{DIVISIONS.find((d) => d.key === r.division)?.label ?? r.division}</span>
                         {r.is_pr && <Badge tone="yellow"><Trophy size={12} />PR</Badge>}
                       </li>
                     ))}
@@ -120,7 +120,7 @@ export default async function LiftsPage({ searchParams }: { searchParams: Promis
                     <li key={r.id} className="flex items-center gap-2">
                       <span className="text-muted w-24">{fmtYmd(r.on_date, { month: "short", day: "numeric", year: "2-digit" })}</span>
                       <span className="font-semibold tabular-nums">{r.display}</span>
-                      {r.division && <span className="text-xs uppercase text-muted">{r.division === "rx" ? "Rx" : r.division}</span>}
+                      {r.division && <span className="text-xs text-muted">{DIVISIONS.find((d) => d.key === r.division)?.label ?? r.division}</span>}
                       {r.note && <span className="text-xs text-muted truncate">{r.note}</span>}
                     </li>
                   ))}

@@ -14,10 +14,10 @@ export function WorkoutCalendar({ grid }: { grid: Cell[][] }) {
       <div className="overflow-x-auto">
         <div className="inline-grid gap-[3px]" style={{ gridTemplateColumns: `16px repeat(${grid.length}, 16px)` }}>
           <span />
-          {months.map((m, i) => <span key={i} className="text-[10px] text-muted leading-3 whitespace-nowrap">{m}</span>)}
+          {months.map((m, i) => <span key={i} className="text-xs text-muted leading-3 whitespace-nowrap">{m}</span>)}
           {[0, 1, 2, 3, 4, 5, 6].map((d) => (
             <div key={d} className="contents">
-              <span className="text-[10px] text-muted leading-4">{d % 2 === 0 ? "MTWTFSS"[d] : ""}</span>
+              <span className="text-xs text-muted leading-4">{d % 2 === 0 ? "MTWTFSS"[d] : ""}</span>
               {grid.map((w, i) => {
                 const c = w[d];
                 if (c.n < 0) return <span key={i} />;

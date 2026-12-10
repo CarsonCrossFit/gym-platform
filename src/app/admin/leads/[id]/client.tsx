@@ -45,7 +45,7 @@ function LostDialog({ open, onClose, onPick }: { open: boolean; onClose: () => v
   return (
     <Dialog open={open} onClose={onClose} title="Why didn't they join?">
       <div className="grid grid-cols-2 gap-2">
-        {LOST_REASONS.map((r) => <button key={r} type="button" onClick={() => onPick(r)} className="min-h-11 px-3 rounded-xl border border-line text-sm font-medium text-left hover:border-brand">{r}</button>)}
+        {LOST_REASONS.map((r) => <button key={r} type="button" onClick={() => onPick(r)} className="min-h-11 px-3 rounded-lg border border-line text-sm font-medium text-left hover:border-brand">{r}</button>)}
       </div>
     </Dialog>
   );
@@ -196,7 +196,7 @@ function IntroPicker({ resources, tz, today, pending, onBook }: { resources: { i
       <div className="flex gap-1.5 overflow-x-auto pb-1">
         {days.map((d) => (
           <button key={d} type="button" onClick={() => { setSlots(null); setDay(d); }} aria-pressed={day === d}
-            className={cn("shrink-0 w-14 h-14 rounded-xl border flex flex-col items-center justify-center text-xs", day === d ? "border-brand bg-brand text-brand-fg" : "border-line bg-surface")}>
+            className={cn("shrink-0 w-14 h-14 rounded-lg border flex flex-col items-center justify-center text-xs", day === d ? "border-brand bg-brand text-brand-fg" : "border-line bg-surface")}>
             <span className="opacity-80">{fmtYmd(d, { weekday: "short" })}</span><span className="text-base font-semibold">{fmtYmd(d, { day: "numeric" })}</span>
           </button>
         ))}

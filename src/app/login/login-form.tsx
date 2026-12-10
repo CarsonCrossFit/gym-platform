@@ -57,7 +57,7 @@ export function LoginForm({ next, error }: { next?: string; error?: string }) {
     <form onSubmit={submit} className="space-y-4">
       <div className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1 text-sm font-medium">
         {(["password", "link"] as const).map((m) => (
-          <button type="button" key={m} onClick={() => { setMode(m); setMsg(null); }} className={`h-9 rounded-lg inline-flex items-center justify-center gap-1.5 transition ${mode === m || (m === "password" && mode === "reset") ? "bg-white shadow-sm" : "text-muted"}`}>
+          <button type="button" key={m} onClick={() => { setMode(m); setMsg(null); }} className={`h-9 rounded-lg inline-flex items-center justify-center gap-1.5 transition ${mode === m || (m === "password" && mode === "reset") ? "bg-white " : "text-muted"}`}>
             {m === "password" ? <KeyRound size={15} /> : <Mail size={15} />}
             {m === "password" ? "Password" : "Email me a link"}
           </button>

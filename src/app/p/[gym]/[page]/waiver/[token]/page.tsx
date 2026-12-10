@@ -36,7 +36,7 @@ export default async function GuestWaiver({ params }: { params: Promise<{ gym: s
           <p className="text-sm text-brand font-semibold">{g.event}</p>
           <h1 className="text-2xl font-bold tracking-tight">{tmpl.title}</h1>
           <p className="text-muted mt-1">For <span className="font-semibold text-ink">{g.first_name} {g.last_name}</span>{minor ? ` (age ${age}). A parent or guardian signs on their behalf.` : ""}</p>
-          <div className="mt-5 rounded-2xl border border-line bg-surface p-5 max-h-[45dvh] overflow-y-auto text-[15px] leading-relaxed space-y-3">
+          <div className="mt-5 rounded-2xl border border-line bg-surface p-5 max-h-[45dvh] overflow-y-auto text-base leading-relaxed space-y-3">
             {tmpl.body.split(/\n\s*\n/).map((para: string, i: number) => <p key={i}>{para}</p>)}
           </div>
           <SignForm personId={g.person_id} templateId={tmpl.id} minor={minor} defaultName={minor ? "" : `${g.first_name} ${g.last_name}`}

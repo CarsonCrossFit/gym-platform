@@ -34,7 +34,7 @@ export async function MessagesPanel({ ctx, personId }: { ctx: GymContext; person
             {t.person.email_unsubscribed_at ? <Badge tone="yellow">Unsubscribed</Badge> : t.person.email ? <Badge tone="green">OK</Badge> : <Badge tone="gray">No email</Badge>}
           </div>
           <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-muted mb-1.5">History</p>
+            <p className="text-xs font-medium text-muted mb-1.5">History</p>
             {t.consent.length === 0 ? <p className="text-xs text-muted">No changes recorded yet.</p> : (
               <ul className="space-y-1.5">
                 {t.consent.map((c, i) => (

@@ -27,7 +27,7 @@ export default async function IntroDone({ params, searchParams }: { params: Prom
       <h1 className="text-2xl font-bold tracking-tight mt-4">{appt ? `You're booked${name ? `, ${name}` : ""}!` : `Thanks${name ? `, ${name}` : ""}!`}</h1>
       {appt ? (
         <>
-          <p className="mt-2 text-[17px]"><b>{fmtDay(appt.starts_at, d.tz)}</b> at <b>{fmtTime(appt.starts_at, d.tz)}</b></p>
+          <p className="mt-2 text-lg"><b>{fmtDay(appt.starts_at, d.tz)}</b> at <b>{fmtTime(appt.starts_at, d.tz)}</b></p>
           {d.address && <p className="text-muted mt-1">{d.address}</p>}
           <p className="text-muted mt-4 max-w-sm mx-auto">Wear comfy clothes and bring water. A coach will meet you at the front desk. We&apos;ll send you a reminder.</p>
           {ics && <a href={ics} download="intro.ics" className="mt-6 inline-flex items-center gap-2 h-12 px-5 rounded-2xl border border-line bg-surface font-semibold"><CalendarPlus size={18} />Add to calendar</a>}

@@ -63,14 +63,14 @@ export function Kiosk({ gymName, logo, tz }: { gymName: string; logo: string | n
               <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-white/40" size={26} />
               <input ref={input} autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Your name"
                 autoComplete="off" autoCorrect="off" spellCheck={false} aria-label="Your name"
-                className="w-full h-20 rounded-3xl bg-white/10 pl-16 pr-16 text-3xl font-semibold placeholder:text-white/30 focus:outline-none focus:ring-4 ring-brand" />
+                className="w-full h-20 rounded-lg bg-white/10 pl-16 pr-16 text-3xl font-semibold placeholder:text-white/30 focus:outline-none focus:ring-4 ring-brand" />
               {q && <button type="button" onClick={() => { setQ(""); input.current?.focus(); }} className="absolute right-4 top-1/2 -translate-y-1/2 h-12 w-12 grid place-items-center text-white/50" aria-label="Clear"><X size={24} /></button>}
             </form>
             {busy && <div className="mt-8 flex justify-center"><Loader2 className="animate-spin text-white/60" size={36} /></div>}
             <div className="mt-4 grid sm:grid-cols-2 gap-3">
               {hits.map((h) => (
                 <button key={h.id} onClick={() => pick(h.id)} disabled={busy}
-                  className="flex items-center gap-4 rounded-3xl bg-white/10 hover:bg-white/15 active:scale-[.98] transition p-4 text-left">
+                  className="flex items-center gap-4 rounded-lg bg-white/10 hover:bg-white/15 transition p-4 text-left">
                   <Avatar name={h.name} src={h.photo} size={56} />
                   <span className="text-2xl font-semibold">{h.name}</span>
                 </button>
@@ -78,7 +78,7 @@ export function Kiosk({ gymName, logo, tz }: { gymName: string; logo: string | n
             </div>
             {q.trim().length >= 2 && !hits.length && !busy && <p className="mt-6 text-center text-white/50 text-lg">No match yet. Try your first name, or ask the front desk.</p>}
             <div className="mt-10 flex justify-center">
-              <button onClick={() => setScan(true)} className="h-16 px-8 rounded-3xl bg-brand text-brand-fg text-xl font-bold inline-flex items-center gap-3 active:scale-[.98] transition">
+              <button onClick={() => setScan(true)} className="h-16 px-8 rounded-lg bg-brand text-brand-fg text-xl font-bold inline-flex items-center gap-3 transition">
                 <QrCode size={26} />Scan my code
               </button>
             </div>
@@ -99,11 +99,11 @@ export function Kiosk({ gymName, logo, tz }: { gymName: string; logo: string | n
             <div className="mt-6 space-y-3">
               {result.choices.map((c) => (
                 <button key={c.id} disabled={busy} onClick={() => choose(result.person_id, c.id)}
-                  className="w-full h-20 rounded-3xl bg-white/10 hover:bg-white/15 text-2xl font-semibold flex items-center justify-between px-6 active:scale-[.99] transition">
+                  className="w-full h-20 rounded-lg bg-white/10 hover:bg-white/15 text-2xl font-semibold flex items-center justify-between px-6 transition">
                   <span>{c.label}</span>{c.full && <span className="text-base text-amber-300">Full: coach will fit you in</span>}
                 </button>
               ))}
-              <button disabled={busy} onClick={() => choose(result.person_id, null)} className="w-full h-16 rounded-3xl border border-white/20 text-xl font-semibold inline-flex items-center justify-center gap-2"><Dumbbell size={22} />Open gym / just training</button>
+              <button disabled={busy} onClick={() => choose(result.person_id, null)} className="w-full h-16 rounded-lg border border-white/20 text-xl font-semibold inline-flex items-center justify-center gap-2"><Dumbbell size={22} />Open gym / just training</button>
               <button onClick={reset} className="w-full h-14 text-white/50 text-lg">Not me</button>
             </div>
           </div>
@@ -166,8 +166,8 @@ function Scanner({ onCode, onClose }: { onCode: (code: string) => void; onClose:
         </div>
       )}
       <div className="mt-6 flex gap-3">
-        <button onClick={() => setFacing(facing === "user" ? "environment" : "user")} className="h-14 px-6 rounded-2xl bg-white/10 text-lg font-semibold">Switch camera</button>
-        <button onClick={onClose} className="h-14 px-6 rounded-2xl bg-white text-black text-lg font-semibold">Cancel</button>
+        <button onClick={() => setFacing(facing === "user" ? "environment" : "user")} className="h-14 px-6 rounded-lg bg-white/10 text-lg font-semibold">Switch camera</button>
+        <button onClick={onClose} className="h-14 px-6 rounded-lg bg-white text-black text-lg font-semibold">Cancel</button>
       </div>
     </div>
   );

@@ -18,7 +18,7 @@ export function Switch({ on, onChange, label, disabled }: { on: boolean; onChang
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
       className="h-11 min-w-11 grid place-items-center shrink-0 disabled:opacity-50">
       <span className={cn("relative inline-block h-7 w-12 rounded-full transition", on ? "bg-emerald-500" : "bg-zinc-300")}>
-        <span className={cn("absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all", on ? "left-[22px]" : "left-0.5")} />
+        <span className={cn("absolute top-0.5 h-6 w-6 rounded-full bg-white transition-all", on ? "left-[22px]" : "left-0.5")} />
       </span>
     </button>
   );

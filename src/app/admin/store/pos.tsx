@@ -63,7 +63,7 @@ export function Pos({ products, today, stripe, tabOn, isAdmin }: { products: Pro
             const out = p.track_stock && !p.preorder && stock <= 0;
             return (
               <button key={p.id} onClick={() => tap(p)} disabled={out} data-product={p.name}
-                className="text-left rounded-2xl border border-line bg-surface p-3 hover:border-brand hover:shadow-sm transition disabled:opacity-50 min-h-28">
+                className="text-left rounded-lg border border-line bg-surface p-3 hover:border-brand transition disabled:opacity-50 min-h-28">
                 {p.photo_url ? <img src={p.photo_url} alt="" className="h-20 w-full rounded-xl object-cover mb-2" /> : <div className="h-12 w-12 rounded-xl bg-bg grid place-items-center text-muted mb-2"><ShoppingBag size={20} /></div>}
                 <div className="font-semibold leading-tight">{p.name}</div>
                 <div className="text-sm mt-0.5">{money(pr.cents)}{pr.was != null && <s className="ml-1 text-muted">{money(pr.was)}</s>}</div>
@@ -123,7 +123,7 @@ export function Pos({ products, today, stripe, tabOn, isAdmin }: { products: Pro
                 const out = pick.track_stock && !pick.preorder && v.stock <= 0;
                 return (
                   <button key={v.id} disabled={out} onClick={() => add(pick, v)}
-                    className="h-16 rounded-xl border border-line hover:border-brand disabled:opacity-40 flex flex-col items-center justify-center">
+                    className="h-16 rounded-lg border border-line hover:border-brand disabled:opacity-40 flex flex-col items-center justify-center">
                     <span className="font-semibold">{v.label}</span>
                     <span className="text-xs text-muted">{pick.preorder ? "pre-order" : pick.track_stock ? (out ? "sold out" : `${v.stock} left`) : ""}</span>
                   </button>
@@ -141,7 +141,7 @@ function PayBtn({ icon, label, hint, onClick, disabled }: { icon: React.ReactNod
   return (
     <Button variant="outline" onClick={onClick} disabled={disabled} className="h-auto min-h-14 flex-col gap-0.5 py-2">
       <span className="flex items-center gap-2">{icon}{label}</span>
-      {hint && <span className="text-[11px] font-normal text-muted">{hint}</span>}
+      {hint && <span className="text-xs font-normal text-muted">{hint}</span>}
     </Button>
   );
 }
@@ -171,7 +171,7 @@ function PersonPicker({ who, setWho }: { who: Who; setWho: (w: Who) => void }) {
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Who's buying? (optional)" className="pl-9" aria-label="Who's buying" />
       </div>
       {list.length > 0 && (
-        <ul className="absolute z-10 mt-1 w-full rounded-xl border border-line bg-surface shadow-lg overflow-hidden">
+        <ul className="absolute z-10 mt-1 w-full rounded-xl border border-line bg-surface shadow-[var(--shadow-float)] overflow-hidden">
           {list.map((p) => (
             <li key={p.id}>
               <button className="w-full text-left flex items-center gap-2 px-3 py-2 hover:bg-bg" onClick={() => { setWho({ id: p.id, name: `${p.first_name} ${p.last_name}`, photo_url: p.photo_url }); setQ(""); setRes([]); }}>

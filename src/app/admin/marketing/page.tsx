@@ -106,7 +106,7 @@ async function Automations() {
         if (!list.length) return null;
         return (
           <section key={g}>
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted mb-2">{g}</h2>
+            <h2 className="text-xs font-semibold text-muted mb-2">{g}</h2>
             <Card className="divide-y divide-line">
               {list.map((a) => {
                 const steps = (a.steps ?? []) as Step[];

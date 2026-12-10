@@ -34,7 +34,7 @@ export function BoardList({ rows, big, social }: { rows: Board; big?: boolean; s
       {ranked.map(({ r, header, rank }) => {
         return (
           <li key={r.person_id} className={cn(header && "pt-1")}>
-            {header && <div className={cn("text-xs font-bold uppercase tracking-wide text-muted pt-2 pb-1", big && "text-[0.65em]")}>{DIV[r.division] ?? r.division}</div>}
+            {header && <div className={cn("text-xs font-bold text-muted pt-2 pb-1", big && "text-[0.65em]")}>{DIV[r.division] ?? r.division}</div>}
             <div className={cn("flex items-center gap-3 py-2", r.me && "bg-brand-soft -mx-2 px-2 rounded-lg")}>
               <span className={cn("w-[1.5em] text-right tabular-nums font-semibold", rank === 1 && "text-amber-600")}>{rank}</span>
               <Avatar name={r.name} src={r.photo} size={big ? 44 : 28} />

@@ -34,7 +34,7 @@ function Steps({ title, open, children }: { title: string; open?: boolean; child
     </details>
   );
 }
-const Code = ({ children }: { children: React.ReactNode }) => <code className="rounded bg-surface border border-line px-1.5 py-0.5 text-[13px] break-all text-ink">{children}</code>;
+const Code = ({ children }: { children: React.ReactNode }) => <code className="rounded bg-surface border border-line px-1.5 py-0.5 text-xs break-all text-ink">{children}</code>;
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ stripe?: string; msg?: string }> }) {
   const ctx = await requireContext(ADMIN);

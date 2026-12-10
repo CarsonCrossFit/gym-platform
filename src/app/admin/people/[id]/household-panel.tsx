@@ -68,7 +68,7 @@ function AddMember({ householdId, personId, lastName }: { householdId: string; p
       <p className="font-semibold mb-3">Add to this family</p>
       <div className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1 text-sm font-medium mb-4">
         {(["new", "existing"] as const).map((m) => (
-          <button type="button" key={m} onClick={() => setMode(m)} className={`h-8 rounded-lg ${mode === m ? "bg-white shadow-sm" : "text-muted"}`}>{m === "new" ? "New person" : "Existing person"}</button>
+          <button type="button" key={m} onClick={() => setMode(m)} className={`h-8 rounded-lg ${mode === m ? "bg-white " : "text-muted"}`}>{m === "new" ? "New person" : "Existing person"}</button>
         ))}
       </div>
       <form ref={ref} action={action} className="space-y-3">
@@ -101,7 +101,7 @@ function AddMember({ householdId, personId, lastName }: { householdId: string; p
               />
             </Field>
             {hits.map((h) => (
-              <button type="button" key={h.id} onClick={() => setPick(h.id)} className={`w-full text-left rounded-xl border px-3 py-2 text-sm ${pick === h.id ? "border-brand bg-brand-soft" : "border-line"}`}>{h.first_name} {h.last_name}</button>
+              <button type="button" key={h.id} onClick={() => setPick(h.id)} className={`w-full text-left rounded-lg border px-3 py-2 text-sm ${pick === h.id ? "border-brand bg-brand-soft" : "border-line"}`}>{h.first_name} {h.last_name}</button>
             ))}
             <input type="hidden" name="existing_id" value={pick} />
           </>

@@ -100,7 +100,7 @@ export function DeleteGym({ gym, name }: { gym: string; name: string }) {
     <div className="space-y-2" data-testid="console-delete">
       <p className="text-sm text-muted">Removes the gym, its members, logins that belong only to it, and all its history. This can&apos;t be undone. Suggest the owner downloads their data first (Settings &gt; Your data).</p>
       <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={`Type "${name}" to confirm`} aria-label="Gym name to confirm"
-        className="w-full h-10 rounded-xl border border-line bg-surface px-3 text-sm" data-testid="console-delete-name" />
+        className="w-full h-10 rounded-lg border border-line bg-surface px-3 text-sm" data-testid="console-delete-name" />
       <Button type="button" variant="danger" disabled={pending || typed.trim().toLowerCase() !== name.trim().toLowerCase()} data-testid="console-delete-go"
         onClick={() => run(() => deleteGymForGood(gym, typed))}>
         {pending && <Loader2 size={14} className="animate-spin" />}Delete this gym for good

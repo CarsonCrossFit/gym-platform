@@ -75,7 +75,7 @@ export default async function MyMembership({ searchParams }: { searchParams: Pro
       })}
 
       <Card className="p-5 space-y-2">
-        <p className="text-xs uppercase tracking-wide text-muted">Payment method</p>
+        <p className="text-xs text-muted">Payment method</p>
         <p className="font-medium">{card ?? "None saved"}</p>
         {(await cardsReady(ctx.gymId)) && <UpdateCard />}
       </Card>

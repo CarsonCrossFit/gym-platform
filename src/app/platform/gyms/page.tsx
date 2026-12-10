@@ -39,11 +39,11 @@ export default async function PlatformGyms({ searchParams }: { searchParams: Pro
       {sp.deleted && <p className="rounded-xl bg-emerald-50 text-emerald-800 px-4 py-3 text-sm" role="status" data-testid="gym-deleted">Deleted {sp.deleted} and all its data{sp.people ? ` (${sp.people} people)` : ""}.</p>}
       <div className="flex flex-wrap items-center gap-3 justify-between">
         <Tabs base="/platform/gyms" active={status} tabs={FILTERS.map((f) => ({ ...f, count: count(f.key) }))} />
-        <form className="flex gap-2"><input type="hidden" name="tab" value={status} /><input name="q" defaultValue={sp.q ?? ""} placeholder="Search gym or owner email" className="h-10 rounded-xl border border-line bg-surface px-3 text-sm w-64" aria-label="Search gyms" /></form>
+        <form className="flex gap-2"><input type="hidden" name="tab" value={status} /><input name="q" defaultValue={sp.q ?? ""} placeholder="Search gym or owner email" className="h-10 rounded-lg border border-line bg-surface px-3 text-sm w-64" aria-label="Search gyms" /></form>
       </div>
       <Card className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="gyms-table">
-          <thead className="text-left text-xs uppercase tracking-wide text-muted">
+          <thead className="text-left text-xs text-muted">
             <tr className="border-b border-line">
               <th className="px-4 py-3">Gym</th><th className="px-4 py-3">Plan</th><th className="px-4 py-3">Members</th><th className="px-4 py-3">Setup</th>
               <th className="px-4 py-3">Health</th><th className="px-4 py-3">Staff last in</th><th className="px-4 py-3 text-right">Pays / mo</th>

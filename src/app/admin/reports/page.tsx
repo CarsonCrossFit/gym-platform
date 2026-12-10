@@ -15,10 +15,10 @@ export default async function ReportsPage() {
       <PageHeader title="Reports" subtitle="Pick a report, then a date range. Every report downloads as a spreadsheet (CSV) and says how its numbers are worked out." />
       {groups.map((g) => (
         <section key={g}>
-          <h2 className="text-sm font-semibold text-muted uppercase tracking-wide mb-2">{g}</h2>
+          <h2 className="text-sm font-semibold text-muted mb-2">{g}</h2>
           <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
             {list.filter((r) => r.group === g).map((r) => (
-              <Link key={r.key} href={`/admin/reports/${r.key}`} className="group flex items-start gap-3 rounded-2xl border border-line bg-surface p-4 shadow-sm transition hover:shadow-md hover:-translate-y-0.5 hover:border-zinc-300">
+              <Link key={r.key} href={`/admin/reports/${r.key}`} className="group flex items-start gap-3 rounded-2xl border border-line bg-surface p-4 transition hover:border-zinc-300">
                 <div className="flex-1">
                   <p className="font-semibold flex items-center gap-2">{r.title}{r.soon && <Badge>Coming soon</Badge>}</p>
                   <p className="text-sm text-muted mt-0.5">{r.blurb}</p>

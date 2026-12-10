@@ -7,17 +7,31 @@ export function cn(...inputs: ClassValue[]) {
 
 export const TZ_DEFAULT = "America/Los_Angeles";
 
+function yearIn(d: Date, tz: string) {
+  return Number(d.toLocaleDateString("en-US", { year: "numeric", timeZone: tz }));
+}
+
+/** "Thu, Dec 10" (the year is added when it isn't this year: "Mon, Jan 4, 2027"). */
 export function fmtDate(d: string | Date | null | undefined, tz = TZ_DEFAULT) {
   if (!d) return "—";
   const date = typeof d === "string" && d.length === 10 ? new Date(d + "T12:00:00Z") : new Date(d);
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: tz });
+  if (isNaN(date.getTime())) return "—";
+  const withYear = yearIn(date, tz) !== yearIn(new Date(), tz);
+  return date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", ...(withYear ? { year: "numeric" } : {}), timeZone: tz });
 }
 
+/** "Thu, Dec 10, 6:00 PM" (year added when it isn't this year). */
 export function fmtDateTime(d: string | Date | null | undefined, tz = TZ_DEFAULT) {
   if (!d) return "—";
-  return new Date(d).toLocaleString("en-US", {
-    month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz,
-  });
+  const date = new Date(d);
+  if (isNaN(date.getTime())) return "—";
+  return `${fmtDate(date, tz)}, ${fmtTime(date, tz)}`;
+}
+
+/** "6:00 PM" */
+export function fmtTime(d: string | Date | null | undefined, tz = TZ_DEFAULT) {
+  if (!d) return "—";
+  return new Date(d).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz });
 }
 
 export function daysAgo(d: string | Date | null | undefined) {

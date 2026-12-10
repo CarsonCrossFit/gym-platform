@@ -12,7 +12,7 @@ export function GoLiveTabs({ active }: { active: "checklist" | "payments" | "lau
     <nav className="flex gap-1 overflow-x-auto rounded-xl bg-zinc-100 p-1 w-fit max-w-full" aria-label="Go-live sections">
       {TABS.map((t) => (
         <Link key={t.key} href={t.href} aria-current={active === t.key ? "page" : undefined}
-          className={cn("whitespace-nowrap rounded-lg px-3 h-9 inline-flex items-center text-sm font-medium", active === t.key ? "bg-white shadow-sm text-ink" : "text-muted hover:text-ink")}>
+          className={cn("whitespace-nowrap rounded-lg px-3 h-9 inline-flex items-center text-sm font-medium", active === t.key ? "bg-white text-ink" : "text-muted hover:text-ink")}>
           {t.label}
         </Link>
       ))}

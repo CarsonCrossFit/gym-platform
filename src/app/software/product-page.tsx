@@ -73,7 +73,7 @@ export async function ProductPage() {
               <div key={f.title} className="rounded-3xl border border-line bg-surface p-6">
                 <f.icon className="text-brand" size={26} />
                 <p className="font-bold text-lg mt-3">{f.title}</p>
-                <p className="text-muted mt-1.5 text-[15px] leading-relaxed">{f.body}</p>
+                <p className="text-muted mt-1.5 text-base leading-relaxed">{f.body}</p>
               </div>
             ))}
           </div>

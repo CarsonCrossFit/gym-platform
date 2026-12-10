@@ -35,9 +35,9 @@ export async function AttendancePanel({ personId, gymId, tz, foundations, isStaf
     <div className="grid lg:grid-cols-3 gap-5 items-start">
       <div className="lg:col-span-2 space-y-5">
         <div className="grid grid-cols-3 gap-3">
-          <Card className="p-4"><p className="text-xs uppercase tracking-wide text-muted">Attended (30 days)</p><p className="text-3xl font-semibold mt-1">{n("attended")}</p></Card>
-          <Card className="p-4"><p className="text-xs uppercase tracking-wide text-muted">No-shows</p><p className={`text-3xl font-semibold mt-1 ${n("no_show") ? "text-red-700" : ""}`}>{n("no_show")}</p></Card>
-          <Card className="p-4"><p className="text-xs uppercase tracking-wide text-muted">Late cancels</p><p className={`text-3xl font-semibold mt-1 ${n("late_cancelled") ? "text-amber-700" : ""}`}>{n("late_cancelled")}</p></Card>
+          <Card className="p-4"><p className="text-xs text-muted">Attended (30 days)</p><p className="text-3xl font-semibold mt-1">{n("attended")}</p></Card>
+          <Card className="p-4"><p className="text-xs text-muted">No-shows</p><p className={`text-3xl font-semibold mt-1 ${n("no_show") ? "text-red-700" : ""}`}>{n("no_show")}</p></Card>
+          <Card className="p-4"><p className="text-xs text-muted">Late cancels</p><p className={`text-3xl font-semibold mt-1 ${n("late_cancelled") ? "text-amber-700" : ""}`}>{n("late_cancelled")}</p></Card>
         </div>
         <Card>
           <CardHeader title="Upcoming" action={isStaff ? <BookForPerson personId={personId} /> : undefined} />
