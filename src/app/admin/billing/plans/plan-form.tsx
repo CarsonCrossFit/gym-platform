@@ -2,7 +2,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, Field, Input, Select, Textarea, Toggle } from "@/components/ui";
-import { SubmitButton, Result } from "@/components/form-bits";
+import { SubmitButton, FormActions } from "@/components/form-bits";
 import { PLAN_KINDS, intervalLabel } from "@/lib/billing-rules";
 import { savePlan } from "../actions";
 import type { Program } from "@/lib/types";
@@ -72,10 +72,9 @@ export function PlanForm({ plan, programs }: { plan?: PlanFormValues; programs: 
           {plan?.id && <Toggle name="is_active" defaultChecked={plan?.is_active ?? true} label="Active" hint="Archive to stop selling it. Current members keep it." />}
           {!plan?.id && <input type="hidden" name="is_active" value="on" />}
         </div>
-        <div className="flex items-center gap-3">
+        <FormActions state={state}>
           <SubmitButton>{plan?.id ? "Save changes" : "Create plan"}</SubmitButton>
-          <Result state={state} />
-        </div>
+        </FormActions>
       </Card>
       <div className="lg:sticky lg:top-6 space-y-2">
         <p className="text-xs font-medium text-muted">How members see it</p>

@@ -2,7 +2,7 @@
 import { useActionState } from "react";
 import { useRouter } from "next/navigation";
 import { Field, Input, Toggle, Button } from "@/components/ui";
-import { SubmitButton, Result } from "@/components/form-bits";
+import { SubmitButton, Result, FormActions } from "@/components/form-bits";
 import { saveMyProfile, saveCommunity } from "./actions";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Person } from "@/lib/types";
@@ -14,7 +14,7 @@ export function ProfileForm({ person: p }: { person: Person }) {
       <Field label="Name"><Input value={`${p.first_name} ${p.last_name}`} disabled /></Field>
       <Field label="Goes by"><Input name="preferred_name" defaultValue={p.preferred_name ?? ""} /></Field>
       <Field label="Mobile"><Input name="phone" type="tel" autoComplete="tel" defaultValue={p.phone ?? ""} /></Field>
-      <Field label="Email" hint="Ask the front desk to change your login email."><Input value={p.email ?? ""} disabled /></Field>
+      <Field label="Email" hint="Ask the front desk to change your login email."><Input type="email" value={p.email ?? ""} disabled /></Field>
       <Field label="Emergency contact"><Input name="emergency_name" defaultValue={p.emergency_name ?? ""} /></Field>
       <div className="grid grid-cols-2 gap-2">
         <Field label="Their phone"><Input name="emergency_phone" type="tel" defaultValue={p.emergency_phone ?? ""} /></Field>
@@ -28,7 +28,7 @@ export function ProfileForm({ person: p }: { person: Person }) {
       </div>
       <Toggle name="email_opt_in" defaultChecked={p.email_opt_in} label="Email me gym news and offers" />
       <Toggle name="sms_opt_in" defaultChecked={p.sms_opt_in} label="Text me reminders and updates" hint="Reply STOP anytime to opt out." />
-      <div className="flex items-center gap-3 pt-1"><SubmitButton>Save</SubmitButton><Result state={state} /></div>
+      <FormActions state={state}><SubmitButton>Save</SubmitButton></FormActions>
     </form>
   );
 }
