@@ -145,7 +145,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
           </Card>
           <div className="space-y-5">
             <Card>
-              <CardHeader title="Recent visits" action={<Link href={`?tab=attendance`} className="text-sm font-medium text-brand">All</Link>} />
+              <CardHeader title="Recent visits" action={<Link href={`?tab=attendance`} className="text-sm font-medium text-brand-strong">All</Link>} />
               {(checkins.data ?? []).length === 0 ? <p className="px-5 pb-5 text-sm text-muted">No visits yet.</p> : (
                 <ul className="px-5 pb-4 space-y-2 text-sm">
                   {checkins.data!.slice(0, 5).map((c) => <li key={c.id} className="flex justify-between gap-2"><span>{c.class_name ?? "Visit"}</span><span className="text-muted">{fmtDate(c.checked_in_at)}</span></li>)}
@@ -153,7 +153,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
               )}
             </Card>
             <Card>
-              <CardHeader title="Latest notes" action={<Link href={`?tab=notes`} className="text-sm font-medium text-brand">All</Link>} />
+              <CardHeader title="Latest notes" action={<Link href={`?tab=notes`} className="text-sm font-medium text-brand-strong">All</Link>} />
               {(activities.data ?? []).length === 0 ? <p className="px-5 pb-5 text-sm text-muted">No notes yet.</p> : (
                 <ul className="px-5 pb-4 space-y-3 text-sm">
                   {activities.data!.slice(0, 3).map((a) => <li key={a.id}><p>{a.body}</p><p className="text-xs text-muted">{a.kind} · {fmtDate(a.created_at)}</p></li>)}
@@ -224,7 +224,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
                     <p className="font-medium">Version {s.template_version || "(older)"} · signed by {s.signer_name}{s.signer_relation === "guardian" ? " (guardian)" : ""}</p>
                     <p className="text-xs text-muted">{fmtDateTime(s.signed_at)}{s.ip ? ` · IP ${s.ip}` : ""}</p>
                   </div>
-                  <a href={`/api/waivers/${s.id}/pdf`} className="inline-flex items-center gap-1 font-medium text-brand" target="_blank"><Download size={15} /> PDF</a>
+                  <a href={`/api/waivers/${s.id}/pdf`} className="inline-flex items-center gap-1 font-medium text-brand-strong" target="_blank"><Download size={15} /> PDF</a>
                 </li>
               ))}
             </ul>

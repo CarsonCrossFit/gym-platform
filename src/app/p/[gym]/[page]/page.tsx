@@ -38,7 +38,7 @@ export default async function LandingPage({ params, searchParams }: { params: Pr
         // eslint-disable-next-line @next/next/no-img-element
         <img src={p.image_url} alt="" className="w-full aspect-[16/9] object-cover rounded-2xl mb-5 bg-zinc-100" />
       )}
-      {referrer && <p className="text-sm font-semibold text-brand mb-1">{referrer} invited you!</p>}
+      {referrer && <p className="text-sm font-semibold text-brand-strong mb-1">{referrer} invited you!</p>}
       <h1 className="text-[28px] leading-tight font-bold tracking-tight">{p.headline}</h1>
       {p.subhead && <p className="text-muted mt-2 text-lg">{p.subhead}</p>}
       {d.event && (

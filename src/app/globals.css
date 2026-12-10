@@ -11,7 +11,7 @@
    ===================================================================== */
 :root {
   --brand: #e4572e;
-  --brand-fg: #ffffff;
+  --brand-fg: #0b0b0c; /* readable on the default orange; ThemeStyle picks black or white for each gym's color */
   --bg: #ffffff;         /* page */
   --surface: #ffffff;    /* cards, sheets, menus */
   --subtle: #f7f7f8;     /* gray 50: table headers, hover, sunken areas */

@@ -40,7 +40,7 @@ export default async function Refer() {
         return (
           <Card key={e.id} className="p-5 border-brand/40 bg-brand-soft/40">
             <div className="flex items-start gap-3">
-              <CalendarHeart className="text-brand shrink-0 mt-0.5" size={24} />
+              <CalendarHeart className="text-brand-strong shrink-0 mt-0.5" size={24} />
               <div className="min-w-0">
                 <h2 className="font-bold text-lg leading-tight">{e.name}</h2>
                 <p className="text-sm text-muted">{fmtYmd(e.starts_on)} to {fmtYmd(e.ends_on)}</p>
@@ -63,7 +63,7 @@ export default async function Refer() {
         );
       })}
       <div className="text-center">
-        <Gift size={36} className="mx-auto text-brand" />
+        <Gift size={36} className="mx-auto text-brand-strong" />
         <h1 className="text-2xl font-bold tracking-tight mt-2">Bring a friend</h1>
         <p className="text-muted mt-1">Send your link. Your friend books a free intro{reward ? <>, and when they join you get <b className="text-ink">{reward}</b></> : null}.</p>
       </div>

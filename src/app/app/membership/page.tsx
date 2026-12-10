@@ -89,7 +89,7 @@ export default async function MyMembership({ searchParams }: { searchParams: Pro
                 <li key={p.id} className="px-4 py-3 flex items-center gap-3">
                   <div className="flex-1 min-w-0">
                     <p className="font-medium truncate">{p.description ?? "Payment"}</p>
-                    <p className="text-xs text-muted">{fmtDate(p.created_at)}{p.receipt_url ? <> · <a href={p.receipt_url} target="_blank" className="text-brand font-medium">Receipt</a></> : null}</p>
+                    <p className="text-xs text-muted">{fmtDate(p.created_at)}{p.receipt_url ? <> · <a href={p.receipt_url} target="_blank" className="text-brand-strong font-medium">Receipt</a></> : null}</p>
                   </div>
                   <PayStatus status={p.status} />
                   <span className="font-semibold tabular-nums">{money(p.amount_cents)}</span>

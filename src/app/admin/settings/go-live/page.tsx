@@ -53,7 +53,7 @@ export default async function GoLivePage({ searchParams }: { searchParams: Promi
           </div>
           <p className="text-sm font-semibold" data-testid="golive-progress">{done} of {total} ready</p>
         </div>
-        <div className="h-2 rounded-full bg-zinc-100 overflow-hidden" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-2 rounded-full bg-zinc-100 overflow-hidden" role="progressbar" aria-label="Go-live checklist done" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
           <div className={pct === 100 ? "h-2 bg-emerald-500" : "h-2 bg-brand"} style={{ width: `${pct}%` }} />
         </div>
         {done === total && <Notice tone="green" title="Everything is green">You&apos;re ready to switch members over on {switchDate ?? "your switch date"}.</Notice>}

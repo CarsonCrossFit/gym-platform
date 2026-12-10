@@ -14,7 +14,7 @@ function Row({ label, hint, name, value, suffix, step, money }: { label: string;
       </div>
       <div className="flex items-center gap-2">
         {money && <span className="text-sm text-muted">$</span>}
-        <Input type="number" min={0} step={step ?? "1"} name={name} defaultValue={money ? Number(value ?? 0) / 100 : Number(value ?? 0)} className="w-24 h-10 text-right" />
+        <Input type="number" min={0} step={step ?? "1"} name={name} aria-label={`${label} (${suffix})`} defaultValue={money ? Number(value ?? 0) / 100 : Number(value ?? 0)} className="w-24 h-10 text-right" />
         <span className="text-sm text-muted w-20">{suffix}</span>
       </div>
     </div>

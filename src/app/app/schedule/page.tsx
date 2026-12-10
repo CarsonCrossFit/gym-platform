@@ -84,7 +84,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         {days.map((d) => (
           <Link key={d} href={q({ d })} role="tab" aria-selected={d === day}
             className={cn("w-[52px] shrink-0 rounded-2xl border py-2 text-center", d === day ? "bg-brand text-brand-fg border-brand" : "bg-surface border-line")}>
-            <span className="block text-xs font-medium opacity-80">{d === today ? "Today" : fmtYmd(d, { weekday: "short" })}</span>
+            <span className="block text-xs font-medium">{d === today ? "Today" : fmtYmd(d, { weekday: "short" })}</span>
             <span className="block text-lg font-bold leading-tight">{fmtYmd(d, { day: "numeric" })}</span>
           </Link>
         ))}

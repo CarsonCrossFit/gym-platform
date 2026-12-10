@@ -136,12 +136,12 @@ export default async function MemberHome() {
 
       <Link href="/app/stats" className="grid grid-cols-2 gap-3" data-tour="stats" aria-label="My stats">
         <Card className="p-4">
-          <Flame size={20} className="text-brand" />
+          <Flame size={20} className="text-brand-strong" />
           <p className="mt-2 text-3xl font-black">{visits30 ?? 0}</p>
           <p className="text-xs text-muted">visits in the last 30 days</p>
         </Card>
         <Card className="p-4">
-          <Sparkles size={20} className="text-brand" />
+          <Sparkles size={20} className="text-brand-strong" />
           <p className="mt-2 text-3xl font-black">{total ?? 0}</p>
           <p className="text-xs text-muted">total classes{lastVisit ? ` · last ${fmtDate(lastVisit.checked_in_at)}` : ""}</p>
         </Card>

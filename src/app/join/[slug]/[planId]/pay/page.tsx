@@ -35,7 +35,7 @@ export default async function JoinPay({ params }: { params: Promise<{ slug: stri
         <li className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4">
           {signed ? <CheckCircle2 className="text-emerald-600" size={22} /> : <span className="h-[22px] w-[22px] rounded-full border-2 border-brand" />}
           <span className="font-medium flex-1">Waiver {signed ? "signed" : "not signed yet"}</span>
-          {!signed && <Link href={`/sign/${ctx.personId}?back=${encodeURIComponent(`/join/${slug}/${planId}/pay`)}`} className="text-sm font-semibold text-brand">Sign now</Link>}
+          {!signed && <Link href={`/sign/${ctx.personId}?back=${encodeURIComponent(`/join/${slug}/${planId}/pay`)}`} className="text-sm font-semibold text-brand-strong">Sign now</Link>}
         </li>
       </ol>
       <div className="mt-5 rounded-2xl border border-line bg-surface p-5 space-y-2 text-sm">

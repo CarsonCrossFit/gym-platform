@@ -23,7 +23,7 @@ export default async function IntroDone({ params, searchParams }: { params: Prom
   const ics = appt ? `data:text/calendar;charset=utf-8,${encodeURIComponent(icsEvent({ uid: `${sp.a}@gymos`, title: `Intro at ${d.name}`, start: new Date(appt.starts_at), end: new Date(appt.ends_at), location: d.address || d.name }))}` : null;
   const body = (
     <div className="text-center py-6">
-      <CheckCircle2 size={56} className="mx-auto text-brand" />
+      <CheckCircle2 size={56} className="mx-auto text-brand-strong" />
       <h1 className="text-2xl font-bold tracking-tight mt-4">{appt ? `You're booked${name ? `, ${name}` : ""}!` : `Thanks${name ? `, ${name}` : ""}!`}</h1>
       {appt ? (
         <>

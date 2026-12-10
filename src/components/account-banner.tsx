@@ -44,7 +44,7 @@ export function AccountBanner({ ctx, notice }: { ctx: GymContext; notice?: strin
   if (notice)
     return (
       <div className={`${base} bg-surface border border-line text-ink`} data-testid="platform-notice">
-        <Megaphone size={16} className="shrink-0 text-brand" />
+        <Megaphone size={16} className="shrink-0 text-brand-strong" />
         <span className="flex-1 min-w-0">{notice}</span>
       </div>
     );

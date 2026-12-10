@@ -14,7 +14,7 @@ export default async function LandingDone({ params, searchParams }: { params: Pr
   return (
     <JoinShell name={d.name} brand={d.brand}>
       <div className="text-center py-6">
-        <CheckCircle2 size={56} className="mx-auto text-brand" />
+        <CheckCircle2 size={56} className="mx-auto text-brand-strong" />
         <h1 className="text-2xl font-bold tracking-tight mt-4">{`You're in${name ? `, ${name}` : ""}!`}</h1>
         <p className="text-muted mt-2 max-w-sm mx-auto">
           {sp.m ? "Looks like you're already a member. We passed this to the front desk." : d.page.success_message || "We got your details and will be in touch soon."}

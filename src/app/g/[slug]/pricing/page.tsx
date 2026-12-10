@@ -30,10 +30,10 @@ export default async function PricingPage({ params }: { params: Promise<{ slug: 
               <p className="text-3xl font-black mt-2">{planPrice(p)}</p>
               {p.description && <p className="text-sm text-muted mt-2">{p.description}</p>}
               <ul className="mt-4 space-y-1.5 text-sm flex-1">
-                {p.sessions_per_week ? <li className="flex gap-2"><Check size={16} className="text-brand shrink-0 mt-0.5" />{p.sessions_per_week} classes a week</li> : p.kind === "membership" ? <li className="flex gap-2"><Check size={16} className="text-brand shrink-0 mt-0.5" />Unlimited classes</li> : null}
-                {p.pack_size ? <li className="flex gap-2"><Check size={16} className="text-brand shrink-0 mt-0.5" />{p.pack_size} classes</li> : null}
-                {p.programs?.length ? <li className="flex gap-2"><Check size={16} className="text-brand shrink-0 mt-0.5" />{p.programs.map((k) => names.get(k) ?? k).join(", ")}</li> : null}
-                {p.contract_months ? <li className="flex gap-2"><Check size={16} className="text-brand shrink-0 mt-0.5" />{p.contract_months}-month commitment</li> : null}
+                {p.sessions_per_week ? <li className="flex gap-2"><Check size={16} className="text-brand-strong shrink-0 mt-0.5" />{p.sessions_per_week} classes a week</li> : p.kind === "membership" ? <li className="flex gap-2"><Check size={16} className="text-brand-strong shrink-0 mt-0.5" />Unlimited classes</li> : null}
+                {p.pack_size ? <li className="flex gap-2"><Check size={16} className="text-brand-strong shrink-0 mt-0.5" />{p.pack_size} classes</li> : null}
+                {p.programs?.length ? <li className="flex gap-2"><Check size={16} className="text-brand-strong shrink-0 mt-0.5" />{p.programs.map((k) => names.get(k) ?? k).join(", ")}</li> : null}
+                {p.contract_months ? <li className="flex gap-2"><Check size={16} className="text-brand-strong shrink-0 mt-0.5" />{p.contract_months}-month commitment</li> : null}
                 {p.signup_fee_cents ? <li className="text-muted">One-time ${(p.signup_fee_cents / 100).toFixed(0)} sign-up fee</li> : null}
               </ul>
               <a href={`/intro/${slug}`} className="mt-5 h-11 inline-flex items-center justify-center rounded-xl border border-line font-semibold hover:bg-bg">Book an intro</a>

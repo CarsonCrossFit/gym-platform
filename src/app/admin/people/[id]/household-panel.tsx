@@ -38,7 +38,7 @@ export function HouseholdPanel({ person, household }: { person: Person; househol
               <li key={m.id} className="px-5 py-3 flex items-center gap-3">
                 <Avatar name={`${m.first_name} ${m.last_name}`} src={m.photo_url} />
                 <div className="flex-1 min-w-0">
-                  <Link href={`/admin/people/${m.id}?tab=household`} className="font-medium hover:text-brand">{m.first_name} {m.last_name}</Link>
+                  <Link href={`/admin/people/${m.id}?tab=household`} className="font-medium hover:text-brand-strong">{m.first_name} {m.last_name}</Link>
                   <p className="text-xs text-muted">{m.household_role === "child" ? "Child" : "Adult"}{age !== null ? ` · ${age}` : ""}{m.id === person.id ? " · this profile" : ""}</p>
                 </div>
                 {payer ? <Badge tone="brand"><CreditCard size={12} />Pays</Badge> : m.household_role === "adult" && (

@@ -23,14 +23,14 @@ export default async function StartPage() {
       <div className="w-full max-w-xl">
         {byAdmin ? (
           <>
-            <p className="text-sm font-semibold text-brand mb-2">Owner console</p>
+            <p className="text-sm font-semibold text-brand-strong mb-2">Owner console</p>
             <h1 className="text-3xl font-black tracking-tight">Add a gym</h1>
             <p className="text-muted mt-2 mb-6">Creates the gym and its owner&apos;s login on a {p.trial_days ?? 14}-day trial. No password needed: the owner signs in with an email link. {open ? "" : "Public sign-ups are closed, so only you can add gyms right now."} <Link href="/platform/gyms" className="underline">Back to gyms</Link></p>
             <StartForm byAdmin trialDays={p.trial_days ?? 14} plans={plans ?? []} />
           </>
         ) : open ? (
           <>
-            <p className="text-sm font-semibold text-brand mb-2">{p.trial_days ?? 14}-day free trial · no card needed</p>
+            <p className="text-sm font-semibold text-brand-strong mb-2">{p.trial_days ?? 14}-day free trial · no card needed</p>
             <h1 className="text-3xl font-black tracking-tight">Start your gym</h1>
             <p className="text-muted mt-2 mb-6">Memberships, class booking, check-in, workouts and leaderboards, billing and a member app, all in one place. You can change everything later.</p>
             <StartForm trialDays={p.trial_days ?? 14} plans={plans ?? []} />

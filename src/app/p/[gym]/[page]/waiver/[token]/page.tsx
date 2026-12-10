@@ -27,13 +27,13 @@ export default async function GuestWaiver({ params }: { params: Promise<{ gym: s
     <JoinShell name={d.name} brand={d.brand}>
       {g.signed ? (
         <div className="text-center py-8">
-          <CheckCircle2 size={56} className="mx-auto text-brand" />
+          <CheckCircle2 size={56} className="mx-auto text-brand-strong" />
           <h1 className="text-2xl font-bold tracking-tight mt-4">You&apos;re all set, {g.first_name}!</h1>
           <p className="text-muted mt-2">Your waiver is signed. See you at {g.event}.</p>
         </div>
       ) : (
         <>
-          <p className="text-sm text-brand font-semibold">{g.event}</p>
+          <p className="text-sm text-brand-strong font-semibold">{g.event}</p>
           <h1 className="text-2xl font-bold tracking-tight">{tmpl.title}</h1>
           <p className="text-muted mt-1">For <span className="font-semibold text-ink">{g.first_name} {g.last_name}</span>{minor ? ` (age ${age}). A parent or guardian signs on their behalf.` : ""}</p>
           <div className="mt-5 rounded-2xl border border-line bg-surface p-5 max-h-[45dvh] overflow-y-auto text-base leading-relaxed space-y-3">

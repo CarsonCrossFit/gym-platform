@@ -53,7 +53,7 @@ export function HeatMap({ cells }: { cells: { dow: number; hour: number; n: numb
   const get = (d: number, h: number) => cells.find((c) => c.dow === d && c.hour === h)?.n ?? 0;
   const cols = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
   return (
-    <div className="px-5 pb-4 overflow-x-auto">
+    <div className="px-5 pb-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Visits by day and hour">
       <div className="h-5 text-xs text-muted" aria-live="polite">
         {active ? <>{DAYS[active.dow - 1]} {hourLabel(active.hour)} · <span className="font-medium text-ink">{active.n} visit{active.n === 1 ? "" : "s"}</span></> : "Darker = busier. Hover a square for the count."}
       </div>

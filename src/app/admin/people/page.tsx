@@ -65,7 +65,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                         <Link href={`/admin/people/${p.id}`} className="flex items-center gap-3">
                           <Avatar name={`${p.first_name} ${p.last_name}`} src={p.photo_url} size={34} />
                           <span className="min-w-0">
-                            <span className="font-medium group-hover:text-brand flex items-center gap-2">
+                            <span className="font-medium group-hover:text-brand-strong flex items-center gap-2">
                               {p.preferred_name || p.first_name} {p.last_name}
                               {p.household_role === "child" && <Baby size={14} className="text-muted" aria-label="Child" />}
                             </span>

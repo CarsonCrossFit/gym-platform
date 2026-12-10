@@ -112,7 +112,7 @@ function ReportTable({ t, href }: { t: Table; href: string }) {
       <CardHeader title={t.title} subtitle={`${t.rows.length} row${t.rows.length === 1 ? "" : "s"}${t.rows.length > MAX_ROWS ? `, first ${MAX_ROWS} shown` : ""}`}
         action={<a href={href} className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-strong"><Download size={15} />CSV</a>} />
       {t.rows.length === 0 ? <p className="px-5 pb-5 text-sm text-muted">Nothing in this date range.</p> : (
-        <div className="overflow-x-auto pb-2">
+        <div className="overflow-x-auto pb-2" tabIndex={0} role="region" aria-label="Report table">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-muted border-y border-line">

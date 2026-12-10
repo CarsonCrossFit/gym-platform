@@ -10,7 +10,7 @@ export default async function SetupPage() {
   return (
     <div className="min-h-dvh grid place-items-center p-6 bg-[radial-gradient(ellipse_at_top,_var(--color-zinc-200),_transparent_60%)]">
       <div className="w-full max-w-lg">
-        <p className="text-sm font-semibold text-brand mb-2">Step 1 of 1</p>
+        <p className="text-sm font-semibold text-brand-strong mb-2">Step 1 of 1</p>
         <h1 className="text-3xl font-black tracking-tight">Set up your gym</h1>
         <p className="text-muted mt-2 mb-8">This creates your gym and your Owner account. You can change everything later in Settings.</p>
         <SetupForm />

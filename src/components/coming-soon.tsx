@@ -9,7 +9,7 @@ export function ComingSoon({ title, phase, items }: { title: string; phase: numb
         <div className="flex items-start gap-4">
           <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand-strong"><Construction size={22} /></div>
           <div>
-            <p className="text-xs font-semibold text-brand">Coming in Phase {phase}</p>
+            <p className="text-xs font-semibold text-brand-strong">Coming in Phase {phase}</p>
             <h2 className="text-lg font-bold mt-1">{title} is next on the build list</h2>
             <ul className="mt-3 space-y-1.5 text-sm text-muted list-disc pl-5">
               {items.map((i) => <li key={i}>{i}</li>)}

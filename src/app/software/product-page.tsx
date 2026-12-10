@@ -55,7 +55,7 @@ export async function ProductPage() {
 
       <main>
         <section className="max-w-6xl mx-auto px-4 pt-16 pb-12 sm:pt-24 text-center">
-          <p className="text-sm font-semibold text-brand">Built inside a working CrossFit gym</p>
+          <p className="text-sm font-semibold text-brand-strong">Built inside a working CrossFit gym</p>
           <h1 className="mt-3 text-4xl sm:text-6xl font-black tracking-tight max-w-3xl mx-auto">Run your whole gym from one app.</h1>
           <p className="mt-5 text-lg text-muted max-w-2xl mx-auto">Memberships, booking, check-in, workouts, leaderboards, leads, texting, store and payroll, in one place your staff can learn in an afternoon and your members actually like using.</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
@@ -71,7 +71,7 @@ export async function ProductPage() {
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f) => (
               <div key={f.title} className="rounded-3xl border border-line bg-surface p-6">
-                <f.icon className="text-brand" size={26} />
+                <f.icon className="text-brand-strong" size={26} />
                 <p className="font-bold text-lg mt-3">{f.title}</p>
                 <p className="text-muted mt-1.5 text-base leading-relaxed">{f.body}</p>
               </div>
@@ -104,9 +104,9 @@ export async function ProductPage() {
                 <p className="mt-4"><span className="text-4xl font-black">{money(pl.price_month_cents).replace(/\.00$/, "")}</span><span className="text-muted"> / month</span></p>
                 {pl.price_year_cents > 0 && <p className="text-sm text-muted mt-1">or {money(pl.price_year_cents).replace(/\.00$/, "")} a year</p>}
                 <ul className="mt-5 space-y-2 text-sm flex-1">
-                  <li className="flex gap-2"><Check size={16} className="text-brand shrink-0 mt-0.5" />{pl.member_limit ? `Up to ${pl.member_limit} active members` : "Unlimited members"}</li>
-                  <li className="flex gap-2"><Check size={16} className="text-brand shrink-0 mt-0.5" />Memberships, booking, check-in and the member app</li>
-                  {pl.features.filter((f) => !SOON.has(f)).map((f) => <li key={f} className="flex gap-2"><Check size={16} className="text-brand shrink-0 mt-0.5" />{featureLabel(f)}</li>)}
+                  <li className="flex gap-2"><Check size={16} className="text-brand-strong shrink-0 mt-0.5" />{pl.member_limit ? `Up to ${pl.member_limit} active members` : "Unlimited members"}</li>
+                  <li className="flex gap-2"><Check size={16} className="text-brand-strong shrink-0 mt-0.5" />Memberships, booking, check-in and the member app</li>
+                  {pl.features.filter((f) => !SOON.has(f)).map((f) => <li key={f} className="flex gap-2"><Check size={16} className="text-brand-strong shrink-0 mt-0.5" />{featureLabel(f)}</li>)}
                 </ul>
                 {cta && <a href={cta.href} className="mt-6 h-11 inline-flex items-center justify-center rounded-xl border border-line font-semibold hover:bg-bg">{p.signupsOpen ? "Start free trial" : "Ask for early access"}</a>}
               </div>
@@ -128,7 +128,7 @@ export async function ProductPage() {
 
         {cta && (
           <section className="max-w-6xl mx-auto px-4 pb-16 text-center">
-            <ShieldCheck className="mx-auto text-brand" size={30} />
+            <ShieldCheck className="mx-auto text-brand-strong" size={30} />
             <p className="text-2xl font-black mt-3">Try it with your own gym.</p>
             <a href={cta.href} className="mt-5 h-12 px-6 inline-flex items-center rounded-lg bg-ink text-white font-semibold">{cta.label}</a>
           </section>

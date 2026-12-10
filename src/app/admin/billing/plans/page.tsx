@@ -36,7 +36,7 @@ export default async function PlansPage() {
       ) : (
         <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {plans.map((p) => (
-            <Link key={p.id} href={`/admin/billing/plans/${p.id}`} className={`group rounded-2xl border border-line bg-surface p-5 transition ${p.is_active ? "" : "opacity-60"}`}>
+            <Link key={p.id} href={`/admin/billing/plans/${p.id}`} className={`group rounded-xl border border-line p-5 hover:border-line-strong ${p.is_active ? "bg-surface" : "bg-subtle border-dashed"}`}>
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="font-semibold">{p.name}</p>

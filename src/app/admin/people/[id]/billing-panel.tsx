@@ -46,7 +46,7 @@ export async function BillingPanel({ personId, isAdmin }: { personId: string; is
                   <PayStatus status={p.status} />
                   <span className="font-semibold tabular-nums w-20 text-right">{money(p.amount_cents)}</span>
                   <div className="flex gap-1.5">
-                    {p.receipt_url && <a href={p.receipt_url} target="_blank" className="text-sm font-medium text-brand underline-offset-2 hover:underline">Receipt</a>}
+                    {p.receipt_url && <a href={p.receipt_url} target="_blank" className="text-sm font-medium text-brand-strong underline-offset-2 hover:underline">Receipt</a>}
                     {isAdmin && ["succeeded", "partially_refunded"].includes(p.status) && <PaymentRowActions paymentId={p.id} maxCents={p.amount_cents - p.refunded_cents} />}
                   </div>
                 </li>

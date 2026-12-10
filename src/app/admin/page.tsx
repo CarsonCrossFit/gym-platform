@@ -127,7 +127,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <CardHeader
               title="Members to reach out to today"
               subtitle={`${(atRisk.data ?? []).length} slipping: ${red} red (10+ days or payment issue), ${(atRisk.data ?? []).length - red} yellow (7+ days)`}
-              action={<Link href="/admin/people?risk=yellow,red" className="text-sm font-medium text-brand">See all</Link>}
+              action={<Link href="/admin/people?risk=yellow,red" className="text-sm font-medium text-brand-strong">See all</Link>}
             />
             {(atRisk.data ?? []).length === 0 ? (
               <Empty title="Everyone is showing up" body="Nobody is yellow or red right now." />
@@ -163,7 +163,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </Link>
           <Card>
             <CardHeader title="Today's classes" subtitle={(todays ?? []).length ? `${(todays ?? []).reduce((a, s) => a + s.booked_count, 0)} booked · ${(todays ?? []).reduce((a, s) => a + s.attended_count, 0)} checked in` : undefined}
-              action={<Link href="/admin/schedule" className="text-sm font-medium text-brand">Schedule</Link>} />
+              action={<Link href="/admin/schedule" className="text-sm font-medium text-brand-strong">Schedule</Link>} />
             {(todays ?? []).length === 0 ? <p className="px-5 pb-5 text-sm text-muted">No classes today.</p> : (
               <ul className="px-3 pb-3 space-y-1">
                 {todays!.map((c) => {
@@ -196,7 +196,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {showSetup && (
         <Card className="p-5 overflow-hidden relative">
-          <div className="flex items-center gap-2 font-semibold"><PartyPopper size={18} className="text-brand" /> Get set up</div>
+          <div className="flex items-center gap-2 font-semibold"><PartyPopper size={18} className="text-brand-strong" /> Get set up</div>
           <p className="text-sm text-muted mt-0.5">{steps.filter((s) => s.done).length} of {steps.length} done</p>
           <div className="mt-3 grid sm:grid-cols-2 lg:grid-cols-4 gap-2" data-testid="setup-steps">
             {steps.map((s) => (

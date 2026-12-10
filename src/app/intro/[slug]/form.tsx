@@ -76,7 +76,7 @@ export function IntroForm({ slug, tz, days, interests, utm, refCode, source, emb
               {days.map((d) => (
                 <button type="button" key={d.ymd} onClick={() => { setDay(d.ymd); setSlot(null); }} aria-pressed={day === d.ymd}
                   className={cn("shrink-0 snap-start w-16 h-16 rounded-lg border flex flex-col items-center justify-center", day === d.ymd ? "border-brand bg-brand text-brand-fg" : "border-line bg-surface")}>
-                  <span className="text-xs font-medium opacity-80">{fmtYmd(d.ymd, { weekday: "short" })}</span>
+                  <span className="text-xs font-medium">{fmtYmd(d.ymd, { weekday: "short" })}</span>
                   <span className="text-lg font-semibold leading-tight">{fmtYmd(d.ymd, { day: "numeric" })}</span>
                 </button>
               ))}
