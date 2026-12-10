@@ -1,6 +1,6 @@
 "use client";
-import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { Fragment, useEffect, useRef, useState, useTransition } from "react";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Sheet } from "@/components/sheet";
 import { Button } from "@/components/ui";
@@ -9,17 +9,48 @@ import { spotsLabel, fmtTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { toast as showToast } from "@/components/toast";
 import { buzz } from "@/components/phone-helpers";
-import { Check, Clock, Loader2, CalendarPlus, AlertCircle, PartyPopper } from "lucide-react";
+import { Check, Clock, Loader2, CalendarPlus, AlertCircle, PartyPopper, Search, X } from "lucide-react";
 
 export type ClassItem = {
   id: string; name: string; starts_at: string; ends_at: string; color: string; coach: string; room: string | null; note: string | null;
   capacity: number; booked: number; waiting: number; cancelled: boolean; cancel_reason: string | null;
   booking: { id: string; status: string; position?: number | null } | null; lateAt: string;
   ages?: string | null; ageBlock?: string | null;
+  /** Set when the list spans several days (search results): a heading shows where the day changes. */
+  dayLabel?: string;
 };
 
-/** Member class list: one big button per class. Blocked bookings explain why and offer the one-tap fix. */
-export function ClassList({ items, personId, personName, tz }: { items: ClassItem[]; personId: string; personName: string | null; tz: string }) {
+/** "Find a class": searches name, coach, room and program across every day you can book. Updates as you type. */
+export function ClassSearch({ initial }: { initial: string }) {
+  const router = useRouter(), path = usePathname(), params = useSearchParams();
+  const [v, setV] = useState(initial);
+  const [pending, start] = useTransition();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    const t = setTimeout(() => {
+      const u = new URLSearchParams(params.toString());
+      if (v.trim()) u.set("q", v.trim()); else u.delete("q");
+      u.delete("all");
+      start(() => router.replace(`${path}?${u}`, { scroll: false }));
+    }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v]);
+  return (
+    <form role="search" onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }} className="relative">
+      <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+      <input type="search" inputMode="search" enterKeyHint="search" value={v} onChange={(e) => setV(e.target.value)} aria-label="Find a class"
+        placeholder="Find a class, coach or time" autoComplete="off" autoCorrect="off" spellCheck={false}
+        className="h-12 w-full rounded-xl border border-line bg-surface pl-10 pr-11 text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 [&::-webkit-search-cancel-button]:hidden" />
+      {pending ? <Loader2 size={18} className="absolute right-3.5 top-1/2 -translate-y-1/2 animate-spin text-muted" aria-hidden />
+        : v && <button type="button" onClick={() => setV("")} aria-label="Clear search" className="absolute right-1 top-1/2 -translate-y-1/2 grid h-11 w-11 place-items-center text-muted"><X size={18} /></button>}
+    </form>
+  );
+}
+
+/** Member class list: one compact row per class with its button on the right. Blocked bookings explain why and offer the one-tap fix. */
+export function ClassList({ items, personId, personName, tz, empty }: { items: ClassItem[]; personId: string; personName: string | null; tz: string; empty?: string | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<BookResult | null>(null);
@@ -68,49 +99,58 @@ export function ClassList({ items, personId, personName, tz }: { items: ClassIte
     });
   };
 
-  if (items.length === 0) return <div className="rounded-2xl border border-dashed border-line p-8 text-center text-sm text-muted">No more classes this day. Try another day above.</div>;
+  if (items.length === 0) return empty === null ? null : <div className="rounded-2xl border border-dashed border-line p-8 text-center text-sm text-muted">{empty ?? "No more classes this day. Try another day above."}</div>;
 
   return (
     <div className="space-y-2.5">
       {toast && <div role="status" className="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-900 flex gap-2"><PartyPopper size={18} className="shrink-0" />{toast}</div>}
-      {items.map((c) => {
+      {items.map((c, i) => {
         const full = c.booked >= c.capacity;
         const st = c.booking?.status;
+        const mine = st === "booked" || st === "attended";
+        const head = c.dayLabel && c.dayLabel !== items[i - 1]?.dayLabel;
         return (
-          <div key={c.id} className={cn("rounded-2xl border bg-surface p-4", st === "booked" || st === "attended" ? "border-emerald-300" : "border-line", c.cancelled && "opacity-60")}
+          <Fragment key={c.id}>
+          {head && <h2 className="pt-2 text-sm font-semibold text-muted">{c.dayLabel}</h2>}
+          <div data-class className={cn("rounded-2xl border bg-surface px-4 py-3", mine ? "border-emerald-300" : "border-line", c.cancelled && "opacity-60")}
             style={{ boxShadow: `inset 4px 0 0 ${c.color}` }}>
-            <div className="flex items-start gap-3">
+            <div className="flex items-center gap-3">
               <div className="flex-1 min-w-0">
-                <p className="text-lg font-bold tabular-nums leading-tight">{fmtTime(c.starts_at, tz)}</p>
-                <p className={cn("font-semibold", c.cancelled && "line-through")}>{c.name}{c.ages && <span className="ml-2 align-middle text-xs font-semibold rounded-full bg-violet-50 text-violet-700 px-2 py-0.5">{c.ages}</span>}</p>
-                <p className="text-sm text-muted truncate">{[c.coach, c.room].filter(Boolean).join(" · ") || " "}</p>
-                {c.note && <p className="text-sm mt-1">{c.note}</p>}
+                <p className="flex items-baseline gap-2">
+                  <span className="text-lg font-bold tabular-nums leading-tight">{fmtTime(c.starts_at, tz)}</span>
+                  {c.cancelled ? <span className="text-sm font-medium text-red-700">Cancelled</span>
+                    : <span className={cn("text-xs font-medium", full ? "text-amber-800" : c.capacity - c.booked <= 3 ? "text-orange-700" : "text-muted")}>{spotsLabel(c.capacity, c.booked, c.waiting)}</span>}
+                </p>
+                <p className={cn("font-semibold leading-snug", c.cancelled && "line-through")}>{c.name}{c.ages && <span className="ml-2 align-middle text-xs font-semibold rounded-full bg-violet-50 text-violet-700 px-2 py-0.5">{c.ages}</span>}</p>
+                <p className="text-sm text-muted truncate">{[c.coach, c.room].filter(Boolean).join(" · ") || " "}</p>
               </div>
-              <div className="text-right shrink-0">
-                {c.cancelled ? <p className="text-sm font-medium text-red-700">Cancelled</p>
-                  : <p className={cn("text-xs font-medium", full ? "text-amber-800" : c.capacity - c.booked <= 3 ? "text-orange-700" : "text-muted")}>{spotsLabel(c.capacity, c.booked, c.waiting)}</p>}
-              </div>
+              {/* One clear action on the right: Book / Join waitlist. Booked and waitlisted classes get their own row below. */}
+              {!c.cancelled && !mine && st !== "waitlisted" && !c.ageBlock && (
+                <Button size="lg" variant={full ? "outline" : "primary"} className={cn("shrink-0", personName || full ? "max-w-[46%] whitespace-normal leading-tight text-sm" : "w-24")} disabled={busy === c.id} onClick={() => book(c)}>
+                  {busy === c.id && <Loader2 size={18} className="animate-spin" />}
+                  {full ? "Join waitlist" : personName ? `Book for ${personName}` : "Book"}
+                </Button>
+              )}
             </div>
+            {c.note && <p className="text-sm mt-1">{c.note}</p>}
             {c.cancelled ? c.cancel_reason && <p className="text-sm text-muted mt-2">{c.cancel_reason}</p> : (
-              <div className="mt-3 flex gap-2">
-                {st === "booked" || st === "attended" ? <>
-                  <div className="flex-1 h-12 rounded-xl bg-emerald-50 text-emerald-800 font-semibold flex items-center justify-center gap-2"><Check size={18} />{st === "attended" ? "Checked in" : "Booked"}</div>
-                  {st === "booked" && <Button variant="outline" size="lg" disabled={busy === c.id} onClick={() => (new Date() > new Date(c.lateAt) ? setConfirm(c) : cancel(c))}>Cancel</Button>}
-                  <a href={`/api/ics/booking/${c.booking!.id}`} className="h-12 w-12 shrink-0 rounded-lg border border-line grid place-items-center" aria-label="Add to calendar"><CalendarPlus size={18} /></a>
-                </> : st === "waitlisted" ? <>
-                  <div className="flex-1 h-12 rounded-xl bg-amber-50 text-amber-900 font-semibold flex items-center justify-center gap-2"><Clock size={18} />#{c.booking!.position ?? "?"} on waitlist</div>
-                  <Button variant="outline" size="lg" disabled={busy === c.id} onClick={() => cancel(c)}>Leave</Button>
-                </> : c.ageBlock ? (
-                  <div className="flex-1 min-h-12 rounded-xl bg-bg text-muted text-sm font-medium flex items-center justify-center text-center px-3" data-age-block>{c.ageBlock}</div>
-                ) : (
-                  <Button size="lg" variant={full ? "outline" : "primary"} className="flex-1" disabled={busy === c.id} onClick={() => book(c)}>
-                    {busy === c.id && <Loader2 size={18} className="animate-spin" />}
-                    {full ? "Join waitlist" : personName ? `Book for ${personName}` : "Book"}
-                  </Button>
-                )}
-              </div>
+              mine ? (
+                <div className="mt-2.5 flex gap-2">
+                  <div className="flex-1 h-11 rounded-xl bg-emerald-50 text-emerald-800 font-semibold flex items-center justify-center gap-2"><Check size={18} />{st === "attended" ? "Checked in" : "Booked"}</div>
+                  {st === "booked" && <Button variant="outline" disabled={busy === c.id} className="h-11" onClick={() => (new Date() > new Date(c.lateAt) ? setConfirm(c) : cancel(c))}>Cancel</Button>}
+                  <a href={`/api/ics/booking/${c.booking!.id}`} className="h-11 w-11 shrink-0 rounded-lg border border-line grid place-items-center" aria-label="Add to calendar"><CalendarPlus size={18} /></a>
+                </div>
+              ) : st === "waitlisted" ? (
+                <div className="mt-2.5 flex gap-2">
+                  <div className="flex-1 h-11 rounded-xl bg-amber-50 text-amber-900 font-semibold flex items-center justify-center gap-2"><Clock size={18} />#{c.booking!.position ?? "?"} on waitlist</div>
+                  <Button variant="outline" disabled={busy === c.id} className="h-11" onClick={() => cancel(c)}>Leave</Button>
+                </div>
+              ) : c.ageBlock ? (
+                <p className="mt-2 rounded-xl bg-bg text-muted text-sm font-medium px-3 py-2 text-center" data-age-block>{c.ageBlock}</p>
+              ) : null
             )}
           </div>
+          </Fragment>
         );
       })}
 

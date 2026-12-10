@@ -3,6 +3,7 @@ import { supabaseAdmin } from "./supabase/server";
 import { sendSms, twilioReady } from "./sms";
 import { sendEmail } from "./email";
 import { sendPush } from "./push";
+import { gymBaseUrl } from "@/lib/domains";
 import { siteUrl } from "./site";
 import { deliverPending } from "./notify";
 import { deliverQueued } from "./messaging";
@@ -28,8 +29,8 @@ async function gymInfo(admin: Admin, gymId: string, cache: Map<string, GymInfo>)
   return info;
 }
 
-export function introLink(slug: string, ref?: string | null) {
-  return `${siteUrl()}/intro/${slug}${ref ? `?ref=${encodeURIComponent(ref)}` : ""}`;
+export function introLink(slug: string, ref?: string | null, base = siteUrl()) {
+  return `${base}/intro/${slug}${ref ? `?ref=${encodeURIComponent(ref)}` : ""}`;
 }
 
 /** First name of a login (lead owner) for {staff_name}. */
@@ -79,7 +80,7 @@ export async function deliverScheduled(gymId?: string) {
     const vars = {
       first_name: p.preferred_name || p.first_name, staff_name: staff, gym_name: g.name, gym_address: g.address, gym_phone: g.phone,
       intro_day: appt ? fmtDay(appt.starts_at, g.tz) : "", intro_time: appt ? fmtTime(appt.starts_at, g.tz) : "",
-      book_link: introLink(g.slug),
+      book_link: introLink(g.slug, null, await gymBaseUrl(m.gym_id, g.slug)),
     };
     for (const t of tpls ?? []) {
       const body = renderTemplate(t.body, vars);

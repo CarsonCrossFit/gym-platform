@@ -4,7 +4,7 @@ import { requireContext, ADMIN } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Notice } from "@/components/ui";
 import { PlanForm } from "../plan-form";
-import { siteUrl } from "@/lib/site";
+import { gymBaseUrl } from "@/lib/domains";
 import { SetCrumb } from "@/components/breadcrumbs";
 
 export const metadata = { title: "Edit plan" };
@@ -15,7 +15,7 @@ export default async function EditPlan({ params, searchParams }: { params: Promi
   const supabase = await supabaseServer();
   const { data: plan } = await supabase.from("plans").select("*").eq("id", id).eq("gym_id", ctx.gymId).single();
   if (!plan) notFound();
-  const joinUrl = `${siteUrl()}/join/${ctx.gymSlug}/${plan.id}`;
+  const joinUrl = `${await gymBaseUrl(ctx.gymId, ctx.gymSlug)}/join/${ctx.gymSlug}/${plan.id}`;
   return (
     <div className="space-y-4">
       <SetCrumb id={id} label={plan.name} />

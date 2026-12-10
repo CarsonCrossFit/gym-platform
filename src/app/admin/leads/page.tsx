@@ -6,6 +6,7 @@ import { PageHeader, Card, CardHeader, Tabs, Badge, Empty, Input, Select, Button
 import { StatCard, type SparkPoint } from "@/components/stat-card";
 import { getStages, getDeskStaff, boardLeads, listLeads, daysSince } from "@/lib/leads";
 import { localDate } from "@/lib/time";
+import { gymBaseUrl } from "@/lib/domains";
 import { siteUrl } from "@/lib/site";
 import { leadKey } from "@/lib/lead-key";
 import { LEAD_SOURCES, STAGE_TONE } from "@/lib/crm-text";
@@ -37,7 +38,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const showRate = sum("intros") ? Math.round((sum("showed") / sum("intros")) * 100) : null;
   const spark = (k: keyof Wk, fmt = (n: number) => String(n)): SparkPoint[] => w.map((x) => ({ label: wk(x.start), value: Number(x[k]), display: fmt(Number(x[k])) }));
   const rateSpark: SparkPoint[] = w.map((x) => ({ label: wk(x.start), value: x.intros ? Math.round((x.showed / x.intros) * 100) : 0, display: x.intros ? `${Math.round((x.showed / x.intros) * 100)}% of ${x.intros}` : "No intros" }));
-  const link = `${siteUrl()}/intro/${ctx.gymSlug}`;
+  const link = `${await gymBaseUrl(ctx.gymId, ctx.gymSlug)}/intro/${ctx.gymSlug}`;
 
   return (
     <div>

@@ -196,3 +196,27 @@ export async function deleteGymForGood(gym: string, typed: string): Promise<R> {
   revalidatePath("/platform", "layout");
   redirect(`/platform/gyms?deleted=${encodeURIComponent(g.name)}&people=${r.people}`);
 }
+
+/** A customer gym's owner lost their phone: clear their two-step sign-in (after you've checked it's really them). Logged. */
+export async function resetOwnerTwoStep(gym: string, userId: string): Promise<R> {
+  const { user, admin } = await requirePlatform();
+  const { data: gu } = await admin.from("gym_users").select("role, email").eq("gym_id", gym).eq("user_id", userId).maybeSingle();
+  if (!gu || !["owner", "manager"].includes(gu.role)) return { error: "That login isn't an owner or manager of this gym." };
+  const { data } = await admin.auth.admin.mfa.listFactors({ userId });
+  const list = data?.factors ?? [];
+  for (const f of list) await admin.auth.admin.mfa.deleteFactor({ id: f.id, userId });
+  await audit(admin, user, gym, "two_step_reset", { email: gu.email, removed: list.filter((f) => f.status === "verified").length });
+  done(gym);
+  return { ok: `Reset. ${gu.email ?? "They"} can sign in with just their password now, then set it up again.` };
+}
+
+/** Without the Vercel connection: after adding a gym's domain in Vercel by hand, mark it connected here (or back to waiting). */
+export async function setDomainStatus(gym: string, id: string, status: "active" | "pending"): Promise<R> {
+  const { user, admin } = await requirePlatform();
+  const { data: row } = await admin.from("gym_domains").select("domain").eq("id", id).eq("gym_id", gym).maybeSingle();
+  if (!row) return { error: "Not found." };
+  await admin.from("gym_domains").update({ status, last_error: status === "active" ? null : "Waiting for the software team to connect it on their side.", verified_at: status === "active" ? new Date().toISOString() : null, hosting_added: status === "active" }).eq("id", id);
+  await audit(admin, user, gym, status === "active" ? "domain_connected" : "domain_unmarked", { domain: row.domain });
+  done(gym);
+  return { ok: status === "active" ? `${row.domain} marked connected.` : `${row.domain} set back to waiting.` };
+}

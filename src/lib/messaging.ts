@@ -4,6 +4,7 @@ import { supabaseAdmin } from "./supabase/server";
 import { twilioSend } from "./sms";
 import { resendSend } from "./email";
 import { sendPush } from "./push";
+import { gymBaseUrl } from "@/lib/domains";
 import { siteUrl } from "./site";
 import { renderTemplate, emailHtml } from "./crm-text";
 import { fmtDay, fmtTime } from "./time";
@@ -37,11 +38,13 @@ const PERSON_COLS = "id, gym_id, first_name, last_name, preferred_name, email, p
 /** Merge-field values for one person. Lookups that cost a query only run when the text uses them. */
 export async function mergeVars(admin: Admin, p: Person, gym: Gym, text: string, extra: Record<string, unknown> = {}, staffUserId?: string | null) {
   const uses = (k: string) => text.includes(`{${k}}`);
+  // links point at the gym's own web address when it has one
+  const base = /\{(book_intro_link|book_link|app_link|referral_link|google_review_link)\}/.test(text) ? await gymBaseUrl(gym.id, gym.slug) : siteUrl();
   const v: Record<string, string> = {
     first_name: p.preferred_name || p.first_name, last_name: p.last_name, gym_name: gym.name, gym_phone: gym.phone, gym_address: gym.address,
-    book_intro_link: `${siteUrl()}/intro/${gym.slug}`, book_link: `${siteUrl()}/intro/${gym.slug}`, app_link: `${siteUrl()}/app`,
-    referral_link: `${siteUrl()}/intro/${gym.slug}${p.referral_code ? `?ref=${p.referral_code}` : ""}`,
-    google_review_link: gym.review || `${siteUrl()}/app`,
+    book_intro_link: `${base}/intro/${gym.slug}`, book_link: `${base}/intro/${gym.slug}`, app_link: `${base}/app`,
+    referral_link: `${base}/intro/${gym.slug}${p.referral_code ? `?ref=${p.referral_code}` : ""}`,
+    google_review_link: gym.review || `${base}/app`,
     milestone: String(extra.milestone ?? ""), years: String(extra.years ?? ""), pack_left: String(extra.left ?? ""),
   };
   if (uses("staff_name")) {

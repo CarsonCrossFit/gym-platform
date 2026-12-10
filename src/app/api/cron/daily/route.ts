@@ -1,3 +1,4 @@
+import { hostingConnected, refreshDomain } from "@/lib/domains";
 import { NextResponse } from "next/server";
 import { runDailyBilling, chargeStoreTabs } from "@/lib/billing";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -46,5 +47,15 @@ async function daily() {
   const health = await weeklyHealth();
   // Gyms paying for the software: trial reminders, ended trials, bills unpaid past the grace period.
   const software = await softwareDaily().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
-  return { billing, crm, notified, tabs, storeTabs, xero, switching, health, software };
+  // Gyms' own domains that aren't connected yet: check again (connected ones stay as they are).
+  const domains = await recheckDomains().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+  return { billing, crm, notified, tabs, storeTabs, xero, switching, health, software, domains };
+}
+
+async function recheckDomains() {
+  if (!hostingConnected()) return { skipped: "hosting not connected" };
+  const { data } = await supabaseAdmin().from("gym_domains").select("id").neq("status", "active").gte("created_at", new Date(Date.now() - 30 * 86400000).toISOString());
+  let active = 0;
+  for (const d of data ?? []) if ((await refreshDomain(d.id)) === "active") active++;
+  return { checked: data?.length ?? 0, active };
 }

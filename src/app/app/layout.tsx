@@ -14,7 +14,7 @@ export default async function MemberLayout({ children }: { children: React.React
     { href: "/app", label: "Home", icon: "home" },
     { href: "/app/schedule", label: "Schedule", icon: "calendar" },
     { href: "/app/workout", label: "Workout", icon: "lift" },
-    { href: "/app/store", label: "Store", icon: "store" },
+    { href: "/app/lifts", label: "PRs", icon: "trophy" },
     { href: "/app/account", label: "Me", icon: "user" },
   ];
   return (

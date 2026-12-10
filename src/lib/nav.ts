@@ -32,6 +32,7 @@ export const SETTINGS_GROUPS: { title: string; items: { href: string; label: str
     { href: "/admin/settings/rules", label: "Booking & billing rules", words: "cancel window late fee" },
     { href: "/admin/settings/waivers", label: "Waiver", words: "liability sign" },
     { href: "/admin/settings/website", label: "Website & widgets", words: "embed schedule widget" },
+    { href: "/admin/settings/domain", label: "Web address", words: "domain subdomain url dns custom" },
   ] },
   { title: "Connections", items: [
     { href: "/admin/settings/connections", label: "Stripe, texting & email", words: "twilio stripe resend connections" },

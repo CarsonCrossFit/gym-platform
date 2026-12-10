@@ -7,7 +7,7 @@ import { fmtDate } from "@/lib/utils";
 import { FileSignature, CalendarPlus, CalendarDays, Dumbbell, Flame, ChevronRight, Sparkles, QrCode, Bell, Gift, ShoppingBag, Cake, PartyPopper, Salad } from "lucide-react";
 import { Avatar } from "@/components/ui";
 import { localDate } from "@/lib/time";
-import { sectionLabel, workoutPrograms, type Section } from "@/lib/workouts";
+import { sectionLabel, formatLine, workoutPrograms, type Section } from "@/lib/workouts";
 import { tzOf } from "@/lib/schedule";
 import { fmtDay, fmtTime } from "@/lib/time";
 import { DismissNotes } from "./dismiss-notes";
@@ -44,7 +44,8 @@ export default async function MemberHome() {
     return { c, mine, rank: mine ? rows.filter((r) => r.points > mine.points).length + 1 : 0 };
   }));
   const wod = (todays ?? []).sort((a, b) => wPrograms.indexOf(a.program_key) - wPrograms.indexOf(b.program_key))[0];
-  const wodPart = wod ? ((wod.sections as Section[]).find((x) => x.kind === "wod") ?? (wod.sections as Section[])[0]) : null;
+  // every part that has something written in it, warm-up to cool-down, up to 4
+  const parts = wod ? (wod.sections as Section[]).filter((x) => x.body?.trim()).slice(0, 4) : [];
   const shouts = ((shout ?? []) as { kind: string; name: string; photo: string | null; text: string }[]).slice(0, 5);
   const storeOn = ctx.settings.rules.store_app_enabled !== false;
   const nutrition = ctx.settings.programs.find((p) => p.key === "nutrition");
@@ -153,13 +154,27 @@ export default async function MemberHome() {
         <ChevronRight aria-hidden />
       </Link>
 
-      <Link href="/app/workout" className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3" data-tour="workout">
-        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-ink text-white"><Dumbbell size={20} aria-hidden /></div>
-        <div className="flex-1 min-w-0">
-          <p className="font-semibold">Today&apos;s workout{wod?.benchmark ? ` · ${wod.benchmark}` : ""}</p>
-          <p className="text-sm text-muted truncate">{wodPart ? `${sectionLabel(wodPart)}: ${wodPart.body.split("\n").slice(0, 2).join(" · ")}` : "Not posted yet. Log scores and see your PRs here."}</p>
+      {/* Today's workout, readable right here: every part with its first lines. Tap for the full workout, scores and leaderboard. */}
+      <Link href="/app/workout" className="block rounded-xl border border-line bg-surface p-3" data-tour="workout" data-testid="home-workout">
+        <div className="flex items-center gap-3">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-ink text-white"><Dumbbell size={20} aria-hidden /></div>
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold">Today&apos;s workout{wod?.benchmark ? ` · ${wod.benchmark}` : ""}</p>
+            <p className="text-sm text-muted truncate">{wod ? (wod.title || "Tap to log your score") : "Not posted yet. Log scores and see your PRs here."}</p>
+          </div>
+          <ChevronRight className="text-muted" aria-hidden />
         </div>
-        <ChevronRight className="text-muted" aria-hidden />
+        {parts.length > 0 && (
+          <div className="mt-2.5 space-y-2 border-t border-line pt-2.5">
+            {parts.map((x, i) => (
+              <div key={i} className="text-sm">
+                <p className="text-xs font-semibold text-brand-strong">{sectionLabel(x)}{formatLine(x) ? ` · ${formatLine(x)}` : ""}</p>
+                <p className="whitespace-pre-line line-clamp-3">{x.body.trim()}</p>
+              </div>
+            ))}
+            <p className="text-sm font-medium text-brand-strong">Log my score</p>
+          </div>
+        )}
       </Link>
 
       {chals.length > 0 && (

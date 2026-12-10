@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabaseServer, supabaseAdmin } from "@/lib/supabase/server";
 import { Card, CardHeader, Badge, PageHeader } from "@/components/ui";
 import { PhoneFold } from "@/components/phone-fold";
 import { SetCrumb } from "@/components/breadcrumbs";
@@ -7,7 +7,8 @@ import { money, relDays, fmtDate, fmtDateTime, cn } from "@/lib/utils";
 import { gymHealth, type PlatformGym } from "@/lib/platform-health";
 import { FEATURES, STATUS_LABEL } from "@/lib/plan";
 import { CheckCircle2, Circle } from "lucide-react";
-import { PlanStatus, FlagRow, NoteBox, SupportButton, DeleteGym } from "./client";
+import { PlanStatus, FlagRow, NoteBox, SupportButton, DeleteGym, OwnerTwoStepReset, DomainMark } from "./client";
+import { gymSubdomain, hostingConnected } from "@/lib/domains";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,14 @@ export default async function PlatformGym({ params }: { params: Promise<{ id: st
   const g = ((all ?? []) as PlatformGym[]).find((x) => x.id === id);
   if (!g) notFound();
   const h = gymHealth(g);
+  // owners and managers, and whether they use two-step sign-in (for lost-phone resets)
+  const adminDb = supabaseAdmin();
+  const [{ data: leads }, { data: ts }, { data: doms }] = await Promise.all([
+    adminDb.from("gym_users").select("user_id, email, role").eq("gym_id", id).in("role", ["owner", "manager"]).not("user_id", "is", null),
+    supabase.rpc("gym_two_step", { p_gym: id }),
+    adminDb.from("gym_domains").select("id, domain, status").eq("gym_id", id).order("created_at"),
+  ]);
+  const phonesOf = new Map(((ts ?? []) as { user_id: string; factors: number }[]).map((r) => [r.user_id, r.factors]));
   const plan = (plans ?? []).find((p) => p.key === g.plan_key);
   const items = (setup ?? []) as { key: string; label: string; done: boolean }[];
 
@@ -61,12 +70,40 @@ export default async function PlatformGym({ params }: { params: Promise<{ id: st
           <Card className="p-5 space-y-3">
             <h3 className="font-semibold">Support</h3>
             <SupportButton gym={id} open={g.support_open} own={!!mine} />
+            {(leads ?? []).length > 0 && (
+              <div className="border-t border-line pt-3" data-testid="owner-two-step">
+                <p className="text-sm font-medium">Two-step sign-in</p>
+                <ul className="mt-1 space-y-2">
+                  {(leads ?? []).map((l) => {
+                    const n = phonesOf.get(l.user_id) ?? 0;
+                    return (
+                      <li key={l.user_id} className="flex flex-wrap items-center gap-2 text-sm">
+                        <span className="flex-1 min-w-0 truncate">{l.email ?? "Login"} <span className="text-muted">({l.role}) · {n ? "on" : "off"}</span></span>
+                        {n > 0 && l.user_id !== user?.id && <OwnerTwoStepReset gym={id} userId={l.user_id} email={l.email ?? "this person"} />}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
           </Card>
           <PhoneFold header title="Getting started" subtitle={`${g.setup_done} of ${g.setup_total} done`}>
             <ul className="px-5 pb-4 space-y-1.5" data-testid="gym-setup">
               {items.map((i) => <li key={i.key} className="flex gap-2 text-sm">{i.done ? <CheckCircle2 size={18} className="text-emerald-600 shrink-0" /> : <Circle size={18} className="text-muted shrink-0" />}<span className={i.done ? "text-muted" : ""}>{i.label}</span></li>)}
             </ul>
           </PhoneFold>
+          <Card className="p-5 space-y-2" data-testid="gym-web-address">
+            <h3 className="font-semibold">Web address</h3>
+            <p className="text-sm">{gymSubdomain(g.slug) ?? <span className="text-muted">Set APP_DOMAIN to give every gym its own address.</span>}</p>
+            {(doms ?? []).map((d) => (
+              <div key={d.id} className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="flex-1 min-w-0 break-all">{d.domain}</span>
+                <Badge tone={d.status === "active" ? "green" : d.status === "failed" ? "red" : "yellow"}>{d.status === "active" ? "Connected" : d.status === "failed" ? "Problem" : "Waiting"}</Badge>
+                {!hostingConnected() && <DomainMark gym={id} id={d.id} active={d.status === "active"} />}
+              </div>
+            ))}
+            {!hostingConnected() && (doms ?? []).some((d) => d.status !== "active") && <p className="text-xs text-muted">Add the domain in Vercel (Project &gt; Settings &gt; Domains), then press Mark connected. Or set VERCEL_TOKEN and VERCEL_PROJECT_ID so this happens by itself.</p>}
+          </Card>
           <Card className="p-5 space-y-2"><h3 className="font-semibold">Note</h3><NoteBox gym={id} note={g.note ?? ""} /></Card>
           {!bill?.uses_platform_stripe && g.status !== "comped" && (
             <Card className="p-5 space-y-2" data-testid="console-data">

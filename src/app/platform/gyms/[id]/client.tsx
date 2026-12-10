@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button, Select, Textarea } from "@/components/ui";
 import { Result } from "@/components/form-bits";
-import { setGymPlan, setGymStatus, extendTrial, setGymFlag, saveGymNote, openSupport, deleteGymForGood } from "@/lib/platform-actions";
+import { setGymPlan, setGymStatus, extendTrial, setGymFlag, saveGymNote, openSupport, deleteGymForGood, resetOwnerTwoStep, setDomainStatus } from "@/lib/platform-actions";
+import { ask } from "@/components/confirm";
+import { toast } from "@/components/toast";
 import { STATUS_LABEL } from "@/lib/plan";
 
 type R = { ok?: string; error?: string; url?: string } | null;
@@ -107,5 +109,27 @@ export function DeleteGym({ gym, name }: { gym: string; name: string }) {
       </Button>
       <Result state={state} />
     </div>
+  );
+}
+
+/** Lost phone: clear a customer owner's two-step sign-in, after checking it's really them. */
+export function OwnerTwoStepReset({ gym, userId, email }: { gym: string; userId: string; email: string }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  return (
+    <Button variant="outline" size="sm" disabled={pending} onClick={async () => {
+      if (!(await ask({ title: `Reset two-step sign-in for ${email}?`, body: "Only after you've confirmed it's really them (call the gym's phone number on file). It's logged.", confirm: "Reset", danger: true }))) return;
+      start(async () => { const r = await resetOwnerTwoStep(gym, userId); toast(r?.error ?? r?.ok ?? "", { tone: r?.error ? "error" : "ok" }); router.refresh(); });
+    }}>Reset</Button>
+  );
+}
+
+export function DomainMark({ gym, id, active }: { gym: string; id: string; active: boolean }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  return (
+    <Button variant="outline" size="sm" disabled={pending} onClick={() => start(async () => { const r = await setDomainStatus(gym, id, active ? "pending" : "active"); toast(r?.error ?? r?.ok ?? "", { tone: r?.error ? "error" : "ok" }); router.refresh(); })}>
+      {active ? "Mark waiting" : "Mark connected"}
+    </Button>
   );
 }

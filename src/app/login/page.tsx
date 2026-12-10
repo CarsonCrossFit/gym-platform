@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { getPublicBrand } from "@/lib/brand";
 import { ThemeStyle, Logo } from "@/components/theme";
 import { LoginForm } from "./login-form";
@@ -5,7 +6,8 @@ import { LoginForm } from "./login-form";
 export const metadata = { title: "Sign in" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
-  const [brand, sp] = await Promise.all([getPublicBrand(), searchParams]);
+  const hostSlug = (await headers()).get("x-gym-slug") ?? undefined;
+  const [brand, sp] = await Promise.all([getPublicBrand(hostSlug), searchParams]);
   const name = brand?.name ?? "Your gym";
   return (
     <div className="min-h-dvh grid lg:grid-cols-2">

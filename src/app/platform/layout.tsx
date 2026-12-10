@@ -20,6 +20,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
     redirect(ctx ? homeFor(ctx.role) : "/login");
   }
   const supportGym = (await cookies()).get("support_gym")?.value;
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   return (
     <div className="min-h-dvh">
       <header className="bg-[#111114] text-white pt-safe">
@@ -37,6 +38,12 @@ export default async function PlatformLayout({ children }: { children: React.Rea
               <span className="flex-1">You still have a support view open.</span>
               <button className="rounded-lg bg-amber-900 px-3 h-8 text-xs font-semibold text-white">Close it</button>
             </form>
+          )}
+          {aal?.nextLevel !== "aal2" && (
+            <Link href="/account/security" data-testid="two-step-nudge" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-950 px-4 py-2.5 text-sm">
+              <span className="flex-1">You can see every customer gym from here. Turn on two-step sign-in so a stolen password isn&apos;t enough to get in.</span>
+              <span className="font-semibold underline underline-offset-2">Turn it on</span>
+            </Link>
           )}
           <Breadcrumbs className="mb-3" />
           {children}

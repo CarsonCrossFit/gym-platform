@@ -9,6 +9,7 @@ import { money } from "@/lib/utils";
 import { localDate, fmtYmd, addDays } from "@/lib/time";
 import { WORK_LABEL, UNIT_LABEL, hoursLabel, type PaySummary } from "@/lib/payroll";
 import { ProfileForm, CertForm, RateForm, RemoveButton, RemoveEntry } from "../pay-client";
+import { ResetTwoStepButton } from "@/components/reset-two-step";
 
 export const metadata = { title: "Staff profile" };
 
@@ -22,7 +23,7 @@ export default async function StaffProfile({ params }: { params: Promise<{ perso
   if (!person) notFound();
   const [prof, login, certs, rates, entries, pay] = await Promise.all([
     supabase.from("staff_profiles").select("*").eq("person_id", personId).maybeSingle(),
-    supabase.from("gym_users").select("role, email").eq("person_id", personId).maybeSingle(),
+    supabase.from("gym_users").select("role, email, user_id").eq("person_id", personId).maybeSingle(),
     supabase.from("certifications").select("id, name, issued_on, expires_on").eq("person_id", personId).order("expires_on", { nullsFirst: false }),
     supabase.from("pay_rates").select("id, work_type, unit, rate_cents, effective_from").eq("person_id", personId).order("work_type").order("effective_from", { ascending: false }),
     supabase.from("time_entries").select("id, work_type, source, work_date, minutes, status, note").eq("person_id", personId).gte("work_date", addDays(today, -30)).order("work_date", { ascending: false }).limit(60),
@@ -31,6 +32,9 @@ export default async function StaffProfile({ params }: { params: Promise<{ perso
   const name = `${person.first_name} ${person.last_name}`.trim();
   const p = prof.data ?? { title: null, employment: "w2", payroll_id: null, is_active: true, availability: {} };
   const summary = pay.data as PaySummary | null;
+  const uid = login.data?.user_id as string | null | undefined;
+  const { data: ts } = uid ? await supabase.rpc("gym_two_step", { p_gym: ctx.gymId }) : { data: null };
+  const phones = ((ts ?? []) as { user_id: string; factors: number }[]).find((r) => r.user_id === uid)?.factors ?? 0;
   const seesPay = !!summary?.sees_all;
   const mine = summary?.staff.find((s) => s.person_id === personId);
   // a rate is "current" if it's the newest one that has started for that work type
@@ -44,6 +48,12 @@ export default async function StaffProfile({ params }: { params: Promise<{ perso
         subtitle={[login.data ? login.data.role.replace("_", " ") : "No login yet", person.email].filter(Boolean).join(" · ")}
         actions={<Link href={`/admin/people/${personId}`} className="text-sm font-medium text-brand-strong">Open their member profile</Link>} />
 
+      {uid && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3" data-testid="staff-two-step">
+          <span className="flex-1 text-sm"><span className="font-medium">Two-step sign-in:</span> {phones ? `On (${phones} phone${phones === 1 ? "" : "s"})` : "Off"}</span>
+          {phones > 0 && uid !== ctx.userId && <ResetTwoStepButton userId={uid} name={person.first_name} />}
+        </div>
+      )}
       <PhoneFold header title="Profile & availability"><ProfileForm personId={personId} p={{ title: p.title, employment: p.employment, payroll_id: p.payroll_id, is_active: p.is_active, availability: (p.availability ?? {}) as Record<string, string> }} /></PhoneFold>
 
       <PhoneFold header title="Certifications" subtitle="They get a reminder 30 days before one expires and again when it does; so do you.">

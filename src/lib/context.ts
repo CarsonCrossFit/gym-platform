@@ -29,6 +29,12 @@ export const getContext = cache(async (): Promise<GymContext | null> => {
   const supabase = await supabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
+  const path = (await headers()).get("x-path") ?? "/";
+  // Two-step sign-in: someone who turned it on must enter the code from their phone app before anything else.
+  // (factors come from the fresh user record, so a reset by the owner takes effect straight away)
+  const twoStepOn = (user.factors ?? []).some((f) => f.status === "verified");
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (twoStepOn && aal?.currentLevel !== "aal2") redirect(`/login/verify?next=${encodeURIComponent(path)}`);
   const [{ data: rows }, { data: isAdmin }] = await Promise.all([
     supabase.from("gym_users").select("gym_id, role, person_id, gyms(name, slug)").eq("user_id", user.id),
     supabase.rpc("is_platform_admin"),
@@ -55,11 +61,16 @@ export const getContext = cache(async (): Promise<GymContext | null> => {
 
   if (!rows?.length) return null;
   const wanted = jar.get("gym_id")?.value;
-  const row = rows.find((r) => r.gym_id === wanted) ?? rows[0];
+  // on a gym's own web address, that gym comes first
+  const hostSlug = (await headers()).get("x-gym-slug");
+  const row = (hostSlug && rows.find((r) => (r.gyms as unknown as { slug: string }).slug === hostSlug)) || rows.find((r) => r.gym_id === wanted) || rows[0];
   const [{ data: settings }, { data: acc }] = await Promise.all([
     supabase.from("gym_settings").select("*").eq("gym_id", row.gym_id).single(),
     supabase.rpc("gym_features", { p_gym: row.gym_id }),
   ]);
+  // The gym asks office staff to use two-step sign-in: until they set it up, the setup page is the only page they get.
+  if ((settings as Settings | null)?.rules?.require_two_step === true && DESK.includes(row.role as Role) && !twoStepOn
+    && !path.startsWith("/account/security")) redirect("/account/security?required=1");
   const gym = row.gyms as unknown as { name: string; slug: string };
   return {
     userId: user.id,

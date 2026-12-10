@@ -41,7 +41,10 @@ export function LoginForm({ next, error }: { next?: string; error?: string }) {
         setBusy(false);
         return;
       }
-      router.replace(next || "/");
+      // two-step sign-in on: the code comes next
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") router.replace(`/login/verify?next=${encodeURIComponent(next || "/")}`);
+      else router.replace(next || "/");
       router.refresh();
     } else {
       const { error } = await supabase.auth.signInWithOtp({

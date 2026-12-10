@@ -6,7 +6,7 @@ import { Card, Badge } from "@/components/ui";
 import { ageFrom } from "@/lib/utils";
 import { ProfileForm, SignOut, CommunityForm, BirthdayForm } from "./client";
 import { PushToggle } from "@/components/push-toggle";
-import { ChevronRight, QrCode, MessageCircle, BarChart3, Dumbbell, Trophy, Gift } from "lucide-react";
+import { ChevronRight, QrCode, MessageCircle, BarChart3, Trophy, Gift, ShoppingBag } from "lucide-react";
 
 export default async function Account() {
   const ctx = await requireContext();
@@ -37,7 +37,7 @@ export default async function Account() {
           {[
             { href: "/app/messages", label: "Messages", hint: "Chat with the gym team", icon: <MessageCircle size={18} /> },
             { href: "/app/stats", label: "My stats", hint: "Streak, calendar and PR charts", icon: <BarChart3 size={18} /> },
-            { href: "/app/lifts", label: "Lifts & PRs", hint: "Your best lifts and percentages", icon: <Dumbbell size={18} /> },
+            ...(ctx.settings.rules.store_app_enabled !== false ? [{ href: "/app/store", label: "Store", hint: "Shirts, drinks and gear", icon: <ShoppingBag size={18} /> }] : []),
             { href: "/app/challenges", label: "Challenges", hint: "Points and standings", icon: <Trophy size={18} /> },
             { href: "/app/refer", label: "Bring a friend", hint: "Share your invite link", icon: <Gift size={18} /> },
           ].map((r) => (

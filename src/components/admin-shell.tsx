@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   House, Users, Target, CalendarDays, CreditCard, MessageSquare, Megaphone, ShoppingBag, IdCard, BarChart3, Settings,
   Menu, X, Search, LogOut, Smartphone, Dumbbell, ScanLine, LifeBuoy, Lock, Building2, ArrowLeftRight, Plus, Bell,
-  PanelLeftClose, PanelLeftOpen, UserPlus, CalendarPlus, Receipt, PenSquare, ListChecks, CornerDownLeft, FileText,
+  PanelLeftClose, PanelLeftOpen, UserPlus, CalendarPlus, Receipt, PenSquare, ListChecks, CornerDownLeft, FileText, ShieldCheck,
 } from "lucide-react";
 import { switchGym } from "@/lib/account-actions";
 import { cn } from "@/lib/utils";
@@ -192,6 +192,7 @@ export function AdminShell({ gymName, logo, role, userName, children, locked = [
                 <p className="text-xs text-muted">{ROLE_LABEL[role]}</p>
               </div>
               <Link href="/admin/help" onClick={() => setMenu(null)} className="flex items-center gap-3 rounded-md px-3 h-11 sm:h-9 text-sm hover:bg-subtle"><LifeBuoy size={18} className="text-muted" aria-hidden />Help</Link>
+              <Link href="/account/security" onClick={() => setMenu(null)} className="flex items-center gap-3 rounded-md px-3 h-11 sm:h-9 text-sm hover:bg-subtle"><ShieldCheck size={18} className="text-muted" aria-hidden />Two-step sign-in</Link>
               <SignOut />
             </Popover>
           </div>

@@ -4,7 +4,7 @@ import type { PubOffer } from "@/lib/public-gym";
 import { cn } from "@/lib/utils";
 
 /** Public gym pages (pricing, programs): simple header, and "Book an intro" everywhere. */
-export function PublicShell({ o, active, children }: { o: PubOffer; active: "pricing" | "programs"; children: React.ReactNode }) {
+export function PublicShell({ o, active, children }: { o: PubOffer; active: "home" | "pricing" | "programs"; children: React.ReactNode }) {
   const slug = o.gym.slug;
   return (
     <div className="min-h-dvh bg-bg">

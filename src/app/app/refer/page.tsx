@@ -3,6 +3,7 @@ import { requireContext } from "@/lib/context";
 import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 import { Card, Badge } from "@/components/ui";
 import { introLink } from "@/lib/crm";
+import { gymBaseUrl } from "@/lib/domains";
 import { money } from "@/lib/utils";
 import { ShareLink } from "./share";
 import { Gift, CalendarHeart } from "lucide-react";
@@ -20,7 +21,7 @@ export default async function Refer() {
   if (!ctx.personId) return <p className="text-muted">Your login isn&apos;t linked to a member profile yet. Ask the front desk.</p>;
   const supabase = await supabaseServer();
   const { data: me } = await supabase.from("people").select("first_name, referral_code").eq("id", ctx.personId).single();
-  const link = introLink(ctx.gymSlug, me?.referral_code);
+  const link = introLink(ctx.gymSlug, me?.referral_code, await gymBaseUrl(ctx.gymId, ctx.gymSlug));
   const svg = await QRCode.toString(link, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#0b0b0c", light: "#ffffff" } });
   const r = ctx.settings.rules as Record<string, unknown>;
   const kind = String(r.referral_reward_kind ?? "credit");

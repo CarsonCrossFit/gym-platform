@@ -5,12 +5,12 @@ import { myFamily } from "@/lib/member";
 import { ensureSessions, bookableDays, tzOf, todayFor, getCoaches, coachNames, programColor, rule, SESSION_COLS, type Session } from "@/lib/schedule";
 import { fmtYmd } from "@/lib/time";
 import { cn } from "@/lib/utils";
-import { ClassList, type ClassItem } from "./client";
+import { ClassList, ClassSearch, type ClassItem } from "./client";
 import { Sparkles, ChevronRight } from "lucide-react";
 
 export const metadata = { title: "Schedule" };
 
-export default async function Schedule({ searchParams }: { searchParams: Promise<{ d?: string; program?: string; for?: string }> }) {
+export default async function Schedule({ searchParams }: { searchParams: Promise<{ d?: string; program?: string; for?: string; q?: string; t?: string; all?: string }> }) {
   const ctx = await requireContext();
   const sp = await searchParams;
   const supabase = await supabaseServer();
@@ -21,15 +21,24 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const { me, family } = await myFamily(ctx);
   const who = family.find((f) => f.id === sp.for) ?? family[0] ?? null;
 
+  // Search looks through every bookable day; otherwise one day at a time.
+  const text = (sp.q ?? "").trim().toLowerCase().slice(0, 60);
+  const when = TIMES.find((t) => t.key === sp.t) ?? null;
+  const searching = !!text;
+  const base = supabase.from("class_sessions").select(SESSION_COLS).eq("gym_id", ctx.gymId);
   const [{ data: sess }, coaches, { data: resources }] = await Promise.all([
-    supabase.from("class_sessions").select(SESSION_COLS).eq("gym_id", ctx.gymId).eq("local_date", day).order("starts_at"),
+    (searching ? base.in("local_date", days) : base.eq("local_date", day)).order("starts_at"),
     getCoaches(ctx),
     supabase.from("resources").select("id").eq("gym_id", ctx.gymId).eq("is_active", true).limit(1),
   ]);
   const all = ((sess ?? []) as Session[]).filter((s) => new Date(s.ends_at) > new Date());
   const programKeys = [...new Set(all.map((s) => s.program_key))];
   const program = sp.program && (programKeys.includes(sp.program) || sp.program === "foundations") ? sp.program : null;
-  const list = program ? all.filter((s) => s.program_key === program) : all;
+  const progName = (k: string) => ctx.settings.programs.find((p) => p.key === k)?.name ?? k;
+  const hourOf = (at: string) => Number(new Date(at).toLocaleString("en-US", { hour: "numeric", hourCycle: "h23", timeZone: tz }));
+  const list = all.filter((s) => (!program || s.program_key === program)
+    && (!when || (hourOf(s.starts_at) >= when.from && hourOf(s.starts_at) < when.to))
+    && (!text || [s.name, progName(s.program_key), coachNames(s.coach_ids, coaches), s.room ?? ""].join(" ").toLowerCase().includes(text)));
   const { data: mine } = who && list.length
     ? await supabase.from("bookings").select("id, session_id, status, waitlisted_at").eq("person_id", who.id).in("session_id", list.map((s) => s.id))
     : { data: [] };
@@ -48,11 +57,16 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
       booking: b && ["booked", "waitlisted", "attended"].includes(b.status) ? { id: b.id, status: b.status, position: positions.get(b.id) ?? null } : null,
       lateAt: new Date(new Date(s.starts_at).getTime() - cutoffH * 3600000).toISOString(),
       ...ageInfo(s.min_age ?? null, s.max_age ?? null, who, s.local_date),
+      dayLabel: searching ? (s.local_date === todayFor(ctx) ? "Today" : fmtYmd(s.local_date, { weekday: "long", month: "short", day: "numeric" })) : undefined,
     };
   });
+  // Classes this person can't take (e.g. a kids' class for an adult) stay out of the way unless asked for.
+  const hideOthers = !program && !sp.all;
+  const shown = hideOthers ? items.filter((i) => !i.ageBlock || i.booking) : items;
+  const hiddenCount = items.length - shown.length;
   const q = (o: Record<string, string | null | undefined>) => {
     const u = new URLSearchParams();
-    const m = { d: day, program, for: who && family.length > 1 ? who.id : null, ...o };
+    const m = { d: day, program, for: who && family.length > 1 ? who.id : null, q: sp.q?.trim() || null, t: when?.key ?? null, ...o };
     for (const [k, v] of Object.entries(m)) if (v) u.set(k, v);
     return `/app/schedule?${u}`;
   };
@@ -62,6 +76,8 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold tracking-tight">Schedule</h1>
+
+      <ClassSearch initial={sp.q ?? ""} />
 
       {who?.isMe && me?.foundations_status === "required" && (
         <Link href={q({ program: "foundations" })} className="block rounded-2xl border border-violet-200 bg-violet-50 p-4">
@@ -80,7 +96,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         </div>
       )}
 
-      <div className="flex gap-1.5 overflow-x-auto -mx-4 px-4 pb-1 scrollbar-none" role="tablist" aria-label="Day">
+      {!searching && <div className="flex gap-1.5 overflow-x-auto -mx-4 px-4 pb-1 scrollbar-none" role="tablist" aria-label="Day">
         {days.map((d) => (
           <Link key={d} href={q({ d })} role="tab" aria-selected={d === day}
             className={cn("w-[52px] shrink-0 rounded-2xl border py-2 text-center", d === day ? "bg-brand text-brand-fg border-brand" : "bg-surface border-line")}>
@@ -88,20 +104,34 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
             <span className="block text-lg font-bold leading-tight">{fmtYmd(d, { day: "numeric" })}</span>
           </Link>
         ))}
-      </div>
+      </div>}
 
-      {programKeys.length > 1 && (
-        <div className="flex gap-1.5 overflow-x-auto -mx-4 px-4 scrollbar-none">
+      {/* One row of filters: time of day, then program */}
+      <div className="flex items-center gap-1.5 overflow-x-auto -mx-4 px-4 scrollbar-none" data-testid="class-filters">
+        {TIMES.map((t) => (
+          <Link key={t.key} href={q({ t: when?.key === t.key ? null : t.key })} aria-pressed={when?.key === t.key} data-time={t.key}
+            className={cn("h-8 px-3 shrink-0 rounded-full text-sm grid place-items-center border", when?.key === t.key ? "bg-ink text-white border-ink" : "border-line bg-surface")}>{t.label}</Link>
+        ))}
+        {programKeys.length > 1 && <>
+          <span className="mx-1 h-5 w-px shrink-0 bg-line" aria-hidden />
           <Link href={q({ program: null })} className={cn("h-8 px-3 shrink-0 rounded-full text-sm grid place-items-center border", !program ? "bg-ink text-white border-ink" : "border-line bg-surface")}>All</Link>
           {programKeys.map((k) => (
             <Link key={k} href={q({ program: k })} className={cn("h-8 px-3 shrink-0 rounded-full text-sm grid place-items-center border gap-1.5 inline-flex items-center", program === k ? "bg-ink text-white border-ink" : "border-line bg-surface")}>
-              <span className="h-2 w-2 rounded-full" style={{ background: programColor(k) }} />{ctx.settings.programs.find((p) => p.key === k)?.name ?? k}
+              <span className="h-2 w-2 rounded-full" style={{ background: programColor(k) }} />{progName(k)}
             </Link>
           ))}
-        </div>
-      )}
+        </>}
+      </div>
 
-      {who ? <ClassList items={items} personId={who.id} personName={who.isMe ? null : who.first_name} tz={tz} /> : <p className="text-sm text-muted">Your login isn&apos;t linked to a member profile yet. Ask the front desk.</p>}
+      {searching && <p className="text-sm text-muted" role="status">{shown.length ? `${shown.length} class${shown.length === 1 ? "" : "es"} matching “${sp.q?.trim()}” in the next ${days.length} days` : `No classes match “${sp.q?.trim()}” in the next ${days.length} days.`}</p>}
+
+      {who ? <ClassList items={shown} personId={who.id} personName={who.isMe ? null : who.first_name} tz={tz} empty={searching ? null : when ? "No classes at that time of day. Try another time or day." : undefined} /> : <p className="text-sm text-muted">Your login isn&apos;t linked to a member profile yet. Ask the front desk.</p>}
+
+      {hiddenCount > 0 && (
+        <Link href={q({ all: "1" })} className="block text-center text-sm font-medium text-muted underline underline-offset-2 py-2">
+          Show {hiddenCount} class{hiddenCount === 1 ? "" : "es"} for other ages
+        </Link>
+      )}
 
       {(resources?.length ?? 0) > 0 && (
         <Link href="/app/book" className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4">
@@ -112,6 +142,12 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     </div>
   );
 }
+
+const TIMES = [
+  { key: "am", label: "Morning", from: 0, to: 11 },
+  { key: "mid", label: "Midday", from: 11, to: 16 },
+  { key: "pm", label: "Evening", from: 16, to: 24 },
+];
 
 /** "Ages 7–11" label, and why this person can't book (their age on the class day), if they can't. */
 function ageInfo(min: number | null, max: number | null, who: { first_name: string; birthday: string | null; isMe: boolean } | null, day: string) {
