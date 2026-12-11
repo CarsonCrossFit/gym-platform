@@ -7,7 +7,10 @@ import { cookies } from "next/headers";
 import { Settings, Smartphone } from "lucide-react";
 import { COACH_CHOICES, COACH_DEFAULT, COACH_FIXED_FIRST, COACH_MAX, THEME_COOKIE, pickTabs, themeOf } from "@/lib/app-tabs";
 
-export const metadata = { title: "Coach" };
+import { gymAppMeta } from "@/lib/app-meta";
+
+// installing from the coach view gets the gym's icon and opens on the coach view
+export const generateMetadata = () => gymAppMeta("Coach", "coach", STAFF);
 
 export default async function CoachLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireContext(STAFF);

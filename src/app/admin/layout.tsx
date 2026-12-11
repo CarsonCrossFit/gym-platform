@@ -7,6 +7,10 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { SECTION_FEATURE, has } from "@/lib/plan";
 import { localDate, zonedTime, addDays } from "@/lib/time";
 
+import { gymAppMeta } from "@/lib/app-meta";
+
+export const generateMetadata = () => gymAppMeta(undefined, "admin", DESK);
+
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireContext(DESK);
   const supabase = await supabaseServer();

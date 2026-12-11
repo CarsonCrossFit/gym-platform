@@ -1,6 +1,6 @@
 import { GymHint } from "@/components/gym-hint";
 import { requireContext } from "@/lib/context";
-import { iconUrl } from "@/lib/app-icon";
+import { gymAppMeta } from "@/lib/app-meta";
 import { MobileShell, type Tab } from "@/components/mobile-shell";
 import { ThemeStyle } from "@/components/theme";
 import Link from "next/link";
@@ -9,16 +9,7 @@ import { MessageCircle } from "lucide-react";
 import { MEMBER_CHOICES, MEMBER_DEFAULT, MEMBER_FIXED_FIRST, MEMBER_FIXED_LAST, MEMBER_MAX, THEME_COOKIE, pickTabs, themeOf } from "@/lib/app-tabs";
 
 // the installed app gets this gym's name and icon
-export async function generateMetadata() {
-  const ctx = await requireContext();
-  const b = ctx.settings.brand;
-  return {
-    title: "Member app",
-    manifest: `/api/app-manifest?g=${ctx.gymId}`,
-    icons: { icon: iconUrl(ctx.gymId, b, 192), apple: iconUrl(ctx.gymId, b, 180) },
-    appleWebApp: { capable: true, statusBarStyle: "default" as const, title: b.short_name || ctx.gymName },
-  };
-}
+export const generateMetadata = () => gymAppMeta("Member app", "app");
 
 export default async function MemberLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireContext();
