@@ -11,7 +11,7 @@ import {
   getStripe, requireStripe, gymOpts, ensureCustomer, priceFor, BillingError, unix, isoDate, stripeMode, withGymStripe, platformFee, platformFeePercent, assertGym,
 } from "@/lib/stripe";
 import {
-  dueDunningSteps, daysBetween, checkFreeze, addDays, nextBillDate, personStatusFrom, isRecurring,
+  dueDunningSteps, daysBetween, checkFreeze, freezeAllowance, type FreezeAllowance, addDays, nextBillDate, personStatusFrom, isRecurring,
 } from "@/lib/billing-rules";
 
 type Admin = ReturnType<typeof supabaseAdmin>;
@@ -441,6 +441,16 @@ export async function onSubscriptionChanged(sub: Stripe.Subscription) {
 // ---------------------------------------------------------------------------
 // Freeze, cancel, plan change
 // ---------------------------------------------------------------------------
+
+/** Freezes used in the last 12 months (the same count the freeze rule uses) and what's left. */
+export async function freezeStatus(membershipIds: string[], rules: Record<string, unknown>) {
+  const out = new Map<string, FreezeAllowance>();
+  if (!membershipIds.length) return out;
+  const since = new Date(Date.now() - 365 * 86_400_000).toISOString();
+  const { data } = await supabaseAdmin().from("freezes").select("membership_id, created_at").in("membership_id", membershipIds).neq("status", "cancelled").gte("created_at", since);
+  for (const id of membershipIds) out.set(id, freezeAllowance(rules, (data ?? []).filter((f) => f.membership_id === id).map((f) => f.created_at as string)));
+  return out;
+}
 
 export async function freezeMembership(o: { membershipId: string; startDate: string; weeks: number; reason?: string; feeCents?: number; actor: string | null; force?: boolean }) {
   const admin = supabaseAdmin();

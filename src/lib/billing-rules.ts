@@ -27,6 +27,18 @@ export function daysBetween(from: Date, to: Date) {
 
 export type FreezeRules = { freeze_max_weeks?: number; freeze_max_per_year?: number };
 
+/** What a member has left: freezes used in the last 12 months against the gym's yearly limit, and when the next one opens
+ *  (12 months after the oldest freeze that still counts). */
+export type FreezeAllowance = { perYear: number; used: number; left: number; maxWeeks: number; feeCents: number; nextOpens: string | null };
+export function freezeAllowance(rules: FreezeRules & { freeze_fee_cents?: number }, usedDates: string[]): FreezeAllowance {
+  const perYear = Number(rules.freeze_max_per_year ?? 2);
+  const used = usedDates.length;
+  const left = Math.max(0, perYear - used);
+  const oldest = [...usedDates].sort()[0];
+  const nextOpens = left === 0 && oldest ? addDays(oldest.slice(0, 10), 365) : null;
+  return { perYear, used, left, maxWeeks: Number(rules.freeze_max_weeks ?? 8), feeCents: Number(rules.freeze_fee_cents ?? 0), nextOpens };
+}
+
 /** Checks a freeze request against the gym's rules. Staff can override (force). */
 export function checkFreeze(
   weeks: number,

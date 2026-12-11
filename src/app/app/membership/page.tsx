@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ownPlans } from "@/lib/member";
+import { freezeStatus } from "@/lib/billing";
 import { requireContext } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Card, Badge, ButtonLink } from "@/components/ui";
@@ -24,7 +25,7 @@ export default async function MyMembership({ searchParams }: { searchParams: Pro
     me ? supabase.from("payments").select("id, amount_cents, refunded_cents, status, description, created_at, receipt_url").eq("person_id", me).order("created_at", { ascending: false }).limit(6) : Promise.resolve({ data: [] }),
     supabase.from("plans").select("id, name, price_cents, interval, kind").eq("gym_id", ctx.gymId).eq("visible_online", true).eq("is_active", true).order("price_cents", { ascending: false }),
   ]);
-  const [card, planOf] = await Promise.all([me ? cardOnFile(me) : Promise.resolve(null), ownPlans(ctx.gymId, ms ?? [])]);
+  const [card, planOf, freezes] = await Promise.all([me ? cardOnFile(me) : Promise.resolve(null), ownPlans(ctx.gymId, ms ?? []), freezeStatus((ms ?? []).map((m) => m.id), ctx.settings.rules)]);
   const rules = ctx.settings.rules;
 
   return (
@@ -59,6 +60,15 @@ export default async function MyMembership({ searchParams }: { searchParams: Pro
               {m.classes_remaining != null && <div><dt className="text-muted">Classes left</dt><dd className="font-medium">{m.classes_remaining}</dd></div>}
               {m.end_date && !recurring && <div><dt className="text-muted">Expires</dt><dd className="font-medium">{fmtDate(m.end_date)}</dd></div>}
             </dl>
+            {recurring && freezes.get(m.id) && (() => {
+              const f = freezes.get(m.id)!;
+              return (
+                <p className="text-sm text-muted" data-testid="freezes-left">
+                  <span className={f.left ? "font-medium text-ink" : "font-medium text-red-700"}>{f.left} of {f.perYear} freeze{f.perYear === 1 ? "" : "s"} left</span> this year
+                  {f.left ? ` · up to ${f.maxWeeks} weeks each` : f.nextOpens ? ` · next one opens ${fmtDate(f.nextOpens)}` : ""}{f.left && f.feeCents ? ` · ${money(f.feeCents)} fee` : ""}
+                </p>
+              );
+            })()}
             {m.status === "past_due" && (
               <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-900">
                 Your last payment didn&apos;t go through{m.booking_locked ? ", so booking is paused" : ""}. Update your card and we&apos;ll retry right away.
@@ -68,7 +78,7 @@ export default async function MyMembership({ searchParams }: { searchParams: Pro
               <MemberMembershipActions
                 m={{ id: m.id, status: m.status, next_bill_date: m.next_bill_date, cancel_effective_date: m.cancel_effective_date, plan_name: plan?.name ?? "membership", price_cents: m.price_cents }}
                 plans={(plans ?? []).filter((p) => p.interval && p.interval !== "once" && p.id !== m.plan_id)}
-                maxWeeks={Number(rules.freeze_max_weeks ?? 8)} opening={sp.do}
+                maxWeeks={Number(rules.freeze_max_weeks ?? 8)} opening={sp.do} allowance={freezes.get(m.id)} reviewUrl={ctx.settings.contact.google_review_url || null} gymName={ctx.gymName}
               />
             )}
           </Card>

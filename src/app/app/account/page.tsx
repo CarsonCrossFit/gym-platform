@@ -4,6 +4,7 @@ import { TestInvite } from "./test-invite";
 import { requireContext } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { myFamily, ownPlans } from "@/lib/member";
+import { freezeStatus } from "@/lib/billing";
 import { Card, Badge } from "@/components/ui";
 import { ageFrom } from "@/lib/utils";
 import { ProfileForm, SignOut, CommunityForm, BirthdayForm } from "./client";
@@ -17,8 +18,10 @@ export default async function Account() {
   const ctx = await requireContext();
   const supabase = await supabaseServer();
   const { me, family } = await myFamily(ctx);
-  const { data: ms } = me ? await supabase.from("memberships").select("status, start_date, next_bill_date, classes_remaining, plan_id").eq("person_id", me.id).in("status", ["active", "frozen", "past_due"]).limit(1).maybeSingle() : { data: null };
-  const planName = ms ? (await ownPlans(ctx.gymId, [ms])).get(ms.plan_id ?? "")?.name ?? null : null;
+  const { data: ms } = me ? await supabase.from("memberships").select("id, status, start_date, next_bill_date, classes_remaining, plan_id").eq("person_id", me.id).in("status", ["active", "frozen", "past_due"]).limit(1).maybeSingle() : { data: null };
+  const [plansMap, frz] = ms ? await Promise.all([ownPlans(ctx.gymId, [ms]), freezeStatus([ms.id], ctx.settings.rules)]) : [null, null];
+  const planName = ms ? plansMap?.get(ms.plan_id ?? "")?.name ?? null : null;
+  const freezesLeft = ms ? frz?.get(ms.id)?.left ?? null : null;
   const jar = await cookies();
   const choices = MEMBER_CHOICES.filter((c) => c.key !== "store" || ctx.settings.rules.store_app_enabled !== false).map(({ key, label, hint }) => ({ key, label, hint }));
   const picked = pickTabs(jar.get("ui_tabs_app")?.value, choices.map((c) => ({ ...c, href: "", icon: "home" as const })), MEMBER_DEFAULT, MEMBER_MAX);
@@ -38,7 +41,7 @@ export default async function Account() {
         <div className="flex gap-2 overflow-x-auto px-4 pb-4 scrollbar-none">
           {(ms ? [
             ...(ms.next_bill_date ? [{ href: "/app/membership?do=change", label: "Change plan" }] : []),
-            ...(ms.next_bill_date && ms.status === "active" ? [{ href: "/app/membership?do=freeze", label: "Freeze" }] : []),
+            ...(ms.next_bill_date && ms.status === "active" ? [{ href: "/app/membership?do=freeze", label: freezesLeft == null ? "Freeze" : `Freeze · ${freezesLeft} left` }] : []),
             ...(ms.status === "frozen" ? [{ href: "/app/membership", label: "Unfreeze" }] : []),
             { href: "/app/membership#card", label: "Payment card" },
             { href: "/app/invoices", label: "Invoices" },

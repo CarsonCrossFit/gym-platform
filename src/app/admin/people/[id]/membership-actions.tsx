@@ -19,6 +19,8 @@ export type MembershipLite = {
   plan_name: string; price_cents: number | null;
   /** for the Adjust tools */
   frozen_until?: string | null; end_date?: string | null; classes_remaining?: number | null; plan_price_cents?: number | null;
+  /** "1 of 2 freezes left this year" */
+  freezes_note?: string | null;
   /** end of the current or upcoming freeze, if any */
   freeze_end?: string | null;
 };
@@ -67,6 +69,7 @@ export function MembershipActions({ m, plans, maxWeeks, isAdmin, testMode }: { m
       {!open && <Result state={res} />}
 
       <Dialog open={open === "freeze"} onClose={() => setOpen(null)} title={`Freeze ${m.plan_name}`}>
+        {m.freezes_note && <p className="text-sm text-muted mb-3" data-testid="staff-freezes-left">{m.freezes_note}. Owners and managers can go past it with "Override the limits" below.</p>}
         <FreezeForm maxWeeks={maxWeeks} nextBill={m.next_bill_date} isAdmin={isAdmin} pending={pending}
           onSubmit={(start, weeks, reason, fee, force) => act(() => freezeAction(m.id, start, weeks, reason, fee, force))} />
         <div className="mt-2"><Result state={res} /></div>

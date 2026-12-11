@@ -14,7 +14,7 @@ import { ProfileActions } from "./profile-actions";
 import { BillingPanel } from "./billing-panel";
 import { AttendancePanel } from "./attendance-panel";
 import { MembershipActions, SellPlan, type PlanLite } from "./membership-actions";
-import { cardOnFile } from "@/lib/billing";
+import { cardOnFile, freezeStatus } from "@/lib/billing";
 import { stripeMode, cardsReady } from "@/lib/stripe";
 import { Mail, Phone, MessageSquareText, Cake, ShieldAlert, FileSignature, CreditCard, Download } from "lucide-react";
 import { SetCrumb } from "@/components/breadcrumbs";
@@ -55,6 +55,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   const ws = waiverStatus.data?.waiver_status as string | undefined;
   const isStaffPerson = person.tags.includes("staff");
   const live = (memberships.data ?? []).find((m) => ["active", "frozen", "past_due"].includes(m.status));
+  const freezeLeft = tab === "memberships" ? await freezeStatus((memberships.data ?? []).filter((m) => ["active", "frozen", "past_due"].includes(m.status)).map((m) => m.id), ctx.settings.rules) : new Map();
   const openTasks = (activities.data ?? []).filter((a) => a.kind === "task" && !a.done_at).length;
   const hh = household.data as null | { id: string; name: string; payer_person_id: string | null; people: { id: string; first_name: string; last_name: string; birthday: string | null; household_role: string; status: string; photo_url: string | null; email: string | null }[] };
   const guardian = hh?.people.find((p) => p.household_role === "adult" && p.id !== person.id);
@@ -192,6 +193,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
                     <MembershipActions
                       m={{ id: m.id, status: m.status, billing: m.billing, next_bill_date: m.next_bill_date, cancel_effective_date: m.cancel_effective_date, plan_name: plan?.name ?? "membership", price_cents: price ?? null,
                         frozen_until: m.frozen_until, end_date: m.end_date, classes_remaining: m.classes_remaining, plan_price_cents: plan?.price_cents ?? null,
+                        freezes_note: (() => { const f = freezeLeft.get(m.id); return f ? `${f.left} of ${f.perYear} freezes left this year${!f.left && f.nextOpens ? ` (next opens ${fmtDate(f.nextOpens)})` : ""}` : null; })(),
                         freeze_end: ((m.freezes ?? []) as { status: string; end_date: string }[]).find((f) => f.status === "active" || f.status === "scheduled")?.end_date ?? null }}
                       plans={plans} maxWeeks={Number(ctx.settings.rules.freeze_max_weeks ?? 8)} isAdmin={isAdmin} testMode={stripeMode() !== "live"}
                     />
