@@ -13,3 +13,15 @@ export async function gymAppMeta(title: string | undefined, start: "app" | "coac
     appleWebApp: { capable: true, statusBarStyle: "default" as const, title: b.short_name || ctx.gymName },
   };
 }
+
+/** The phone's top bar color follows the app's light/dark choice (server-side, so it survives moving between tabs). */
+export async function appViewport() {
+  const { cookies } = await import("next/headers");
+  const { THEME_COOKIE, themeOf } = await import("@/lib/app-tabs");
+  const t = themeOf((await cookies()).get(THEME_COOKIE)?.value);
+  const LIGHT = "#ffffff", DARK = "#0b0b0c";
+  return {
+    themeColor: t === "dark" ? DARK : t === "light" ? LIGHT
+      : [{ media: "(prefers-color-scheme: light)", color: LIGHT }, { media: "(prefers-color-scheme: dark)", color: DARK }],
+  };
+}

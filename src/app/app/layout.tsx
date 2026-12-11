@@ -1,6 +1,6 @@
 import { GymHint } from "@/components/gym-hint";
 import { requireContext } from "@/lib/context";
-import { gymAppMeta } from "@/lib/app-meta";
+import { gymAppMeta, appViewport } from "@/lib/app-meta";
 import { MobileShell, type Tab } from "@/components/mobile-shell";
 import { ThemeStyle } from "@/components/theme";
 import Link from "next/link";
@@ -10,6 +10,7 @@ import { MEMBER_CHOICES, MEMBER_DEFAULT, MEMBER_FIXED_FIRST, MEMBER_FIXED_LAST, 
 
 // the installed app gets this gym's name and icon
 export const generateMetadata = () => gymAppMeta("Member app", "app");
+export const generateViewport = appViewport;
 
 export default async function MemberLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireContext();

@@ -20,7 +20,6 @@ export function useAppTheme(theme: ThemePref) {
     const apply = () => {
       const dark = theme === "dark" || (theme === "auto" && mq.matches);
       html.classList.toggle("app-dark", dark);
-      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0b0b0c" : "#ffffff");
     };
     apply();
     mq.addEventListener("change", apply);
