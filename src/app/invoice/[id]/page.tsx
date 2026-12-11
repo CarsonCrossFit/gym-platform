@@ -22,11 +22,13 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const { data: p } = await supabase.from("payments").select("*").eq("id", id).eq("gym_id", ctx.gymId).maybeSingle();
   if (!p) notFound();
   const admin = supabaseAdmin();
-  const [{ data: person }, { data: inv }, { data: refunds }] = await Promise.all([
+  const [{ data: person }, { data: inv }, { data: refunds }, { data: forM }] = await Promise.all([
     p.person_id ? admin.from("people").select("id, first_name, last_name, email").eq("id", p.person_id).eq("gym_id", ctx.gymId).maybeSingle() : Promise.resolve({ data: null }),
     p.stripe_invoice_id ? admin.from("invoices").select("number, period_start, period_end, hosted_url, pdf_url").eq("stripe_invoice_id", p.stripe_invoice_id).eq("gym_id", ctx.gymId).maybeSingle() : Promise.resolve({ data: null }),
     admin.from("refunds").select("amount_cents, reason, created_at").eq("payment_id", p.id).order("created_at"),
+    p.membership_id ? admin.from("memberships").select("person_id, people!memberships_person_id_fkey(first_name, last_name)").eq("id", p.membership_id).eq("gym_id", ctx.gymId).maybeSingle() : Promise.resolve({ data: null }),
   ]);
+  const forWho = forM && forM.person_id !== p.person_id ? (forM.people as unknown as { first_name: string; last_name: string } | null) : null;
   const brand = ctx.settings.brand ?? {};
   const c = ctx.settings.contact ?? {};
   const tz = c.timezone || "America/Los_Angeles";
@@ -78,6 +80,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
               <tr className="border-b border-line">
                 <td className="py-3 pr-3">
                   <p className="font-medium">{p.description ?? "Payment"}</p>
+                  {forWho && <p className="text-xs text-muted">For {`${forWho.first_name} ${forWho.last_name}`.trim()}</p>}
                   {inv?.period_start && inv.period_end && <p className="text-xs text-muted">Service period {fmtDate(inv.period_start, tz)} to {fmtDate(inv.period_end, tz)}</p>}
                 </td>
                 <td className="py-3 text-right tabular-nums">{money(p.amount_cents)}</td>

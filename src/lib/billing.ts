@@ -536,6 +536,8 @@ export async function undoCancel(membershipId: string, actor: string | null) {
   if (m.billing === "stripe" && m.stripe_subscription_id && stripe) await stripe.subscriptions.update(m.stripe_subscription_id, { cancel_at_period_end: false }, await gymOpts(m.gym_id));
   await admin.from("memberships").update({ cancel_effective_date: null, cancel_requested_at: null, cancel_reason: null, cancel_comment: null }).eq("id", m.id);
   await logBillingEvent(admin, { gym_id: m.gym_id, person_id: m.person_id, membership_id: m.id, kind: "cancel_undone", actor });
+  // they're staying: the "Cancelled ... Reach out?" follow-up is no longer needed
+  await admin.from("activities").update({ done_at: new Date().toISOString() }).eq("person_id", m.person_id).eq("kind", "task").is("done_at", null).like("body", "Cancelled (%");
 }
 
 /** Shows what a plan change costs today before anyone confirms it. */
@@ -887,9 +889,18 @@ export async function addAccountCredit(o: { personId: string; amountCents: numbe
   let txn: string | null = null;
   const stripe = getStripe();
   if (stripe) {
-    const { customerId } = await ensureCustomer(o.personId);
+    const opts = await gymOpts(person.gym_id);
     // Negative balance in Stripe = credit applied to the next invoice.
-    const t = await stripe.customers.createBalanceTransaction(customerId, { amount: -o.amountCents, currency: "usd", description: o.reason.slice(0, 300) }, await gymOpts(person.gym_id));
+    const credit = (customerId: string) => stripe.customers.createBalanceTransaction(customerId, { amount: -o.amountCents, currency: "usd", description: o.reason.slice(0, 300) }, opts);
+    let { customerId } = await ensureCustomer(o.personId);
+    let t;
+    try { t = await credit(customerId); }
+    catch (e) {
+      // the saved Stripe customer was deleted (or belongs to an old Stripe account): make a new one and try once more
+      if ((e as { code?: string }).code !== "resource_missing") throw e;
+      ({ customerId } = await ensureCustomer(o.personId, { fresh: true }));
+      t = await credit(customerId);
+    }
     txn = t.id;
   }
   await admin.from("account_credits").insert({ gym_id: person.gym_id, person_id: o.personId, amount_cents: o.amountCents, reason: o.reason, stripe_txn_id: txn, created_by: o.actor });

@@ -11,6 +11,8 @@ declare
 begin
   g := app.create_gym('t-' || left(replace(gen_random_uuid()::text,'-',''), 10), 'Test Gym', owner, 'o@test.local', 'O', 'Wner');
   g2 := app.create_gym('t-' || left(replace(gen_random_uuid()::text,'-',''), 10), 'Other Gym', owner2, 'o2@test.local', 'O', 'Two');
+  -- these members have no memberships; plan-based workout visibility has its own test (program_access.sql)
+  update public.gym_settings set rules = rules || '{"programming_by_plan": false}'::jsonb where gym_id in (g, g2);
   today := (now() at time zone tz)::date;
   select person_id into adm from public.gym_users where gym_id = g and user_id = owner;
   insert into public.people (gym_id, first_name, last_name, status, tags) values (g, 'Cody', 'Coach', 'active', array['staff']) returning id into coach;

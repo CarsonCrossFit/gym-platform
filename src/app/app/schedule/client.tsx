@@ -33,9 +33,9 @@ export function ClassSearch({ initial }: { initial: string }) {
   const router = useRouter(), path = usePathname(), params = useSearchParams();
   const [v, setV] = useState(initial);
   const [pending, start] = useTransition();
-  const first = useRef(true);
   useEffect(() => {
-    if (first.current) { first.current = false; return; }
+    // only when the typed text differs from the address bar (not on first load, so ?all=1 and other filters stay put)
+    if (v.trim() === (params.get("q") ?? "").trim()) return;
     const t = setTimeout(() => {
       const u = new URLSearchParams(params.toString());
       if (v.trim()) u.set("q", v.trim()); else u.delete("q");

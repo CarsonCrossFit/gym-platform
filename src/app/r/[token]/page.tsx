@@ -27,7 +27,7 @@ export default async function ReportPage({ params }: { params: Promise<{ token: 
           <PrintButton />
         </div>
         <AthleteReport name={r.name} age={r.age} gym={r.gym} tests={testsFor({ youth_tests: r.tests_config })} rows={r.tests} attended8wk={r.attended_8wk} />
-        <p className="text-xs text-muted print:hidden">Tip: tap "Save as PDF" and pick "Save as PDF" as the printer to keep a copy.</p>
+        <p className="text-xs text-muted print:hidden">Tip: tap &ldquo;Save as PDF&rdquo;, then pick &ldquo;Save as PDF&rdquo; as the printer in the box that opens to keep a copy.</p>
       </div>
     </div>
   );

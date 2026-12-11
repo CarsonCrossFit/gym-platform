@@ -11,7 +11,8 @@ declare
 begin
   g := app.create_gym('t-' || left(replace(gen_random_uuid()::text,'-',''), 10), 'Test Gym', owner, 'o@test.local', 'O', 'Wner');
   today := (now() at time zone tz)::date;
-  update public.gym_settings set rules = rules || '{"booking_window_days": 30}'::jsonb where gym_id = g;
+  -- plan-based workout visibility has its own test (program_access.sql)
+  update public.gym_settings set rules = rules || '{"booking_window_days": 30, "programming_by_plan": false}'::jsonb where gym_id = g;
   perform set_config('request.jwt.claims', json_build_object('sub', owner, 'role', 'authenticated')::text, true);
 
   -- ===== STORE =====

@@ -121,12 +121,12 @@ export function friendlyStripeError(e: unknown): string {
 }
 
 /** Finds or creates the Stripe customer for a person, and remembers it. */
-export async function ensureCustomer(personId: string) {
+export async function ensureCustomer(personId: string, o: { fresh?: boolean } = {}) {
   const stripe = requireStripe();
   const admin = supabaseAdmin();
   const { data: p } = await admin.from("people").select("id, gym_id, first_name, last_name, email, phone, stripe_customer_id, household_id").eq("id", personId).single();
   if (!p) throw new BillingError("Person not found.");
-  if (p.stripe_customer_id) return { customerId: p.stripe_customer_id as string, person: p };
+  if (p.stripe_customer_id && !o.fresh) return { customerId: p.stripe_customer_id as string, person: p };
   const c = await stripe.customers.create(
     {
       name: `${p.first_name} ${p.last_name}`.trim(),
@@ -134,7 +134,8 @@ export async function ensureCustomer(personId: string) {
       phone: p.phone ?? undefined,
       metadata: { gym_id: p.gym_id, person_id: p.id },
     },
-    { ...(await gymOpts(p.gym_id)), idempotencyKey: `customer-${p.id}` },
+    // a fresh one (the saved customer was deleted in Stripe) needs its own key, or Stripe replays the old answer
+    { ...(await gymOpts(p.gym_id)), idempotencyKey: o.fresh ? `customer-${p.id}-${Date.now()}` : `customer-${p.id}` },
   );
   await admin.from("people").update({ stripe_customer_id: c.id }).eq("id", p.id);
   return { customerId: c.id, person: { ...p, stripe_customer_id: c.id } };

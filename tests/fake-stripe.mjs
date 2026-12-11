@@ -185,6 +185,13 @@ const server = http.createServer(async (req, res) => {
   }
   if (p === "/v1/customers" && req.method === "GET") return send(res, list(Object.values(db.customers).map(custObj), url));
   if ((m = p.match(/^\/v1\/customers\/(cus_\w+)\/payment_methods$/))) return send(res, list(Object.values(db.pms).filter((x) => x.customer === m[1]), url));
+  // account credit (referral rewards, staff credit): a balance transaction on the customer
+  if ((m = p.match(/^\/v1\/customers\/(cus_\w+)\/balance_transactions$/)) && req.method === "POST") {
+    const c = db.customers[m[1]];
+    if (!c) return err(res, 404, "No such customer", "resource_missing");
+    c.balance = (c.balance ?? 0) + Number(form.amount);
+    return done({ id: id("cbtxn"), object: "customer_balance_transaction", customer: c.id, amount: Number(form.amount), currency: form.currency ?? "usd", description: form.description ?? null, ending_balance: c.balance });
+  }
   if ((m = p.match(/^\/v1\/customers\/(cus_\w+)$/))) {
     const c = db.customers[m[1]];
     if (!c) return err(res, 404, `No such customer: '${m[1]}'`, "resource_missing");

@@ -44,7 +44,10 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   for (const a of recent ?? []) if (!lastTouch.has(a.person_id) || lastTouch.get(a.person_id)! < a.created_at) lastTouch.set(a.person_id, a.created_at);
   const leadOf = new Map((leadIds ?? []).map((l) => [l.person_id, l.id]));
   const href = (pid: string) => (leadOf.has(pid) ? `/admin/leads/${leadOf.get(pid)}` : `/admin/people/${pid}`);
-  const freshRows = (fresh ?? []).filter((l) => !(l.people as unknown as { archived_at: string | null }).archived_at);
+  // "reach out fast": leads from the last 24 hours go on top (newest first) so they never sit behind "Show more"
+  const d1 = new Date(Date.now() - 86400000).toISOString();
+  const freshAll = (fresh ?? []).filter((l) => !(l.people as unknown as { archived_at: string | null }).archived_at);
+  const freshRows = [...freshAll.filter((l) => l.created_at >= d1).reverse(), ...freshAll.filter((l) => l.created_at < d1)];
   const atRisk = (risky ?? []).filter((p) => !lastTouch.has(p.id)).slice(0, 15);
   const payments = (pastDue ?? []).filter((m) => !(lastTouch.get(m.person_id) && lastTouch.get(m.person_id)! > d3));
   const taskRows = (tasks ?? []).filter((t) => t.people);
