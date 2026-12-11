@@ -247,6 +247,17 @@ const server = http.createServer(async (req, res) => {
       if (form.metadata) s.metadata = { ...s.metadata, ...form.metadata };
       if (form.default_payment_method) s.default_payment_method = form.default_payment_method;
       if (form.pause_collection !== undefined) s.pause_collection = form.pause_collection || null;
+      // billing adjustments: a no-charge gap until trial_end; a last day (cancel_at); a member's own price (price_data)
+      if (form.trial_end) { const it0 = s.items.data[0]; s.status = "trialing"; s.trial_end = Number(form.trial_end); it0.current_period_end = Number(form.trial_end); }
+      if (form.cancel_at !== undefined) s.cancel_at = form.cancel_at ? Number(form.cancel_at) : null;
+      if (form.items?.[0]?.price_data) {
+        const pd = form.items[0].price_data;
+        if (!db.products[pd.product]) return err(res, 400, `No such product: '${pd.product}'`);
+        const price = { id: id("price"), object: "price", product: pd.product, currency: pd.currency ?? "usd", unit_amount: Number(pd.unit_amount), recurring: { interval: pd.recurring?.interval, interval_count: Number(pd.recurring?.interval_count ?? 1) }, active: false };
+        db.prices[price.id] = price;
+        const item = s.items.data.find((x) => x.id === form.items[0].id) ?? s.items.data[0];
+        item.price = price; s.proration_behavior = form.proration_behavior ?? "create_prorations";
+      }
       const it = form.items?.[0];
       if (it?.price) {
         const price = db.prices[it.price];
@@ -259,6 +270,14 @@ const server = http.createServer(async (req, res) => {
     }
     const ex = [].concat(form.expand ?? [], [...url.searchParams.entries()].filter(([k]) => k.startsWith("expand")).map(([, v]) => v));
     return done(subOut(s, ex));
+  }
+  // plan-change preview: the difference between the new and current price (good enough for the screens)
+  if (p === "/v1/invoices/create_preview" && req.method === "POST") {
+    const s = db.subs[form.subscription];
+    if (!s) return err(res, 400, `No such subscription: '${form.subscription}'`);
+    const np = db.prices[form.subscription_details?.items?.[0]?.price];
+    if (!np) return err(res, 400, "No such price");
+    return send(res, { object: "invoice", amount_due: np.unit_amount - (s.items.data[0].price.unit_amount ?? 0), lines: { data: [] } });
   }
   if (p === "/v1/billing_portal/sessions" && req.method === "POST") {
     if (!db.customers[form.customer]) return err(res, 400, `No such customer: '${form.customer}'`);

@@ -11,6 +11,8 @@ const EVENT_LABEL: Record<string, string> = {
   joined: "Started a membership", freeze: "Freeze", freeze_ended: "Freeze ended", cancel: "Cancellation", cancel_undone: "Cancellation undone",
   plan_change: "Plan changed", payment_failed: "Payment failed", payment_recovered: "Payment recovered", dunning_step: "Failed-payment follow-up",
   refund: "Refund", credit: "Account credit", card_updated: "Card updated",
+  bill_date_moved: "Bill date moved", extended: "Free days added", price_changed: "Price changed", freeze_changed: "Freeze end changed",
+  pack_adjusted: "Pack adjusted", end_date_set: "End date set", end_date_cleared: "End date removed",
 };
 
 export async function BillingPanel({ personId, isAdmin }: { personId: string; isAdmin: boolean }) {
@@ -46,7 +48,7 @@ export async function BillingPanel({ personId, isAdmin }: { personId: string; is
                   <PayStatus status={p.status} />
                   <span className="font-semibold tabular-nums w-20 text-right">{money(p.amount_cents)}</span>
                   <div className="flex gap-1.5">
-                    {p.receipt_url && <a href={p.receipt_url} target="_blank" className="text-sm font-medium text-brand-strong underline-offset-2 hover:underline">Receipt</a>}
+                    <a href={`/invoice/${p.id}`} className="text-sm font-medium text-brand-strong underline-offset-2 hover:underline" data-testid="staff-invoice">Invoice</a>
                     {isAdmin && ["succeeded", "partially_refunded"].includes(p.status) && <PaymentRowActions paymentId={p.id} maxCents={p.amount_cents - p.refunded_cents} />}
                   </div>
                 </li>
@@ -73,7 +75,11 @@ export async function BillingPanel({ personId, isAdmin }: { personId: string; is
             <ol className="px-5 pb-4 space-y-3">
               {events.data!.map((e) => {
                 const d = e.detail as Record<string, string | number>;
-                const extra = e.kind === "freeze" ? `${fmtDate(String(d.start))} to ${fmtDate(String(d.end))}` : e.kind === "cancel" ? `${d.reason}${d.effective ? `, last day ${fmtDate(String(d.effective))}` : ""}` : e.kind === "plan_change" ? `to ${d.to}` : e.kind === "dunning_step" ? String(d.label) : e.kind === "refund" || e.kind === "credit" ? `${money(Number(d.amount))}: ${d.reason}` : e.kind === "joined" ? String(d.plan ?? "") : "";
+                const extra = e.kind === "freeze" ? `${fmtDate(String(d.start))} to ${fmtDate(String(d.end))}` : e.kind === "cancel" ? `${d.reason}${d.effective ? `, last day ${fmtDate(String(d.effective))}` : ""}` : e.kind === "plan_change" ? `to ${d.to}` : e.kind === "dunning_step" ? String(d.label) : e.kind === "refund" || e.kind === "credit" ? `${money(Number(d.amount))}: ${d.reason}` : e.kind === "joined" ? String(d.plan ?? "")
+                  : e.kind === "bill_date_moved" || e.kind === "freeze_changed" ? `${fmtDate(String(d.from))} to ${fmtDate(String(d.to))}${d.reason ? `: ${d.reason}` : ""}`
+                  : e.kind === "extended" ? `${d.days} days, now ends ${fmtDate(String(d.end_date))}`
+                  : e.kind === "price_changed" ? `${money(Number(d.from))} to ${money(Number(d.to))}${d.reason ? `: ${d.reason}` : ""}`
+                  : e.kind === "end_date_set" ? `Last day ${fmtDate(String(d.date))}` : "";
                 return (
                   <li key={e.id} className="text-sm border-l-2 border-line pl-3">
                     <p className="font-medium">{EVENT_LABEL[e.kind] ?? e.kind}</p>

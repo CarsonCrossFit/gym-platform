@@ -245,6 +245,37 @@ export async function changePlanAction(membershipId: string, planId: string, pro
   return r;
 }
 
+// --- billing adjustments (front desk and up) ---
+const nice = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+async function adjust<T>(membershipId: string, fn: (actor: string) => Promise<T>, ok: (d: T) => string): Promise<R> {
+  const ctx = await requireContext(DESK);
+  const m = await ownMembership(ctx.gymId, membershipId);
+  const r = await run(() => fn(ctx.userId));
+  revalidatePath(`/admin/people/${m.person_id}`);
+  return r.error ? r : { ok: ok(r.data as T) };
+}
+export async function moveBillDateAction(membershipId: string, date: string, reason: string): Promise<R> {
+  return adjust(membershipId, (actor) => B.moveBillDate({ membershipId, date, reason: reason.trim() || undefined, actor }), (d) => `Next bill moved to ${nice(d.to)}. Nothing is charged before then.`);
+}
+export async function extendAction(membershipId: string, days: number, reason: string): Promise<R> {
+  return adjust(membershipId, (actor) => B.extendMembership({ membershipId, days, reason: reason.trim() || undefined, actor }), (d) => d.kind === "bill" ? `Added ${days} free days. Next bill ${nice(d.to)}.` : `Added ${days} days. Now ends ${nice(d.to)}.`);
+}
+export async function customPriceAction(membershipId: string, dollars: string, reason: string): Promise<R> {
+  const c = cents(dollars);
+  if (!String(dollars).trim()) return { error: "Enter the new price." };
+  return adjust(membershipId, (actor) => B.setCustomPrice({ membershipId, cents: c, reason: reason.trim() || undefined, actor }), () => `New price ${B.moneyStr(c)} starts at the next bill.`);
+}
+export async function editFreezeAction(membershipId: string, endDate: string): Promise<R> {
+  return adjust(membershipId, (actor) => B.editFreeze({ membershipId, endDate, actor }), (d) => `Freeze now ends ${nice(d.to)}. Billing restarts then.`);
+}
+export async function adjustPackAction(membershipId: string, classesDelta: number, endDate: string, reason: string): Promise<R> {
+  return adjust(membershipId, (actor) => B.adjustPack({ membershipId, classesDelta, endDate: endDate || null, reason: reason.trim() || undefined, actor }),
+    (d) => `${d.left == null ? "" : `${d.left} class${d.left === 1 ? "" : "es"} left. `}${d.end ? `Expires ${nice(d.end)}.` : "No expiry."}`);
+}
+export async function setEndDateAction(membershipId: string, date: string): Promise<R> {
+  return adjust(membershipId, (actor) => B.setEndDate({ membershipId, date: date || null, actor }), () => date ? `Membership ends ${nice(date)}. No bills after that.` : "End date removed. It keeps going.");
+}
+
 export async function refundAction(paymentId: string, amountDollars: string, reason: string): Promise<R> {
   const ctx = await requireContext(ADMIN);
   const { data: p } = await supabaseAdmin().from("payments").select("gym_id, person_id").eq("id", paymentId).single();

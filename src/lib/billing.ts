@@ -6,6 +6,7 @@ import { sendEmail } from "@/lib/email";
 import { sendSms } from "@/lib/sms";
 import { siteUrl } from "@/lib/site";
 import { money, fmtDate } from "@/lib/utils";
+import { zonedTime } from "@/lib/time";
 import {
   getStripe, requireStripe, gymOpts, ensureCustomer, priceFor, BillingError, unix, isoDate, stripeMode, withGymStripe, platformFee, platformFeePercent, assertGym,
 } from "@/lib/stripe";
@@ -568,13 +569,142 @@ export async function changePlan(membershipId: string, newPlanId: string, prorat
     const sub = await stripe.subscriptions.retrieve(m.stripe_subscription_id, {}, await gymOpts(m.gym_id));
     const price = await priceFor(plan.id);
     await stripe.subscriptions.update(sub.id, {
-      items: [{ id: sub.items.data[0].id, price }], proration_behavior: "always_invoice",
-      proration_date: prorationDate || undefined, payment_behavior: "error_if_incomplete",
+      items: [{ id: sub.items.data[0].id, price }],
+      // prorationDate < 0: start the new plan at the next bill date (no charge or credit now)
+      ...(prorationDate < 0 ? { proration_behavior: "none" as const } : { proration_behavior: "always_invoice" as const, proration_date: prorationDate || undefined, payment_behavior: "error_if_incomplete" as const }),
       metadata: { ...sub.metadata, plan_id: plan.id },
     }, await gymOpts(m.gym_id));
   }
   await admin.from("memberships").update({ plan_id: plan.id, price_cents: plan.price_cents }).eq("id", m.id);
-  await logBillingEvent(admin, { gym_id: m.gym_id, person_id: m.person_id, membership_id: m.id, kind: "plan_change", detail: { to: plan.name }, actor });
+  await logBillingEvent(admin, { gym_id: m.gym_id, person_id: m.person_id, membership_id: m.id, kind: "plan_change", detail: { to: plan.name, when: prorationDate < 0 ? "next_bill" : "now" }, actor });
+}
+
+// ---------------------------------------------------------------------------
+// Billing adjustments (front desk / owner): move the bill date, free days, custom price, freeze end, packs, end date
+// ---------------------------------------------------------------------------
+
+/** 9:00 AM on a day in the gym's time zone, as Stripe seconds (the same time first charges use). */
+async function billMoment(admin: Admin, gymId: string, ymd: string) {
+  const { data } = await admin.from("gym_settings").select("contact").eq("gym_id", gymId).single();
+  const tz = (data?.contact?.timezone as string) || "America/Los_Angeles";
+  return Math.floor(zonedTime(ymd, "09:00", tz).getTime() / 1000);
+}
+export const moneyStr = (c: number) => money(c);
+const isLive = (m: MembershipRow) => ["active", "past_due", "frozen"].includes(m.status);
+
+/**
+ * Move the next bill date (e.g. line it up with the 1st, or push it out). Nothing is charged in between;
+ * from that date the member is billed every period as usual. In Stripe this is a no-charge gap until the new date.
+ */
+export async function moveBillDate(o: { membershipId: string; date: string; reason?: string; actor: string | null }) {
+  const admin = supabaseAdmin();
+  const m = await getMembership(admin, o.membershipId);
+  if (!isLive(m) || !m.next_bill_date) throw new BillingError("Only a monthly (or weekly/yearly) membership has a bill date to move.");
+  if (m.status === "frozen") throw new BillingError("End or edit the freeze first; billing restarts when it ends.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(o.date) || o.date <= today()) throw new BillingError("Pick a date after today.");
+  if (o.date > addDays(today(), 400)) throw new BillingError("Pick a date within the next year.");
+  const stripe = getStripe();
+  if (m.billing === "stripe" && m.stripe_subscription_id && stripe) {
+    await stripe.subscriptions.update(m.stripe_subscription_id, { trial_end: await billMoment(admin, m.gym_id, o.date), proration_behavior: "none" }, await gymOpts(m.gym_id));
+  }
+  await admin.from("memberships").update({ next_bill_date: o.date }).eq("id", m.id);
+  await logBillingEvent(admin, { gym_id: m.gym_id, person_id: m.person_id, membership_id: m.id, kind: "bill_date_moved", detail: { from: m.next_bill_date, to: o.date, reason: o.reason }, actor: o.actor });
+  return { from: m.next_bill_date, to: o.date };
+}
+
+/** Give free days: a monthly plan's next bill moves later; a pack or fixed-term membership gets a later end date. */
+export async function extendMembership(o: { membershipId: string; days: number; reason?: string; actor: string | null }) {
+  const admin = supabaseAdmin();
+  const m = await getMembership(admin, o.membershipId);
+  const days = Math.round(o.days);
+  if (!(days >= 1 && days <= 365)) throw new BillingError("Add between 1 and 365 days.");
+  if (m.next_bill_date && isLive(m) && m.status !== "frozen") {
+    const to = addDays(m.next_bill_date > today() ? m.next_bill_date : today(), days);
+    await moveBillDate({ membershipId: m.id, date: to, reason: o.reason ?? `${days} free days`, actor: o.actor });
+    return { kind: "bill" as const, to };
+  }
+  if (m.end_date) {
+    const to = addDays(m.end_date, days);
+    const revive = m.status === "expired" && to >= today();
+    await admin.from("memberships").update({ end_date: to, ...(revive ? { status: "active" } : {}) }).eq("id", m.id);
+    if (revive) await syncPersonStatus(admin, m.person_id);
+    await logBillingEvent(admin, { gym_id: m.gym_id, person_id: m.person_id, membership_id: m.id, kind: "extended", detail: { days, end_date: to, reason: o.reason }, actor: o.actor });
+    return { kind: "end" as const, to };
+  }
+  if (m.status === "frozen") throw new BillingError("This membership is frozen. Change the freeze end date instead.");
+  throw new BillingError("This membership has no bill date or end date to extend.");
+}
+
+/** A member's own price from the next bill on (a deal, a grandfathered rate, staff pricing). The plan stays the same. */
+export async function setCustomPrice(o: { membershipId: string; cents: number; reason?: string; actor: string | null }) {
+  const admin = supabaseAdmin();
+  const m = await getMembership(admin, o.membershipId);
+  if (!isLive(m)) throw new BillingError("Only a current membership can get a new price.");
+  if (!(o.cents >= 0 && o.cents <= 1_000_000)) throw new BillingError("Enter a price between $0 and $10,000.");
+  const stripe = getStripe();
+  if (m.billing === "stripe" && m.stripe_subscription_id && stripe) {
+    const opts = await gymOpts(m.gym_id);
+    const sub = await stripe.subscriptions.retrieve(m.stripe_subscription_id, {}, opts);
+    const item = sub.items.data[0];
+    const product = typeof item.price.product === "string" ? item.price.product : item.price.product.id;
+    await stripe.subscriptions.update(sub.id, {
+      items: [{ id: item.id, price_data: { currency: item.price.currency || "usd", product, unit_amount: o.cents, recurring: { interval: item.price.recurring?.interval ?? "month", interval_count: item.price.recurring?.interval_count ?? 1 } } }],
+      proration_behavior: "none",
+    }, opts);
+  }
+  await admin.from("memberships").update({ price_cents: o.cents }).eq("id", m.id);
+  await logBillingEvent(admin, { gym_id: m.gym_id, person_id: m.person_id, membership_id: m.id, kind: "price_changed", detail: { from: m.price_cents, to: o.cents, reason: o.reason }, actor: o.actor });
+}
+
+/** Change when the current (or upcoming) freeze ends. Billing restarts on the new date. */
+export async function editFreeze(o: { membershipId: string; endDate: string; actor: string | null }) {
+  const admin = supabaseAdmin();
+  const m = await getMembership(admin, o.membershipId);
+  const { data: f } = await admin.from("freezes").select("*").eq("membership_id", m.id).in("status", ["active", "scheduled"]).order("start_date").limit(1).maybeSingle();
+  if (!f) throw new BillingError("There's no freeze to change.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(o.endDate) || o.endDate <= today() || o.endDate <= f.start_date) throw new BillingError("Pick an end date after today and after the freeze starts.");
+  if (o.endDate > addDays(f.start_date, 365)) throw new BillingError("A freeze can't run longer than a year.");
+  const stripe = getStripe();
+  if (f.status === "active" && m.billing === "stripe" && m.stripe_subscription_id && stripe) {
+    await stripe.subscriptions.update(m.stripe_subscription_id, { pause_collection: { behavior: "void", resumes_at: Math.floor(new Date(`${o.endDate}T12:00:00Z`).getTime() / 1000) } }, await gymOpts(m.gym_id));
+  }
+  await admin.from("freezes").update({ end_date: o.endDate }).eq("id", f.id);
+  if (f.status === "active") await admin.from("memberships").update({ frozen_until: o.endDate }).eq("id", m.id);
+  await logBillingEvent(admin, { gym_id: m.gym_id, person_id: m.person_id, membership_id: m.id, kind: "freeze_changed", detail: { from: f.end_date, to: o.endDate }, actor: o.actor });
+  return { from: f.end_date as string, to: o.endDate };
+}
+
+/** Packs and class passes: add or take away classes and change the expiry date. */
+export async function adjustPack(o: { membershipId: string; classesDelta: number; endDate?: string | null; reason?: string; actor: string | null }) {
+  const admin = supabaseAdmin();
+  const m = await getMembership(admin, o.membershipId);
+  if (m.classes_remaining == null && !m.end_date) throw new BillingError("This isn't a pack or class pass.");
+  const left = m.classes_remaining == null ? null : Math.max(0, m.classes_remaining + Math.round(o.classesDelta || 0));
+  const end = o.endDate === undefined ? m.end_date : o.endDate;
+  if (end && !/^\d{4}-\d{2}-\d{2}$/.test(end)) throw new BillingError("Pick a valid date.");
+  const revive = m.status === "expired" && (!end || end >= today()) && (left == null || left > 0);
+  await admin.from("memberships").update({ classes_remaining: left, end_date: end, ...(revive ? { status: "active" } : {}) }).eq("id", m.id);
+  if (revive) await syncPersonStatus(admin, m.person_id);
+  await logBillingEvent(admin, { gym_id: m.gym_id, person_id: m.person_id, membership_id: m.id, kind: "pack_adjusted", detail: { classes: { from: m.classes_remaining, to: left }, end: { from: m.end_date, to: end }, reason: o.reason }, actor: o.actor });
+  return { left, end };
+}
+
+/** A last day for a recurring membership (e.g. a 6-month commitment, or moving away). null clears it. */
+export async function setEndDate(o: { membershipId: string; date: string | null; actor: string | null }) {
+  const admin = supabaseAdmin();
+  const m = await getMembership(admin, o.membershipId);
+  if (!isLive(m)) throw new BillingError("Only a current membership can get an end date.");
+  if (o.date && (!/^\d{4}-\d{2}-\d{2}$/.test(o.date) || o.date <= today())) throw new BillingError("Pick a date after today.");
+  const stripe = getStripe();
+  if (m.billing === "stripe" && m.stripe_subscription_id && stripe) {
+    await stripe.subscriptions.update(m.stripe_subscription_id, o.date
+      ? { cancel_at: await billMoment(admin, m.gym_id, o.date), proration_behavior: "none" }
+      : { cancel_at: "" as unknown as number, cancel_at_period_end: false }, await gymOpts(m.gym_id));
+  }
+  await admin.from("memberships").update(o.date
+    ? { cancel_effective_date: o.date, cancel_reason: m.cancel_effective_date ? undefined : "Set end date" }
+    : { cancel_effective_date: null, cancel_reason: null, cancel_requested_at: null }).eq("id", m.id);
+  await logBillingEvent(admin, { gym_id: m.gym_id, person_id: m.person_id, membership_id: m.id, kind: o.date ? "end_date_set" : "end_date_cleared", detail: { date: o.date }, actor: o.actor });
 }
 
 // ---------------------------------------------------------------------------

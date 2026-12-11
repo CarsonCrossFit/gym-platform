@@ -11,7 +11,7 @@ import { PushToggle } from "@/components/push-toggle";
 import { cookies } from "next/headers";
 import { DisplaySettings } from "@/components/display-settings";
 import { MEMBER_CHOICES, MEMBER_DEFAULT, MEMBER_MAX, THEME_COOKIE, pickTabs, themeOf } from "@/lib/app-tabs";
-import { Palette, ChevronRight, QrCode, MessageCircle, BarChart3, Trophy, Gift, ShoppingBag } from "lucide-react";
+import { Palette, ChevronRight, QrCode, MessageCircle, BarChart3, Trophy, Gift, ShoppingBag, Receipt } from "lucide-react";
 
 export default async function Account() {
   const ctx = await requireContext();
@@ -44,6 +44,7 @@ export default async function Account() {
         <ul className="divide-y divide-line">
           {[
             { href: "/app/account#display", label: "Display", hint: "Dark mode and your bottom tabs", icon: <Palette size={18} /> },
+            { href: "/app/invoices", label: "Invoices", hint: "Every bill and receipt, save as PDF", icon: <Receipt size={18} /> },
             { href: "/app/messages", label: "Messages", hint: "Chat with the gym team", icon: <MessageCircle size={18} /> },
             { href: "/app/stats", label: "My stats", hint: "Streak, calendar and PR charts", icon: <BarChart3 size={18} /> },
             ...(ctx.settings.rules.store_app_enabled !== false ? [{ href: "/app/store", label: "Store", hint: "Shirts, drinks and gear", icon: <ShoppingBag size={18} /> }] : []),

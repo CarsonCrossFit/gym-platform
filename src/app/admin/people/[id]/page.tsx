@@ -36,7 +36,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
 
   const [waiverStatus, memberships, checkins, checkinCount, activities, sigs, household, login, plansRes] = await Promise.all([
     supabase.from("people_waiver_status").select("*").eq("person_id", id).single(),
-    supabase.from("memberships").select("*, plans(name, price_cents, interval)").eq("person_id", id).order("start_date", { ascending: false }),
+    supabase.from("memberships").select("*, plans(name, price_cents, interval), freezes(status, end_date)").eq("person_id", id).order("start_date", { ascending: false }),
     supabase.from("check_ins").select("id, checked_in_at, method, class_name").eq("person_id", id).order("checked_in_at", { ascending: false }).limit(tab === "attendance" ? 200 : 5),
     supabase.from("check_ins").select("id", { count: "exact", head: true }).eq("person_id", id),
     supabase.from("activities").select("*").eq("person_id", id).order("created_at", { ascending: false }).limit(100),
@@ -183,14 +183,16 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
                         {m.cancel_effective_date && m.status !== "cancelled" && <Badge tone="yellow">Cancels {fmtDate(m.cancel_effective_date)}</Badge>}
                       </p>
                       <p className="text-xs text-muted mt-0.5">
-                        {canMoney && price != null ? `${money(price)}${plan?.interval && plan.interval !== "once" ? `/${plan.interval}` : ""} · ` : ""}{billedBy}
+                        {canMoney && price != null ? `${money(price)}${plan?.interval && plan.interval !== "once" ? `/${plan.interval}` : ""}${plan && m.price_cents != null && m.price_cents !== plan.price_cents ? " (their own price)" : ""} · ` : ""}{billedBy}
                         {m.start_date ? ` · started ${fmtDate(m.start_date)}` : ""}{m.end_date ? ` · ends ${fmtDate(m.end_date)}` : ""}
                         {m.next_bill_date && m.status !== "frozen" ? ` · next bill ${fmtDate(m.next_bill_date)}` : ""}{m.frozen_until ? ` · frozen until ${fmtDate(m.frozen_until)}` : ""}
                         {m.classes_remaining != null ? ` · ${m.classes_remaining} classes left` : ""}{m.cancel_reason ? ` · reason: ${m.cancel_reason}` : ""}
                       </p>
                     </div>
                     <MembershipActions
-                      m={{ id: m.id, status: m.status, billing: m.billing, next_bill_date: m.next_bill_date, cancel_effective_date: m.cancel_effective_date, plan_name: plan?.name ?? "membership", price_cents: price ?? null }}
+                      m={{ id: m.id, status: m.status, billing: m.billing, next_bill_date: m.next_bill_date, cancel_effective_date: m.cancel_effective_date, plan_name: plan?.name ?? "membership", price_cents: price ?? null,
+                        frozen_until: m.frozen_until, end_date: m.end_date, classes_remaining: m.classes_remaining, plan_price_cents: plan?.price_cents ?? null,
+                        freeze_end: ((m.freezes ?? []) as { status: string; end_date: string }[]).find((f) => f.status === "active" || f.status === "scheduled")?.end_date ?? null }}
                       plans={plans} maxWeeks={Number(ctx.settings.rules.freeze_max_weeks ?? 8)} isAdmin={isAdmin} testMode={stripeMode() !== "live"}
                     />
                   </li>

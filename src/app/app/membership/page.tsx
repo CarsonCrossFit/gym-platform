@@ -20,7 +20,7 @@ export default async function MyMembership({ searchParams }: { searchParams: Pro
   const me = ctx.personId;
   const [{ data: ms }, { data: pays }, { data: plans }] = await Promise.all([
     me ? supabase.from("memberships").select("*, plans(name, interval, kind, contract_months)").eq("person_id", me).in("status", ["active", "frozen", "past_due"]).order("start_date", { ascending: false }) : Promise.resolve({ data: [] }),
-    me ? supabase.from("payments").select("id, amount_cents, refunded_cents, status, description, created_at, receipt_url").eq("person_id", me).order("created_at", { ascending: false }).limit(24) : Promise.resolve({ data: [] }),
+    me ? supabase.from("payments").select("id, amount_cents, refunded_cents, status, description, created_at, receipt_url").eq("person_id", me).order("created_at", { ascending: false }).limit(6) : Promise.resolve({ data: [] }),
     supabase.from("plans").select("id, name, price_cents, interval, kind").eq("gym_id", ctx.gymId).eq("visible_online", true).eq("is_active", true).order("price_cents", { ascending: false }),
   ]);
   const card = me ? await cardOnFile(me) : null;
@@ -81,18 +81,20 @@ export default async function MyMembership({ searchParams }: { searchParams: Pro
       </Card>
 
       <section>
-        <h2 className="font-semibold mb-2">Payments</h2>
+        <div className="flex items-center justify-between mb-2"><h2 className="font-semibold">Payments</h2><Link href="/app/invoices" className="text-sm font-medium text-brand-strong" data-testid="all-invoices">All invoices</Link></div>
         <Card>
           {!(pays ?? []).length ? <p className="p-4 text-sm text-muted">No payments yet.</p> : (
             <ul className="divide-y divide-line">
               {pays!.map((p) => (
-                <li key={p.id} className="px-4 py-3 flex items-center gap-3">
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium truncate">{p.description ?? "Payment"}</p>
-                    <p className="text-xs text-muted">{fmtDate(p.created_at)}{p.receipt_url ? <> · <a href={p.receipt_url} target="_blank" className="text-brand-strong font-medium">Receipt</a></> : null}</p>
-                  </div>
-                  <PayStatus status={p.status} />
-                  <span className="font-semibold tabular-nums">{money(p.amount_cents)}</span>
+                <li key={p.id}>
+                  <Link href={`/invoice/${p.id}`} className="px-4 py-3 flex items-center gap-3 active:bg-bg">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{p.description ?? "Payment"}</p>
+                      <p className="text-xs text-muted">{fmtDate(p.created_at)} · Invoice</p>
+                    </div>
+                    <PayStatus status={p.status} />
+                    <span className="font-semibold tabular-nums">{money(p.amount_cents)}</span>
+                  </Link>
                 </li>
               ))}
             </ul>
