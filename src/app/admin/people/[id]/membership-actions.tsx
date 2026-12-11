@@ -210,6 +210,7 @@ export function SellPlan({ personId, plans, hasCard, stripeOn, label = "Sell a p
                 <button type="button" key={x.v} onClick={() => setMethod(x.v as typeof method)} className={`h-11 px-3 rounded-lg border text-sm text-left font-medium ${method === x.v ? "border-brand bg-brand-soft text-brand-strong" : "border-line"}`}>{x.l}</button>
               ))}
             </div>
+            {!stripeOn && <p className="mt-2 text-sm text-muted" data-testid="cards-off">Card payments show up here once Stripe is connected in <a href="/admin/settings/connections" className="font-medium text-brand-strong underline-offset-2 hover:underline">Settings &gt; Connections</a>.</p>}
           </div>
           {res?.checkoutUrl ? (
             <div className="rounded-xl border border-line p-3 space-y-2">

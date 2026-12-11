@@ -82,6 +82,8 @@ export default async function MemberHome() {
         {me && <Link href="/app/checkin" className={buttonClass("secondary", "md", "shrink-0")}><QrCode size={16} aria-hidden />Check in</Link>}
       </div>
 
+      <InstallHint />
+
       {anns.length > 0 && (
         <section className="rounded-xl bg-brand-soft p-3 space-y-2" data-testid="app-announcements">
           {anns.map((a) => (
@@ -225,7 +227,6 @@ export default async function MemberHome() {
           ))}
         </div>
       </section>
-      <InstallHint />
     </div>
   );
 }

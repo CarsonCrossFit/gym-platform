@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InstallHint } from "../install-hint";
 import { TestInvite } from "./test-invite";
 import { requireContext } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -59,6 +60,7 @@ export default async function Account() {
           ))}
         </ul>
       </Card>
+      <InstallHint always />
       <Card className="p-4"><PushToggle /><TestInvite /></Card>
       <section id="display">
         <h2 className="font-semibold mb-2">Display</h2>
