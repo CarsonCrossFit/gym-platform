@@ -75,6 +75,8 @@ const LABELS: Record<string, string | null> = {
   "/app/book": "Recovery & appointments",
   "/app/checkin": "Check-in code",
   "/app/membership": "Membership",
+  "/app/invoices": "Invoices",
+  "/app/programs": "",
   "/app/account": "Account",
   "/app/refer": "Bring a friend",
   "/app/messages": "Messages",

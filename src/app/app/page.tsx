@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { coveredPrograms, PROGRAM_BLURB } from "@/lib/program-access";
 import { requireContext } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { myFamily } from "@/lib/member";
@@ -25,7 +26,9 @@ export default async function MemberHome() {
   const { count: visits30 } = me ? await supabase.from("check_ins").select("id", { count: "exact", head: true }).eq("person_id", me.id).gte("checked_in_at", new Date(Date.now() - 30 * 86400000).toISOString()) : { count: 0 };
   const { count: total } = me ? await supabase.from("check_ins").select("id", { count: "exact", head: true }).eq("person_id", me.id) : { count: 0 };
   const { data: lastVisit } = me ? await supabase.from("check_ins").select("checked_in_at, class_name").eq("person_id", me.id).order("checked_in_at", { ascending: false }).limit(1).maybeSingle() : { data: null };
-  const programs = ctx.settings.programs.filter((p) => p.enabled || p.coming_soon);
+  // "Add to your training": programs their membership doesn't include yet, plus ones coming soon (Foundations is onboarding, not an add-on)
+  const covered = await coveredPrograms(ctx.gymId, me?.id ?? null, ctx.settings.programs.map((p) => p.key));
+  const programs = ctx.settings.programs.filter((p) => p.key !== "foundations" && (p.coming_soon || (p.enabled && !covered?.has(p.key))));
   const lift = ctx.settings.contact.lift_check_url;
   const isMember = me && !["lead", "former", "cancelled"].includes(me.status);
   const { data: pastDue } = me ? await supabase.from("memberships").select("id, booking_locked").eq("person_id", me.id).eq("status", "past_due").limit(1).maybeSingle() : { data: null };
@@ -216,17 +219,20 @@ export default async function MemberHome() {
         )}
       </nav>
 
-      <section aria-labelledby="programs-h">
-        <h2 id="programs-h" className="mb-1.5 text-sm font-medium text-muted">Programs</h2>
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 scrollbar-none">
-          {programs.map((p) => (
-            <div key={p.key} className="shrink-0 rounded-lg border border-line bg-surface px-3 py-2">
-              <p className="whitespace-nowrap text-sm font-medium">{p.name}</p>
-              {p.coming_soon ? <Badge tone="violet">Coming soon</Badge> : <p className="text-xs text-muted">Available</p>}
-            </div>
-          ))}
-        </div>
-      </section>
+      {programs.length > 0 && (
+        <section aria-labelledby="programs-h" data-testid="addon-programs">
+          <h2 id="programs-h" className="mb-1.5 text-sm font-medium text-muted">{covered ? "Add to your training" : "Programs"}</h2>
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 scrollbar-none">
+            {programs.map((p) => (
+              <Link key={p.key} href={`/app/programs/${p.key}`} data-program={p.key} className="shrink-0 w-40 rounded-xl border border-line bg-surface p-3 active:bg-bg">
+                <p className="text-sm font-semibold truncate">{p.name}</p>
+                <p className="mt-0.5 text-xs text-muted line-clamp-2 min-h-8">{PROGRAM_BLURB[p.key] ?? "Tap to learn more."}</p>
+                <p className="mt-2 text-xs font-medium">{p.coming_soon ? <Badge tone="violet">Coming soon</Badge> : <span className="text-brand-strong">{covered ? "Ask about adding" : "Learn more"}</span>}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
