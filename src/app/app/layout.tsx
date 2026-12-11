@@ -1,3 +1,4 @@
+import { GymHint } from "@/components/gym-hint";
 import { requireContext } from "@/lib/context";
 import { iconUrl } from "@/lib/app-icon";
 import { MobileShell, type Tab } from "@/components/mobile-shell";
@@ -30,6 +31,7 @@ export default async function MemberLayout({ children }: { children: React.React
   return (
     <>
       <ThemeStyle accent={ctx.settings.brand.accent_color} />
+      <GymHint id={ctx.gymId} />
       <MobileShell gymName={ctx.gymName} logo={ctx.settings.brand.logo_url} tabs={tabs} theme={themeOf(jar.get(THEME_COOKIE)?.value)}
         right={<div className="flex items-center gap-1">
           {ctx.role !== "member" && <Link href={ctx.role === "coach" ? "/coach" : "/admin"} className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-muted">Staff view</Link>}

@@ -27,20 +27,31 @@ export type GymContext = {
 /** Who is signed in, which gym they are working in, and their role there. Cached per request. */
 export const getContext = cache(async (): Promise<GymContext | null> => {
   const supabase = await supabaseServer();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
+  // The signed-in person's token is checked on this server (no trip); the full user record (for two-step) is fetched
+  // alongside their gyms instead of before them.
+  const { data: cl } = await supabase.auth.getClaims();
+  const uid = cl?.claims?.sub;
+  if (!uid) return null;
   const path = (await headers()).get("x-path") ?? "/";
+  const jar = await cookies();
+  const wanted = jar.get("gym_id")?.value;
+  // the gym this device used last (a hint only: it is checked against their gyms below)
+  const hint = wanted ?? jar.get("gym_hint")?.value;
+  const [{ data: { user } }, { data: rows }, { data: isAdmin }, early] = await Promise.all([
+    supabase.auth.getUser(),
+    // the gym's settings come along in the same trip
+    supabase.from("gym_users").select("gym_id, role, person_id, gyms(name, slug, gym_settings(*))").eq("user_id", uid),
+    supabase.rpc("is_platform_admin"),
+    // that gym's features can come in the same trip too
+    hint && /^[0-9a-f-]{36}$/.test(hint) ? supabase.rpc("gym_features", { p_gym: hint }) : Promise.resolve(null),
+  ]);
+  if (!user || user.id !== uid) return null;
   // Two-step sign-in: someone who turned it on must enter the code from their phone app before anything else.
   // (factors come from the fresh user record, so a reset by the owner takes effect straight away)
   const twoStepOn = (user.factors ?? []).some((f) => f.status === "verified");
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  const aal = { currentLevel: cl?.claims?.aal };
   if (twoStepOn && aal?.currentLevel !== "aal2") redirect(`/login/verify?next=${encodeURIComponent(path)}`);
-  const [{ data: rows }, { data: isAdmin }] = await Promise.all([
-    supabase.from("gym_users").select("gym_id, role, person_id, gyms(name, slug)").eq("user_id", user.id),
-    supabase.rpc("is_platform_admin"),
-  ]);
   const platformAdmin = isAdmin === true;
-  const jar = await cookies();
   const gyms = (rows ?? []).map((r) => ({ id: r.gym_id, name: (r.gyms as unknown as { name: string }).name, role: r.role as Role }));
 
   // Support visit: a platform admin opens another gym (only while its owner allows it; the database checks the grant).
@@ -60,13 +71,14 @@ export const getContext = cache(async (): Promise<GymContext | null> => {
   }
 
   if (!rows?.length) return null;
-  const wanted = jar.get("gym_id")?.value;
   // on a gym's own web address, that gym comes first
   const hostSlug = (await headers()).get("x-gym-slug");
   const row = (hostSlug && rows.find((r) => (r.gyms as unknown as { slug: string }).slug === hostSlug)) || rows.find((r) => r.gym_id === wanted) || rows[0];
+  const embedded = (row.gyms as unknown as { gym_settings: Settings | Settings[] | null }).gym_settings;
+  const pre = Array.isArray(embedded) ? embedded[0] : embedded;
   const [{ data: settings }, { data: acc }] = await Promise.all([
-    supabase.from("gym_settings").select("*").eq("gym_id", row.gym_id).single(),
-    supabase.rpc("gym_features", { p_gym: row.gym_id }),
+    pre ? Promise.resolve({ data: pre }) : supabase.from("gym_settings").select("*").eq("gym_id", row.gym_id).single(),
+    early && row.gym_id === hint && !early.error ? Promise.resolve(early) : supabase.rpc("gym_features", { p_gym: row.gym_id }),
   ]);
   // The gym asks office staff to use two-step sign-in: until they set it up, the setup page is the only page they get.
   if ((settings as Settings | null)?.rules?.require_two_step === true && DESK.includes(row.role as Role) && !twoStepOn

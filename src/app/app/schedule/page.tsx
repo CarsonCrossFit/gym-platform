@@ -15,22 +15,23 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const supabase = await supabaseServer();
   const tz = tzOf(ctx);
-  await ensureSessions(ctx);
   const days = bookableDays(ctx);
   const day = sp.d && days.includes(sp.d) ? sp.d : days[0];
-  const { me, family } = await myFamily(ctx);
-  const who = family.find((f) => f.id === sp.for) ?? family[0] ?? null;
 
   // Search looks through every bookable day; otherwise one day at a time.
   const text = (sp.q ?? "").trim().toLowerCase().slice(0, 60);
   const when = TIMES.find((t) => t.key === sp.t) ?? null;
   const searching = !!text;
   const base = supabase.from("class_sessions").select(SESSION_COLS).eq("gym_id", ctx.gymId);
-  const [{ data: sess }, coaches, { data: resources }] = await Promise.all([
-    (searching ? base.in("local_date", days) : base.eq("local_date", day)).order("starts_at"),
-    getCoaches(ctx),
-    supabase.from("resources").select("id").eq("gym_id", ctx.gymId).eq("is_active", true).limit(1),
+  const [{ me, family }, [{ data: sess }, coaches, { data: resources }]] = await Promise.all([
+    myFamily(ctx),
+    Promise.all([
+      ensureSessions(ctx).then(() => (searching ? base.in("local_date", days) : base.eq("local_date", day)).order("starts_at")),
+      getCoaches(ctx),
+      supabase.from("resources").select("id").eq("gym_id", ctx.gymId).eq("is_active", true).limit(1),
+    ]),
   ]);
+  const who = family.find((f) => f.id === sp.for) ?? family[0] ?? null;
   const all = ((sess ?? []) as Session[]).filter((s) => new Date(s.ends_at) > new Date());
   const programKeys = [...new Set(all.map((s) => s.program_key))];
   const program = sp.program && (programKeys.includes(sp.program) || sp.program === "foundations") ? sp.program : null;
@@ -39,39 +40,40 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const list = all.filter((s) => (!program || s.program_key === program)
     && (!when || (hourOf(s.starts_at) >= when.from && hourOf(s.starts_at) < when.to))
     && (!text || [s.name, progName(s.program_key), coachNames(s.coach_ids, coaches), s.room ?? ""].join(" ").toLowerCase().includes(text)));
-  const { data: mine } = who && list.length
-    ? await supabase.from("bookings").select("id, session_id, status, waitlisted_at").eq("person_id", who.id).in("session_id", list.map((s) => s.id))
-    : { data: [] };
+  // everything about the classes on screen in one trip
+  const dates = [...new Set(list.map((s) => s.local_date))];
+  const ids = list.map((s) => s.id);
+  const rosterOn = ctx.settings.rules.show_class_roster !== false && list.length > 0;
+  const [{ data: mine }, { data: rows }, { data: plansOf }, { data: feels }] = await Promise.all([
+    who && list.length ? supabase.from("bookings").select("id, session_id, status, waitlisted_at").eq("person_id", who.id).in("session_id", ids) : Promise.resolve({ data: [] }),
+    // Who's going: first name + last initial of everyone booked, when the gym allows it. Read with the server key because
+    // members can't read other people's bookings; limited to this gym's sessions on screen and to names only.
+    rosterOn ? supabaseAdmin().from("bookings").select("session_id, person_id, people(first_name, last_name, photo_url)")
+      .eq("gym_id", ctx.gymId).in("session_id", ids).in("status", ["booked", "attended"]).order("created_at") : Promise.resolve({ data: [] }),
+    // Programs this person's membership covers (same rule as booking: no programs ticked = everything except Recovery and PT).
+    // No current membership = no block here; booking explains what to buy.
+    // (server key: members can't read staff-only plans, but this is their own family's membership)
+    who ? supabaseAdmin().from("memberships").select("status, plans(kind, allowed_programs)").eq("person_id", who.id).eq("gym_id", ctx.gymId).in("status", ["active", "past_due", "frozen"]) : Promise.resolve({ data: [] }),
+    // "How are you feeling" check-ins already sent for the class days on screen (one per day)
+    who && dates.length ? supabase.from("wellness_checkins").select("on_date, energy, sleep, soreness, note, pain").eq("person_id", who.id).in("on_date", dates) : Promise.resolve({ data: [] }),
+  ]);
   const positions = new Map<string, number>();
-  for (const b of (mine ?? []).filter((x) => x.status === "waitlisted")) {
+  await Promise.all((mine ?? []).filter((x) => x.status === "waitlisted").map(async (b) => {
     const { data: n } = await supabase.rpc("waitlist_position", { p_booking: b.id });
     positions.set(b.id, Number(n) || 1);
-  }
+  }));
   const byS = new Map((mine ?? []).map((b) => [b.session_id, b]));
-  // Who's going: first name + last initial of everyone booked, when the gym allows it. Read with the server key because
-  // members can't read other people's bookings; limited to this gym's sessions on screen and to names only.
   const going = new Map<string, Going[]>();
-  if (ctx.settings.rules.show_class_roster !== false && list.length) {
-    const { data: rows } = await supabaseAdmin().from("bookings").select("session_id, person_id, people(first_name, last_name, photo_url)")
-      .eq("gym_id", ctx.gymId).in("session_id", list.map((s) => s.id)).in("status", ["booked", "attended"]).order("created_at");
-    for (const r of (rows ?? []) as unknown as { session_id: string; person_id: string; people: { first_name: string | null; last_name: string | null; photo_url: string | null } | null }[]) {
-      const p = r.people; if (!p) continue;
-      const first = (p.first_name ?? "").trim(), last = (p.last_name ?? "").trim();
-      const g = going.get(r.session_id) ?? [];
-      g.push({ id: r.person_id, name: [first, last ? `${last[0]}.` : ""].filter(Boolean).join(" ") || "Member", initials: ((first[0] ?? "") + (last[0] ?? "")).toUpperCase() || "?", photo: p.photo_url, me: me?.id === r.person_id });
-      going.set(r.session_id, g);
-    }
+  for (const r of (rows ?? []) as unknown as { session_id: string; person_id: string; people: { first_name: string | null; last_name: string | null; photo_url: string | null } | null }[]) {
+    const p = r.people; if (!p) continue;
+    const first = (p.first_name ?? "").trim(), last = (p.last_name ?? "").trim();
+    const g = going.get(r.session_id) ?? [];
+    g.push({ id: r.person_id, name: [first, last ? `${last[0]}.` : ""].filter(Boolean).join(" ") || "Member", initials: ((first[0] ?? "") + (last[0] ?? "")).toUpperCase() || "?", photo: p.photo_url, me: me?.id === r.person_id });
+    going.set(r.session_id, g);
   }
-  // Programs this person's membership covers (same rule as booking: no programs ticked = everything except Recovery and PT).
-  // No current membership = no block here; booking explains what to buy.
-  // (server key: members can't read staff-only plans, but this is their own family's membership)
-  const { data: plansOf } = who ? await supabaseAdmin().from("memberships").select("status, plans(kind, allowed_programs)").eq("person_id", who.id).eq("gym_id", ctx.gymId).in("status", ["active", "past_due", "frozen"]) : { data: [] };
   const live = ((plansOf ?? []) as unknown as { plans: { kind: string; allowed_programs: string[] | null } | null }[]).map((m) => m.plans).filter((p) => p && p.kind !== "addon") as { allowed_programs: string[] | null }[];
   const covers = (k: string) => !live.length || live.some((p) => (p.allowed_programs ?? []).length ? p.allowed_programs!.includes(k) : !["recovery", "pt"].includes(k));
   const planBlock = (k: string) => covers(k) ? null : `Not included in ${who?.isMe ? "your" : `${who?.first_name}'s`} membership. Ask the front desk about adding ${progName(k)}.`;
-  // "How are you feeling" check-ins already sent for the class days on screen (one per day)
-  const dates = [...new Set(list.map((s) => s.local_date))];
-  const { data: feels } = who && dates.length ? await supabase.from("wellness_checkins").select("on_date, energy, sleep, soreness, note, pain").eq("person_id", who.id).in("on_date", dates) : { data: [] };
   const feelBy = new Map((feels ?? []).map((f) => [f.on_date as string, { energy: f.energy, sleep: f.sleep, soreness: f.soreness, note: f.note ?? "", pain: (f.pain ?? []) as string[] }]));
   const cutoffH = rule(ctx, "cancel_cutoff_hours", 2);
   const closesMin = rule(ctx, "booking_closes_minutes_before", 0);

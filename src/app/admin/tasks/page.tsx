@@ -29,7 +29,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     .eq("gym_id", ctx.gymId).eq("kind", "task").is("done_at", null).lt("due_at", endToday).order("due_at").limit(100);
   if (!everyone) tq = tq.or(`assigned_to.eq.${ctx.userId},assigned_to.is.null`);
   let nq = supabase.from("leads").select("id, created_at, source, interest, owner_user_id, people!leads_person_id_fkey(id, first_name, last_name, phone, photo_url, archived_at)")
-    .eq("gym_id", ctx.gymId).eq("stage", "new").is("last_contact_at", null).order("created_at").limit(50);
+    .eq("gym_id", ctx.gymId).eq("stage", "new").is("last_contact_at", null).order("created_at", { ascending: false }).limit(50);
   if (!everyone) nq = nq.or(`owner_user_id.eq.${ctx.userId},owner_user_id.is.null`);
 
   const [{ data: tasks }, { data: fresh }, { data: intros }, { data: risky }, { data: pastDue }, { data: recent }, { data: leadIds }] = await Promise.all([
@@ -47,7 +47,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   // "reach out fast": leads from the last 24 hours go on top (newest first) so they never sit behind "Show more"
   const d1 = new Date(Date.now() - 86400000).toISOString();
   const freshAll = (fresh ?? []).filter((l) => !(l.people as unknown as { archived_at: string | null }).archived_at);
-  const freshRows = [...freshAll.filter((l) => l.created_at >= d1).reverse(), ...freshAll.filter((l) => l.created_at < d1)];
+  // (loaded newest first so a long backlog never pushes today's leads off the list)
+  const freshRows = [...freshAll.filter((l) => l.created_at >= d1), ...freshAll.filter((l) => l.created_at < d1).reverse()];
   const atRisk = (risky ?? []).filter((p) => !lastTouch.has(p.id)).slice(0, 15);
   const payments = (pastDue ?? []).filter((m) => !(lastTouch.get(m.person_id) && lastTouch.get(m.person_id)! > d3));
   const taskRows = (tasks ?? []).filter((t) => t.people);

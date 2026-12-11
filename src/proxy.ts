@@ -36,7 +36,8 @@ export async function proxy(request: NextRequest) {
       },
     },
   );
-  await supabase.auth.getUser();
+  // refreshes an expiring session; the token is checked against the project's public signing key here, without a trip to Supabase
+  await supabase.auth.getClaims();
   return response;
 }
 

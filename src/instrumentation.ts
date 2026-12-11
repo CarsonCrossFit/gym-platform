@@ -7,3 +7,4 @@ export const onRequestError: Instrumentation.onRequestError = async (err, reques
   const { reportError } = await import("./lib/monitor");
   await reportError(err, { kind: context.routeType, path: request.path.split("?")[0], route: context.routePath });
 };
+

@@ -15,10 +15,15 @@ export const tzOf = (ctx: GymContext) => ctx.settings.contact.timezone || "Ameri
 export const todayFor = (ctx: GymContext) => localDate(new Date(), tzOf(ctx));
 export const rule = (ctx: GymContext, k: string, d: number) => { const v = Number(ctx.settings.rules?.[k]); return Number.isFinite(v) ? v : d; };
 
-/** Makes sure dated classes exist through the booking window (cheap and idempotent). */
+/** Makes sure dated classes exist through the booking window (idempotent). Done at most every 10 minutes per gym on a
+ *  server, since the nightly job and every schedule change already do it; this only fills the window as days roll on. */
+const lastEnsured = new Map<string, number>();
 export async function ensureSessions(ctx: GymContext) {
+  const at = lastEnsured.get(ctx.gymId) ?? 0;
+  if (Date.now() - at < 10 * 60 * 1000) return;
   const supabase = await supabaseServer();
-  await supabase.rpc("generate_sessions", { p_gym: ctx.gymId });
+  const { error } = await supabase.rpc("generate_sessions", { p_gym: ctx.gymId });
+  if (!error) lastEnsured.set(ctx.gymId, Date.now());
 }
 
 export async function sessionsBetween(ctx: GymContext, from: string, toExclusive: string, opts: { includeCancelled?: boolean } = {}) {

@@ -24,18 +24,26 @@ export default async function WorkoutPage({ searchParams }: { searchParams: Prom
   // members can look back as far as they like and ahead to tomorrow (later workouts aren't out yet); staff can look anywhere
   const staff = ctx.role !== "member";
   // (or further, when the gym has released a later workout early)
-  const { data: latest } = staff ? { data: null } : await supabase.from("workouts").select("day").eq("gym_id", ctx.gymId).gt("day", today).order("day", { ascending: false }).limit(1).maybeSingle();
-  const last = staff ? null : [addDays(today, 1), latest?.day as string | undefined].filter(Boolean).sort().at(-1)!;
   const asked = sp.day && /^\d{4}-\d{2}-\d{2}$/.test(sp.day) ? sp.day : today;
+  const programs = workoutPrograms(ctx.settings.programs);
+  // RLS only returns workouts members are allowed to see (posted + release time passed)
+  const COLS = "id, program_key, title, sections, benchmark, is_published";
+  const dayRows = (d: string) => supabase.from("workouts").select(COLS).eq("gym_id", ctx.gymId).eq("day", d);
+  const weekOf = (d: string) => { const st = weekStart(d); return supabase.from("workouts").select("day").eq("gym_id", ctx.gymId).gte("day", st).lte("day", addDays(st, 6)); };
+  // one trip for the usual case: the asked day, its week, the family and how far ahead members can look
+  const [{ data: latest }, { family }, first, firstWeek] = await Promise.all([
+    // (or further, when the gym has released a later workout early)
+    staff ? Promise.resolve({ data: null }) : supabase.from("workouts").select("day").eq("gym_id", ctx.gymId).gt("day", today).order("day", { ascending: false }).limit(1).maybeSingle(),
+    myFamily(ctx),
+    dayRows(asked),
+    weekOf(asked),
+  ]);
+  const last = staff ? null : [addDays(today, 1), latest?.day as string | undefined].filter(Boolean).sort().at(-1)!;
   const day = last && asked > last ? last : asked;
   const start = weekStart(day);
   const week = Array.from({ length: 7 }, (_, i) => addDays(start, i));
-  const { family } = await myFamily(ctx);
   const who = family.find((f) => f.id === sp.who) ?? family[0];
-  const programs = workoutPrograms(ctx.settings.programs);
-  // RLS only returns workouts members are allowed to see (posted + release time passed)
-  const { data: list } = await supabase.from("workouts").select("id, program_key, title, sections, benchmark, is_published").eq("gym_id", ctx.gymId).eq("day", day);
-  const { data: weekRows } = await supabase.from("workouts").select("day").eq("gym_id", ctx.gymId).gte("day", week[0]).lte("day", week[6]);
+  const [{ data: list }, { data: weekRows }] = day === asked ? [first, firstWeek] : await Promise.all([dayRows(day), weekOf(day)]);
   const hasWorkout = new Set((weekRows ?? []).map((r) => r.day as string));
   const avail = programs.filter((p) => (list ?? []).some((w) => w.program_key === p.key));
   const program = avail.find((p) => p.key === sp.program) ?? avail[0];

@@ -200,3 +200,29 @@ dialog[open].sheet-dialog { animation: sheet-up 180ms ease-out; }
 .app-dark .text-brand-strong { color: color-mix(in oklab, var(--brand) 70%, white); }
 .app-dark .hover\:bg-black\/5:hover { background-color: rgb(255 255 255 / 0.06); }
 .app-dark img[alt^="QR code"] { background: #fff; }
+
+/* ---- Tap feedback (src/components/tap-feedback.tsx) ---- */
+/* the link you tapped dims until the next screen is in */
+[data-nav-pressed] { opacity: .55; transition: opacity .1s; }
+/* a button that is waiting shows a spinner over its label */
+button[data-waiting] { position: relative; color: transparent !important; opacity: 1 !important; }
+button[data-waiting] > * { visibility: hidden; }
+button[data-waiting]::after {
+  content: ""; position: absolute; inset: 0; margin: auto; width: 1.1em; height: 1.1em; border-radius: 9999px;
+  border: 2px solid currentColor; border-color: var(--wait-ink, var(--ink)); border-right-color: transparent;
+  animation: spin .7s linear infinite; visibility: visible;
+}
+.bg-brand[data-waiting] { --wait-ink: var(--brand-fg); }
+.bg-ink[data-waiting], button[data-waiting].text-white, .bg-red-600[data-waiting] { --wait-ink: #fff; }
+@keyframes spin { to { transform: rotate(360deg) } }
+/* top loading bar: grows quickly, then slowly, until the screen arrives */
+.nav-bar-going { animation: nav-grow 8s cubic-bezier(.1,.7,.2,1) forwards; transform-origin: left; }
+.nav-bar-done { animation: nav-done .25s ease-out forwards; transform-origin: left; }
+@keyframes nav-grow { 0% { transform: scaleX(0) } 10% { transform: scaleX(.45) } 100% { transform: scaleX(.92) } }
+@keyframes nav-done { 0% { transform: scaleX(.92); opacity: 1 } 100% { transform: scaleX(1); opacity: 0 } }
+/* every tappable thing reacts the moment a finger is down */
+@media (pointer: coarse) {
+  a, button, [role="button"], summary, label:has(input) { -webkit-tap-highlight-color: transparent; }
+  a:active, [role="button"]:active, summary:active { opacity: .7; }
+}
+@media (prefers-reduced-motion: reduce) { .nav-bar-going, .nav-bar-done { animation-duration: .01s; } }

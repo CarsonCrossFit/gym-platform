@@ -1,3 +1,4 @@
+import { GymHint } from "@/components/gym-hint";
 import { requireContext, DESK } from "@/lib/context";
 import { AdminShell } from "@/components/admin-shell";
 import { AccountBanner } from "@/components/account-banner";
@@ -25,6 +26,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <>
       <ThemeStyle accent={ctx.settings.brand.accent_color} />
+      <GymHint id={ctx.gymId} />
       <AdminShell
         gymName={ctx.gymName}
         logo={ctx.settings.brand.logo_url}

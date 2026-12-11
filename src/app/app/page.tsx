@@ -23,24 +23,30 @@ export default async function MemberHome() {
   const supabase = await supabaseServer();
   const { me, family } = await myFamily(ctx);
   const needs = family.filter((f) => f.waiver !== "current");
-  const { count: visits30 } = me ? await supabase.from("check_ins").select("id", { count: "exact", head: true }).eq("person_id", me.id).gte("checked_in_at", new Date(Date.now() - 30 * 86400000).toISOString()) : { count: 0 };
-  const { count: total } = me ? await supabase.from("check_ins").select("id", { count: "exact", head: true }).eq("person_id", me.id) : { count: 0 };
-  const { data: lastVisit } = me ? await supabase.from("check_ins").select("checked_in_at, class_name").eq("person_id", me.id).order("checked_in_at", { ascending: false }).limit(1).maybeSingle() : { data: null };
-  // "Add to your training": programs their membership doesn't include yet, plus ones coming soon (Foundations is onboarding, not an add-on)
-  const covered = await coveredPrograms(ctx.gymId, me?.id ?? null, ctx.settings.programs.map((p) => p.key));
-  const programs = ctx.settings.programs.filter((p) => p.key !== "foundations" && (p.coming_soon || (p.enabled && !covered?.has(p.key))));
-  const lift = ctx.settings.contact.lift_check_url;
-  const isMember = me && !["lead", "former", "cancelled"].includes(me.status);
-  const { data: pastDue } = me ? await supabase.from("memberships").select("id, booking_locked").eq("person_id", me.id).eq("status", "past_due").limit(1).maybeSingle() : { data: null };
   const tz = tzOf(ctx);
   const today = localDate(new Date(), tz);
   const wPrograms = workoutPrograms(ctx.settings.programs).map((p) => p.key);
-  const [{ data: todays }, { data: shout }, anns, live] = await Promise.all([
+  const famIds = family.map((f) => f.id);
+  const none = Promise.resolve({ data: null, count: 0 });
+  // everything on Home in one trip (they used to load one after another)
+  const [{ count: visits30 }, { count: total }, { data: lastVisit }, covered, { data: pastDue }, { data: todays }, { data: shout }, anns, live, { data: nextUp }, { data: notes }] = await Promise.all([
+    me ? supabase.from("check_ins").select("id", { count: "exact", head: true }).eq("person_id", me.id).gte("checked_in_at", new Date(Date.now() - 30 * 86400000).toISOString()) : none,
+    me ? supabase.from("check_ins").select("id", { count: "exact", head: true }).eq("person_id", me.id) : none,
+    me ? supabase.from("check_ins").select("checked_in_at, class_name").eq("person_id", me.id).order("checked_in_at", { ascending: false }).limit(1).maybeSingle() : none,
+    // "Add to your training": programs their membership doesn't include yet, plus ones coming soon (Foundations is onboarding, not an add-on)
+    coveredPrograms(ctx.gymId, me?.id ?? null, ctx.settings.programs.map((p) => p.key)),
+    me ? supabase.from("memberships").select("id, booking_locked").eq("person_id", me.id).eq("status", "past_due").limit(1).maybeSingle() : none,
     supabase.from("workouts").select("id, program_key, title, sections, benchmark").eq("gym_id", ctx.gymId).eq("day", today),
     supabase.rpc("member_shoutouts", { p_gym: ctx.gymId }),
     liveAnnouncements(ctx.gymId, today, "app"),
     liveChallenges(ctx.gymId, today),
+    famIds.length ? supabase.from("bookings").select("id, status, person_id, class_sessions!inner(name, starts_at, ends_at, status)").in("person_id", famIds).in("status", ["booked", "waitlisted"])
+      .gte("class_sessions.ends_at", new Date().toISOString()).limit(40) : Promise.resolve({ data: [] }),
+    famIds.length ? supabase.from("notifications").select("id, title, body, url, created_at").in("person_id", famIds).is("read_at", null).gte("created_at", new Date(Date.now() - 3 * 86400000).toISOString()).order("created_at", { ascending: false }).limit(3) : Promise.resolve({ data: [] }),
   ]);
+  const programs = ctx.settings.programs.filter((p) => p.key !== "foundations" && (p.coming_soon || (p.enabled && !covered?.has(p.key))));
+  const lift = ctx.settings.contact.lift_check_url;
+  const isMember = me && !["lead", "former", "cancelled"].includes(me.status);
   const chals = await Promise.all(live.slice(0, 3).map(async (c) => {
     const rows = await standings(c.id);
     const mine = rows.find((r) => r.me) ?? null;
@@ -52,12 +58,6 @@ export default async function MemberHome() {
   const shouts = ((shout ?? []) as { kind: string; name: string; photo: string | null; text: string }[]).slice(0, 5);
   const storeOn = ctx.settings.rules.store_app_enabled !== false;
   const nutrition = ctx.settings.programs.find((p) => p.key === "nutrition");
-  const famIds = family.map((f) => f.id);
-  const [{ data: nextUp }, { data: notes }] = famIds.length ? await Promise.all([
-    supabase.from("bookings").select("id, status, person_id, class_sessions!inner(name, starts_at, ends_at, status)").in("person_id", famIds).in("status", ["booked", "waitlisted"])
-      .gte("class_sessions.ends_at", new Date().toISOString()).limit(40),
-    supabase.from("notifications").select("id, title, body, url, created_at").in("person_id", famIds).is("read_at", null).gte("created_at", new Date(Date.now() - 3 * 86400000).toISOString()).order("created_at", { ascending: false }).limit(3),
-  ]) : [{ data: [] }, { data: [] }];
   const upcoming = (nextUp ?? []).map((b) => ({ ...b, s: b.class_sessions as unknown as { name: string; starts_at: string; status: string } }))
     .filter((b) => b.s.status === "scheduled").sort((a, b) => a.s.starts_at.localeCompare(b.s.starts_at));
 
