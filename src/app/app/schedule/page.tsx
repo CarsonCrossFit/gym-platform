@@ -32,7 +32,8 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     ]),
   ]);
   const who = family.find((f) => f.id === sp.for) ?? family[0] ?? null;
-  const all = ((sess ?? []) as Session[]).filter((s) => new Date(s.ends_at) > new Date());
+  // a day's finished classes stay on the list (greyed, no Book); a search only lists ones still to come
+  const all = ((sess ?? []) as Session[]).filter((s) => !searching || new Date(s.ends_at) > new Date());
   const programKeys = [...new Set(all.map((s) => s.program_key))];
   const program = sp.program && (programKeys.includes(sp.program) || sp.program === "foundations") ? sp.program : null;
   const progName = (k: string) => ctx.settings.programs.find((p) => p.key === k)?.name ?? k;

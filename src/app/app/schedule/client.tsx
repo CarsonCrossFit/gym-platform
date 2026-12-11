@@ -91,6 +91,13 @@ export function ClassList({ items, personId, personName, tz, empty, focus = null
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30000); return () => window.clearInterval(t); }, []);
   // an invite opens the schedule on that class: bring it into view
   useEffect(() => { if (focus) document.querySelector(`[data-class-id="${focus}"]`)?.scrollIntoView({ block: "center" }); }, [focus]);
+  // later in the day the finished classes sit on top: bring the next one into view
+  useEffect(() => {
+    if (focus) return;
+    const next = document.querySelector("[data-class]:not([data-ended])");
+    const prev = next?.previousElementSibling;
+    if (prev?.matches("[data-ended]")) next?.scrollIntoView({ block: "start", behavior: "instant" as ScrollBehavior });
+  }, [focus, items.length]);
   const [, start] = useTransition();
   // a second tap while the first is still on its way does nothing (no double booking or double cancel)
   const lock = useRef(new Set<string>());
@@ -136,7 +143,7 @@ export function ClassList({ items, personId, personName, tz, empty, focus = null
     });
   };
 
-  if (items.length === 0) return empty === null ? null : <div className="rounded-2xl border border-dashed border-line p-8 text-center text-sm text-muted">{empty ?? "No more classes this day. Try another day above."}</div>;
+  if (items.length === 0) return empty === null ? null : <div className="rounded-2xl border border-dashed border-line p-8 text-center text-sm text-muted">{empty ?? "No classes this day. Try another day above."}</div>;
 
   return (
     <div className="space-y-2.5">
@@ -147,17 +154,19 @@ export function ClassList({ items, personId, personName, tz, empty, focus = null
         const mine = st === "booked" || st === "attended";
         const started = now >= new Date(c.starts_at).getTime();
         const closed = now >= new Date(c.closesAt ?? c.starts_at).getTime();
+        const ended = now >= new Date(c.ends_at).getTime();
         const head = c.dayLabel && c.dayLabel !== items[i - 1]?.dayLabel;
         return (
           <Fragment key={c.id}>
           {head && <h2 className="pt-2 text-sm font-semibold text-muted">{c.dayLabel}</h2>}
-          <div data-class data-class-id={c.id} data-started={started || undefined} className={cn("rounded-2xl border bg-surface px-4 py-3", mine ? "border-emerald-300" : "border-line", c.cancelled && "opacity-60", focus === c.id && "ring-2 ring-brand/40 border-brand")}
+          <div data-class data-class-id={c.id} data-started={started || undefined} data-ended={ended || undefined} className={cn("rounded-2xl border bg-surface px-4 py-3 scroll-mt-28", ended && !mine && "opacity-60", mine ? "border-emerald-300" : "border-line", c.cancelled && "opacity-60", focus === c.id && "ring-2 ring-brand/40 border-brand")}
             style={{ boxShadow: `inset 4px 0 0 ${c.color}` }}>
             <div className="flex items-center gap-3">
               <div className="flex-1 min-w-0">
                 <p className="flex items-baseline gap-2">
                   <span className="text-lg font-bold tabular-nums leading-tight">{fmtTime(c.starts_at, tz)}</span>
                   {c.cancelled ? <span className="text-sm font-medium text-red-700">Cancelled</span>
+                    : ended ? <span className="text-xs font-medium text-muted">{st === "attended" ? "Done" : "Finished"}</span>
                     : started ? <span className="text-xs font-medium text-muted">{mine ? "In progress" : "Started"}</span>
                     : closed && !mine && st !== "waitlisted" ? <span className="text-xs font-medium text-muted">Booking closed</span>
                     : <span className={cn("text-xs font-medium", full ? "text-amber-800" : c.capacity - c.booked <= 3 ? "text-orange-700" : "text-muted")}>{spotsLabel(c.capacity, c.booked, c.waiting)}</span>}
