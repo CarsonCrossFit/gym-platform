@@ -10,7 +10,7 @@ import { Sparkles, ChevronRight } from "lucide-react";
 
 export const metadata = { title: "Schedule" };
 
-export default async function Schedule({ searchParams }: { searchParams: Promise<{ d?: string; program?: string; for?: string; q?: string; t?: string; all?: string }> }) {
+export default async function Schedule({ searchParams }: { searchParams: Promise<{ d?: string; program?: string; for?: string; q?: string; t?: string; all?: string; c?: string }> }) {
   const ctx = await requireContext();
   const sp = await searchParams;
   const supabase = await supabaseServer();
@@ -63,6 +63,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     }
   }
   const cutoffH = rule(ctx, "cancel_cutoff_hours", 2);
+  const closesMin = rule(ctx, "booking_closes_minutes_before", 0);
   const items: ClassItem[] = list.map((s) => {
     const b = byS.get(s.id);
     return {
@@ -70,6 +71,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
       room: s.room, note: s.note, capacity: s.capacity, booked: s.booked_count, waiting: s.waitlist_count, cancelled: s.status === "cancelled", cancel_reason: s.cancel_reason,
       going: going.get(s.id),
       booking: b && ["booked", "waitlisted", "attended"].includes(b.status) ? { id: b.id, status: b.status, position: positions.get(b.id) ?? null } : null,
+      closesAt: new Date(new Date(s.starts_at).getTime() - closesMin * 60000).toISOString(),
       lateAt: new Date(new Date(s.starts_at).getTime() - cutoffH * 3600000).toISOString(),
       ...ageInfo(s.min_age ?? null, s.max_age ?? null, who, s.local_date),
       dayLabel: searching ? (s.local_date === todayFor(ctx) ? "Today" : fmtYmd(s.local_date, { weekday: "long", month: "short", day: "numeric" })) : undefined,
@@ -140,7 +142,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
 
       {searching && <p className="text-sm text-muted" role="status">{shown.length ? `${shown.length} class${shown.length === 1 ? "" : "es"} matching “${sp.q?.trim()}” in the next ${days.length} days` : `No classes match “${sp.q?.trim()}” in the next ${days.length} days.`}</p>}
 
-      {who ? <ClassList items={shown} personId={who.id} personName={who.isMe ? null : who.first_name} tz={tz} empty={searching ? null : when ? "No classes at that time of day. Try another time or day." : undefined} /> : <p className="text-sm text-muted">Your login isn&apos;t linked to a member profile yet. Ask the front desk.</p>}
+      {who ? <ClassList items={shown} focus={sp.c ?? null} personId={who.id} personName={who.isMe ? null : who.first_name} tz={tz} empty={searching ? null : when ? "No classes at that time of day. Try another time or day." : undefined} /> : <p className="text-sm text-muted">Your login isn&apos;t linked to a member profile yet. Ask the front desk.</p>}
 
       {hiddenCount > 0 && (
         <Link href={q({ all: "1" })} className="block text-center text-sm font-medium text-muted underline underline-offset-2 py-2">

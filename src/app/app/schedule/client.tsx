@@ -9,7 +9,8 @@ import { spotsLabel, fmtTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { toast as showToast } from "@/components/toast";
 import { buzz } from "@/components/phone-helpers";
-import { Check, Clock, Loader2, CalendarPlus, AlertCircle, PartyPopper, Search, X } from "lucide-react";
+import { Check, Clock, Loader2, CalendarPlus, AlertCircle, PartyPopper, Search, X, UserPlus } from "lucide-react";
+import { findClassmates, inviteToClass, type Classmate } from "@/lib/invite-actions";
 
 export type ClassItem = {
   id: string; name: string; starts_at: string; ends_at: string; color: string; coach: string; room: string | null; note: string | null;
@@ -17,6 +18,8 @@ export type ClassItem = {
   /** Who's booked (first name + last initial); missing when the gym hides it. */
   going?: Going[];
   booking: { id: string; status: string; position?: number | null } | null; lateAt: string;
+  /** When booking stops (class start, or earlier if the gym set that). */
+  closesAt?: string;
   ages?: string | null; ageBlock?: string | null;
   /** Set when the list spans several days (search results): a heading shows where the day changes. */
   dayLabel?: string;
@@ -71,13 +74,19 @@ function GoingRow({ going, onOpen }: { going: Going[]; onOpen: () => void }) {
   );
 }
 
-export function ClassList({ items, personId, personName, tz, empty }: { items: ClassItem[]; personId: string; personName: string | null; tz: string; empty?: string | null }) {
+export function ClassList({ items, personId, personName, tz, empty, focus = null }: { items: ClassItem[]; personId: string; personName: string | null; tz: string; empty?: string | null; focus?: string | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<BookResult | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<ClassItem | null>(null);
   const [who, setWho] = useState<ClassItem | null>(null);
+  const [inviting, setInviting] = useState<ClassItem | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  // keep "started" up to date while the screen stays open
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30000); return () => window.clearInterval(t); }, []);
+  // an invite opens the schedule on that class: bring it into view
+  useEffect(() => { if (focus) document.querySelector(`[data-class-id="${focus}"]`)?.scrollIntoView({ block: "center" }); }, [focus]);
   const [, start] = useTransition();
   // a second tap while the first is still on its way does nothing (no double booking or double cancel)
   const lock = useRef(new Set<string>());
@@ -130,24 +139,28 @@ export function ClassList({ items, personId, personName, tz, empty }: { items: C
         const full = c.booked >= c.capacity;
         const st = c.booking?.status;
         const mine = st === "booked" || st === "attended";
+        const started = now >= new Date(c.starts_at).getTime();
+        const closed = now >= new Date(c.closesAt ?? c.starts_at).getTime();
         const head = c.dayLabel && c.dayLabel !== items[i - 1]?.dayLabel;
         return (
           <Fragment key={c.id}>
           {head && <h2 className="pt-2 text-sm font-semibold text-muted">{c.dayLabel}</h2>}
-          <div data-class className={cn("rounded-2xl border bg-surface px-4 py-3", mine ? "border-emerald-300" : "border-line", c.cancelled && "opacity-60")}
+          <div data-class data-class-id={c.id} data-started={started || undefined} className={cn("rounded-2xl border bg-surface px-4 py-3", mine ? "border-emerald-300" : "border-line", c.cancelled && "opacity-60", focus === c.id && "ring-2 ring-brand/40 border-brand")}
             style={{ boxShadow: `inset 4px 0 0 ${c.color}` }}>
             <div className="flex items-center gap-3">
               <div className="flex-1 min-w-0">
                 <p className="flex items-baseline gap-2">
                   <span className="text-lg font-bold tabular-nums leading-tight">{fmtTime(c.starts_at, tz)}</span>
                   {c.cancelled ? <span className="text-sm font-medium text-red-700">Cancelled</span>
+                    : started ? <span className="text-xs font-medium text-muted">{mine ? "In progress" : "Started"}</span>
+                    : closed && !mine && st !== "waitlisted" ? <span className="text-xs font-medium text-muted">Booking closed</span>
                     : <span className={cn("text-xs font-medium", full ? "text-amber-800" : c.capacity - c.booked <= 3 ? "text-orange-700" : "text-muted")}>{spotsLabel(c.capacity, c.booked, c.waiting)}</span>}
                 </p>
                 <p className={cn("font-semibold leading-snug", c.cancelled && "line-through")}>{c.name}{c.ages && <span className="ml-2 align-middle text-xs font-semibold rounded-full bg-violet-50 text-violet-700 px-2 py-0.5">{c.ages}</span>}</p>
                 <p className="text-sm text-muted truncate">{[c.coach, c.room].filter(Boolean).join(" · ") || " "}</p>
               </div>
               {/* One clear action on the right: Book / Join waitlist. Booked and waitlisted classes get their own row below. */}
-              {!c.cancelled && !mine && st !== "waitlisted" && !c.ageBlock && (
+              {!c.cancelled && !mine && st !== "waitlisted" && !c.ageBlock && !closed && (
                 <Button size="lg" variant={full ? "outline" : "primary"} className={cn("shrink-0", personName || full ? "max-w-[46%] whitespace-normal leading-tight text-sm" : "w-24")} disabled={busy === c.id} onClick={() => book(c)}>
                   {busy === c.id && <Loader2 size={18} className="animate-spin" />}
                   {full ? "Join waitlist" : personName ? `Book for ${personName}` : "Book"}
@@ -160,7 +173,8 @@ export function ClassList({ items, personId, personName, tz, empty }: { items: C
               mine ? (
                 <div className="mt-2.5 flex gap-2">
                   <div className="flex-1 h-11 rounded-xl bg-emerald-50 text-emerald-800 font-semibold flex items-center justify-center gap-2"><Check size={18} />{st === "attended" ? "Checked in" : "Booked"}</div>
-                  {st === "booked" && <Button variant="outline" disabled={busy === c.id} className="h-11" onClick={() => (new Date() > new Date(c.lateAt) ? setConfirm(c) : cancel(c))}>Cancel</Button>}
+                  {st === "booked" && !started && <Button variant="outline" className="h-11 px-3" onClick={() => setInviting(c)} aria-label="Invite a friend" data-invite><UserPlus size={18} /><span className="max-[380px]:sr-only">Invite</span></Button>}
+                  {st === "booked" && !started && <Button variant="outline" disabled={busy === c.id} className="h-11" onClick={() => (new Date() > new Date(c.lateAt) ? setConfirm(c) : cancel(c))}>Cancel</Button>}
                   <a href={`/api/ics/booking/${c.booking!.id}`} className="h-11 w-11 shrink-0 rounded-lg border border-line grid place-items-center" aria-label="Add to calendar"><CalendarPlus size={18} /></a>
                 </div>
               ) : st === "waitlisted" ? (
@@ -188,6 +202,8 @@ export function ClassList({ items, personId, personName, tz, empty }: { items: C
         </div>
       </Sheet>
 
+      <InviteSheet c={inviting} tz={tz} onClose={() => setInviting(null)} />
+
       <Sheet open={!!who} onClose={() => setWho(null)} title={who ? `${who.name} · ${fmtTime(who.starts_at, tz)}` : "Who's going"}>
         <p className="text-sm text-muted mb-3">{who?.going?.length ?? 0} booked{who && who.waiting ? `, ${who.waiting} on the waitlist` : ""}</p>
         <ul className="divide-y divide-line" data-going-list>
@@ -212,5 +228,63 @@ export function ClassList({ items, personId, personName, tz, empty }: { items: C
         </div>
       </Sheet>
     </div>
+  );
+}
+
+/** Invite other members to a class you're booked into: search by name, tap Invite. They get a notification. */
+function InviteSheet({ c, tz, onClose }: { c: ClassItem | null; tz: string; onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const [people, setPeople] = useState<Classmate[]>([]);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [sent, setSent] = useState<string[]>([]);
+  const [searching, startSearch] = useTransition();
+  useEffect(() => { if (!c) { setQ(""); setPeople([]); setErr(null); setSent([]); } }, [c]);
+  useEffect(() => {
+    if (!c) return;
+    const text = q.trim();
+    if (text.length < 2) { setPeople([]); return; }
+    const t = window.setTimeout(() => startSearch(async () => {
+      const r = await findClassmates(c.id, text);
+      setErr(r.error ?? null); setPeople(r.people ?? []);
+    }), 250);
+    return () => window.clearTimeout(t);
+  }, [q, c]);
+  const invite = async (p: Classmate) => {
+    if (!c) return;
+    setBusy(p.id); setErr(null);
+    const r = await inviteToClass(c.id, p.id);
+    setBusy(null);
+    if (r.error) { setErr(r.error); return; }
+    setSent((x) => [...x, p.id]); buzz();
+    showToast(`Invite sent to ${p.name}`);
+  };
+  return (
+    <Sheet open={!!c} onClose={onClose} title={c ? `Invite to ${c.name} · ${fmtTime(c.starts_at, tz)}` : "Invite a friend"}>
+      <p className="text-sm text-muted mb-3">They&apos;ll get a notification and can book with one tap.</p>
+      <label className="flex h-12 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3">
+        <Search size={18} className="text-muted" aria-hidden />
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search members by name" aria-label="Search members by name" data-testid="invite-search"
+          className="h-full flex-1 bg-transparent text-base outline-none" />
+        {searching && <Loader2 size={16} className="animate-spin text-muted" />}
+      </label>
+      {err && <p role="alert" className="mt-2 text-sm text-red-700">{err}</p>}
+      <ul className="mt-2 divide-y divide-line" data-invite-list>
+        {people.map((p) => {
+          const done = sent.includes(p.id) || p.status === "invited";
+          return (
+            <li key={p.id} className="flex items-center gap-3 py-2">
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-ink/80 text-xs font-semibold text-white">{p.initials}</span>
+              <span className="flex-1 font-medium">{p.name}</span>
+              {p.status === "booked" ? <span className="text-sm text-emerald-700">Already booked</span>
+                : done ? <span className="inline-flex items-center gap-1 text-sm text-emerald-700"><Check size={16} />Invited</span>
+                : <Button size="sm" className="h-10" disabled={busy === p.id} onClick={() => invite(p)}>{busy === p.id && <Loader2 size={14} className="animate-spin" />}Invite</Button>}
+            </li>
+          );
+        })}
+      </ul>
+      {q.trim().length >= 2 && !searching && !people.length && !err && <p className="mt-3 text-sm text-muted">No members match that name.</p>}
+      <Button variant="ghost" size="lg" className="w-full mt-3" onClick={onClose}>Done</Button>
+    </Sheet>
   );
 }
