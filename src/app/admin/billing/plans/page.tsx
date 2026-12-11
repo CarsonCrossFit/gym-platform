@@ -20,6 +20,8 @@ export default async function PlansPage() {
   const counts = new Map<string, number>();
   for (const m of ms ?? []) if (m.plan_id) counts.set(m.plan_id, (counts.get(m.plan_id) ?? 0) + 1);
   const stripeOn = await cardsReady(ctx.gymId);
+  const progName = (k: string) => ctx.settings.programs.find((x) => x.key === k)?.name ?? k;
+  const coversAll = (plans ?? []).filter((p) => p.is_active && p.kind !== "addon" && !(p.allowed_programs ?? []).length);
   const unsynced = (plans ?? []).filter((p) => p.is_active && !p.stripe_price_id).length;
 
   return (
@@ -31,6 +33,12 @@ export default async function PlansPage() {
           <ButtonLink href="/admin/billing/plans/new"><Plus size={16} />New plan</ButtonLink>
         </div>
       </div>
+      {coversAll.length > 0 && (
+        <Card className="p-4 border-amber-200 bg-amber-50 text-amber-950 text-sm" data-testid="covers-all-note">
+          <p className="font-medium">{coversAll.length === 1 ? "1 plan covers" : `${coversAll.length} plans cover`} every program</p>
+          <p className="mt-0.5">{coversAll.map((p) => p.name).join(", ")}. Members on {coversAll.length === 1 ? "it" : "these"} can book every class and see all programming (except Recovery and PT). Open a plan and tick only the programs it includes, for example just Bootcamp.</p>
+        </Card>
+      )}
       {!plans?.length ? (
         <Card><Empty icon={<Tag size={22} />} title="No plans yet" body="Start with your main membership, a class pack and a drop-in." action={<ButtonLink href="/admin/billing/plans/new">Create a plan</ButtonLink>} /></Card>
       ) : (
@@ -45,6 +53,7 @@ export default async function PlansPage() {
                 <ChevronRight size={18} className="text-muted transition group-hover:translate-x-0.5" />
               </div>
               <p className="mt-3 text-2xl font-semibold tracking-tight">{money(p.price_cents)}<span className="text-sm font-normal text-muted">{intervalLabel(p.interval)}</span></p>
+              {p.kind !== "addon" && <p className="mt-2 text-sm text-muted" data-covers>Covers: {(p.allowed_programs ?? []).length ? (p.allowed_programs as string[]).map(progName).join(", ") : <span className="text-amber-700 font-medium">every program</span>}</p>}
               <div className="mt-3 flex flex-wrap gap-1.5">
                 <Badge tone="blue">{counts.get(p.id) ?? 0} on it</Badge>
                 {p.visible_online ? <Badge tone="green">Online</Badge> : <Badge>Staff only</Badge>}

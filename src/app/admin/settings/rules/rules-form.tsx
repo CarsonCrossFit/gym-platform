@@ -39,6 +39,7 @@ export function RulesForm({ rules: r }: { rules: Rules }) {
           <Row label="Late-cancel fee" name="late_cancel_fee_cents" value={r.late_cancel_fee_cents} suffix="" step="0.01" money />
           <Row label="No-show fee" name="no_show_fee_cents" value={r.no_show_fee_cents} suffix="" step="0.01" money />
           <div className="px-5 py-3"><Toggle name="show_class_roster" defaultChecked={r.show_class_roster !== false} label="Members can see who's booked in each class" hint="First name and last initial, in the member app's Schedule." /></div>
+          <div className="px-5 py-3"><Toggle name="programming_by_plan" defaultChecked={r.programming_by_plan !== false} label="Members only see workouts their membership covers" hint="Uses the programs ticked on each plan, like booking does. A Bootcamp-only member won't see CrossFit workouts." /></div>
           <div className="px-5 py-3"><Toggle name="foundations_required" defaultChecked={!!r.foundations_required} label="New members must finish Foundations before regular classes" hint="Coaches can mark someone exempt." /></div>
         </div>
       </Card>

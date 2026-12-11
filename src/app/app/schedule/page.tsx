@@ -62,6 +62,13 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
       going.set(r.session_id, g);
     }
   }
+  // Programs this person's membership covers (same rule as booking: no programs ticked = everything except Recovery and PT).
+  // No current membership = no block here; booking explains what to buy.
+  // (server key: members can't read staff-only plans, but this is their own family's membership)
+  const { data: plansOf } = who ? await supabaseAdmin().from("memberships").select("status, plans(kind, allowed_programs)").eq("person_id", who.id).eq("gym_id", ctx.gymId).in("status", ["active", "past_due", "frozen"]) : { data: [] };
+  const live = ((plansOf ?? []) as unknown as { plans: { kind: string; allowed_programs: string[] | null } | null }[]).map((m) => m.plans).filter((p) => p && p.kind !== "addon") as { allowed_programs: string[] | null }[];
+  const covers = (k: string) => !live.length || live.some((p) => (p.allowed_programs ?? []).length ? p.allowed_programs!.includes(k) : !["recovery", "pt"].includes(k));
+  const planBlock = (k: string) => covers(k) ? null : `Not included in ${who?.isMe ? "your" : `${who?.first_name}'s`} membership. Ask the front desk about adding ${progName(k)}.`;
   const cutoffH = rule(ctx, "cancel_cutoff_hours", 2);
   const closesMin = rule(ctx, "booking_closes_minutes_before", 0);
   const items: ClassItem[] = list.map((s) => {
@@ -74,13 +81,15 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
       closesAt: new Date(new Date(s.starts_at).getTime() - closesMin * 60000).toISOString(),
       lateAt: new Date(new Date(s.starts_at).getTime() - cutoffH * 3600000).toISOString(),
       ...ageInfo(s.min_age ?? null, s.max_age ?? null, who, s.local_date),
+      planBlock: planBlock(s.program_key),
       dayLabel: searching ? (s.local_date === todayFor(ctx) ? "Today" : fmtYmd(s.local_date, { weekday: "long", month: "short", day: "numeric" })) : undefined,
     };
   });
   // Classes this person can't take (e.g. a kids' class for an adult) stay out of the way unless asked for.
   const hideOthers = !program && !sp.all;
-  const shown = hideOthers ? items.filter((i) => !i.ageBlock || i.booking) : items;
+  const shown = hideOthers ? items.filter((i) => (!i.ageBlock && !i.planBlock) || i.booking) : items;
   const hiddenCount = items.length - shown.length;
+  const hiddenPlan = hideOthers ? items.filter((i) => i.planBlock && !i.ageBlock && !i.booking).length : 0;
   const q = (o: Record<string, string | null | undefined>) => {
     const u = new URLSearchParams();
     const m = { d: day, program, for: who && family.length > 1 ? who.id : null, q: sp.q?.trim() || null, t: when?.key ?? null, ...o };
@@ -146,7 +155,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
 
       {hiddenCount > 0 && (
         <Link href={q({ all: "1" })} className="block text-center text-sm font-medium text-muted underline underline-offset-2 py-2">
-          Show {hiddenCount} class{hiddenCount === 1 ? "" : "es"} for other ages
+          Show {hiddenCount} class{hiddenCount === 1 ? "" : "es"} {hiddenPlan === hiddenCount ? "not in your membership" : hiddenPlan ? "for other ages or not in your membership" : "for other ages"}
         </Link>
       )}
 

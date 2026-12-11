@@ -20,7 +20,7 @@ export type ClassItem = {
   booking: { id: string; status: string; position?: number | null } | null; lateAt: string;
   /** When booking stops (class start, or earlier if the gym set that). */
   closesAt?: string;
-  ages?: string | null; ageBlock?: string | null;
+  ages?: string | null; ageBlock?: string | null; planBlock?: string | null;
   /** Set when the list spans several days (search results): a heading shows where the day changes. */
   dayLabel?: string;
 };
@@ -160,7 +160,7 @@ export function ClassList({ items, personId, personName, tz, empty, focus = null
                 <p className="text-sm text-muted truncate">{[c.coach, c.room].filter(Boolean).join(" · ") || " "}</p>
               </div>
               {/* One clear action on the right: Book / Join waitlist. Booked and waitlisted classes get their own row below. */}
-              {!c.cancelled && !mine && st !== "waitlisted" && !c.ageBlock && !closed && (
+              {!c.cancelled && !mine && st !== "waitlisted" && !c.ageBlock && !c.planBlock && !closed && (
                 <Button size="lg" variant={full ? "outline" : "primary"} className={cn("shrink-0", personName || full ? "max-w-[46%] whitespace-normal leading-tight text-sm" : "w-24")} disabled={busy === c.id} onClick={() => book(c)}>
                   {busy === c.id && <Loader2 size={18} className="animate-spin" />}
                   {full ? "Join waitlist" : personName ? `Book for ${personName}` : "Book"}
@@ -184,6 +184,8 @@ export function ClassList({ items, personId, personName, tz, empty, focus = null
                 </div>
               ) : c.ageBlock ? (
                 <p className="mt-2 rounded-xl bg-bg text-muted text-sm font-medium px-3 py-2 text-center" data-age-block>{c.ageBlock}</p>
+              ) : c.planBlock ? (
+                <p className="mt-2 rounded-xl bg-bg text-muted text-sm font-medium px-3 py-2 text-center" data-plan-block>{c.planBlock}</p>
               ) : null
             )}
           </div>

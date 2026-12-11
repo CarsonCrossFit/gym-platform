@@ -57,7 +57,8 @@ export function PlanForm({ plan, programs }: { plan?: PlanFormValues; programs: 
         </div>
         <Field label="Description" hint="Shown on the online join page."><Textarea name="description" defaultValue={plan?.description ?? ""} placeholder="Up to 3 CrossFit classes a week, plus open gym." /></Field>
         <div>
-          <p className="text-sm font-medium mb-2">Programs this plan can book</p>
+          <p className="text-sm font-medium">Programs this plan covers</p>
+          <p className="text-sm text-muted mb-2">Members can only book these classes and see these workouts. Leave all off to cover every program except Recovery and PT.</p>
           <div className="flex flex-wrap gap-2">
             {programs.filter((p) => p.enabled).map((p) => (
               <label key={p.key} className="cursor-pointer">

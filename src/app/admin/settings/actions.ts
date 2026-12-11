@@ -40,7 +40,7 @@ export async function saveBranding(_: R, fd: FormData): Promise<R> {
 
 const NUMBER_RULES = ["booking_window_days", "booking_closes_minutes_before", "cancel_cutoff_hours", "no_show_after_minutes", "waitlist_cutoff_minutes", "past_due_lock_days", "freeze_max_weeks", "freeze_max_per_year", "dunning_lock_day", "dunning_cancel_day", "paying_member_goal"];
 const CENTS_RULES = ["late_cancel_fee_cents", "no_show_fee_cents", "freeze_fee_cents"];
-const BOOL_RULES = ["late_cancel_fee_enabled", "foundations_required", "show_class_roster"];
+const BOOL_RULES = ["late_cancel_fee_enabled", "foundations_required", "show_class_roster", "programming_by_plan"];
 
 export async function saveRules(_: R, fd: FormData): Promise<R> {
   const ctx = await requireContext(ADMIN);
