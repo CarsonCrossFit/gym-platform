@@ -21,14 +21,32 @@ export async function saveBranding(_: R, fd: FormData): Promise<R> {
     logo = `data:${file.type};base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}`;
   }
   let icon = ctx.settings.brand.icon_url ?? null;
+  let iconMade = !!ctx.settings.brand.icon_made;
+  let iconBg = ctx.settings.brand.icon_bg ?? null;
+  let iconZoom = ctx.settings.brand.icon_zoom;
   const iconFile = fd.get("icon") as File | null;
-  if (fd.get("remove_icon") === "on") icon = null;
+  const made = String(fd.get("icon_made") || "");
+  if (fd.get("remove_icon") === "on") { icon = null; iconMade = false; }
   else if (iconFile && iconFile.size > 0) {
+    iconMade = false;
     if (iconFile.size > 600_000) return { error: "App icon must be under 600 KB." };
     if (!/^image\/(png|jpeg)$/.test(iconFile.type)) return { error: "App icon must be a PNG or JPG." };
     icon = `data:${iconFile.type};base64,${Buffer.from(await iconFile.arrayBuffer()).toString("base64")}`;
+  } else if (made) {
+    // made from the logo in the browser (Settings > Brand > Make my app icon from my logo)
+    if (!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(made) || made.length > 800_000) return { error: "That app icon didn't come through. Try again." };
+    icon = made;
+    iconMade = true;
+    const bg = String(fd.get("icon_bg") || "");
+    iconBg = /^#[0-9a-f]{6}$/i.test(bg) ? bg : null;
+    const z = Number(fd.get("icon_zoom"));
+    iconZoom = Number.isFinite(z) && z > 0 && z < 5 ? z : undefined;
+  } else if (iconMade && fd.get("icon_maker_shown")) {
+    // they unticked "Make my app icon from my logo": back to the plain logo icon
+    icon = null;
+    iconMade = false;
   }
-  const brand = { ...ctx.settings.brand, icon_url: icon, name, short_name: String(fd.get("short_name") || name), tagline: String(fd.get("tagline") || ""), accent_color: accent, logo_url: logo };
+  const brand = { ...ctx.settings.brand, icon_url: icon, icon_made: iconMade, icon_bg: iconBg, icon_zoom: iconZoom, name, short_name: String(fd.get("short_name") || name), tagline: String(fd.get("tagline") || ""), accent_color: accent, logo_url: logo };
   const contact = { ...ctx.settings.contact };
   for (const k of ["website", "address", "city", "state", "postal_code", "phone", "email", "timezone", "lift_check_url", "google_review_url"] as const) contact[k] = String(fd.get(k) ?? "").trim();
   const { error } = await supabase.from("gym_settings").update({ brand, contact }).eq("gym_id", ctx.gymId);

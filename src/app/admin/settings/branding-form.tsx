@@ -7,6 +7,7 @@ import { saveBranding } from "./actions";
 import { readableOn } from "@/lib/utils";
 import type { Brand, Contact } from "@/lib/types";
 import { iconUrl } from "@/lib/app-icon";
+import { IconMaker } from "@/components/icon-maker";
 
 const SWATCHES = ["#E4572E", "#D7263D", "#F2A541", "#2BB673", "#1F7AE0", "#6C4CF1", "#111111", "#0E9AA7"];
 
@@ -16,6 +17,8 @@ export function BrandingForm({ gymId, brand, contact }: { gymId: string; brand: 
   const [name, setName] = useState(brand.name ?? "");
   const [logo, setLogo] = useState<string | null>(brand.logo_url ?? null);
   const [icon, setIcon] = useState<string | null>(null);
+  const [short, setShort] = useState(brand.short_name ?? "");
+  const [making, setMaking] = useState(!!brand.icon_made);
   return (
     <form action={action} className="space-y-6">
       <Card>
@@ -24,7 +27,7 @@ export function BrandingForm({ gymId, brand, contact }: { gymId: string; brand: 
           <div className="space-y-4">
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Gym name"><Input name="name" value={name} onChange={(e) => setName(e.target.value)} required /></Field>
-              <Field label="Short name" hint="Shown under the app icon on phones"><Input name="short_name" defaultValue={brand.short_name ?? ""} maxLength={14} /></Field>
+              <Field label="Short name" hint="Shown under the app icon on phones"><Input name="short_name" value={short} onChange={(e) => setShort(e.target.value)} maxLength={14} /></Field>
             </div>
             <Field label="Tagline"><Input name="tagline" defaultValue={brand.tagline ?? ""} /></Field>
             <Field label="Brand color">
@@ -41,13 +44,20 @@ export function BrandingForm({ gymId, brand, contact }: { gymId: string; brand: 
               <input type="file" name="logo" aria-label="Logo file" accept="image/png,image/jpeg,image/svg+xml,image/webp" className="block w-full min-w-0 max-w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-ink file:px-3 file:py-2 file:text-white file:font-semibold" onChange={(e) => { const f = e.target.files?.[0]; if (f) setLogo(URL.createObjectURL(f)); }} />
               {brand.logo_url && <label className="mt-2 flex items-center gap-2 text-sm text-muted"><input type="checkbox" name="remove_logo" onChange={(e) => setLogo(e.target.checked ? null : brand.logo_url ?? null)} /> Remove current logo</label>}
             </Field>
-            <Field label="Phone app icon (optional)" hint="A square PNG or JPG, at least 512 x 512, filling the whole square. Leave empty to use your logo on white. Members who already added the app to their home screen re-add it to see a new icon.">
-              <div className="flex items-start gap-3">
+            <Field label="Phone app icon" hint="Members who already added the app to their home screen remove it and add it again to see a new icon.">
+              {logo && !icon && (
+                <div className="mb-4">
+                  <input type="hidden" name="icon_maker_shown" value="1" />
+                  <IconMaker key={logo} logo={logo} label={short || name || "Gym"} initialZoom={brand.icon_zoom} initialBg={brand.icon_bg ?? undefined} initialMade={!!brand.icon_made} onChange={setMaking} />
+                </div>
+              )}
+              {!making && <p className="mb-2 text-sm text-muted">Or upload your own square PNG or JPG (at least 512 x 512, filling the whole square).</p>}
+              <div className={`flex items-start gap-3 ${making ? "hidden" : ""}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={icon ?? iconUrl(gymId, brand, 180)} alt="Your app icon" data-testid="app-icon-preview" className="h-16 w-16 shrink-0 rounded-[22%] border border-line object-cover" />
                 <div className="min-w-0 flex-1">
                   <input type="file" name="icon" aria-label="App icon file" accept="image/png,image/jpeg" className="block w-full min-w-0 max-w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-ink file:px-3 file:py-2 file:text-white file:font-semibold" onChange={(e) => { const f = e.target.files?.[0]; if (f) setIcon(URL.createObjectURL(f)); }} />
-                  {brand.icon_url && <label className="mt-2 flex items-center gap-2 text-sm text-muted"><input type="checkbox" name="remove_icon" /> Remove the app icon (use the logo)</label>}
+                  {brand.icon_url && !brand.icon_made && <label className="mt-2 flex items-center gap-2 text-sm text-muted"><input type="checkbox" name="remove_icon" /> Remove the app icon (use the logo)</label>}
                 </div>
               </div>
             </Field>

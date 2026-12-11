@@ -26,6 +26,11 @@ export type Brand = {
   logo_url?: string | null;
   /** Square picture for the phone home-screen icon; falls back to the logo, then the initials. */
   icon_url?: string | null;
+  /** The icon was made from the logo in Settings (so it is already safe for round Android masks). */
+  icon_made?: boolean;
+  /** Background behind the icon art; also the splash color when the app opens. */
+  icon_bg?: string | null;
+  icon_zoom?: number;
   accent_color?: string;
   tagline?: string;
 };

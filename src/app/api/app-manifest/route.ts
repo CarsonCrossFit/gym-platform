@@ -11,10 +11,10 @@ export async function GET(req: Request) {
   if (UUID.test(g)) brand = ((await supabaseAdmin().from("gym_settings").select("brand").eq("gym_id", g).maybeSingle()).data?.brand ?? {}) as Brand;
   const name = brand.name || process.env.NEXT_PUBLIC_APP_NAME || "Gym app";
   const icons = UUID.test(g)
-    ? [{ src: iconUrl(g, brand, 192), sizes: "192x192", type: "image/png" }, { src: iconUrl(g, brand, 512), sizes: "512x512", type: "image/png" }, { src: iconUrl(g, brand, 512), sizes: "512x512", type: "image/png", purpose: "maskable" }]
+    ? [{ src: iconUrl(g, brand, 192), sizes: "192x192", type: "image/png" }, { src: iconUrl(g, brand, 512), sizes: "512x512", type: "image/png" }, { src: iconUrl(g, brand, 512) + (brand.icon_made ? "" : "&mask=1"), sizes: "512x512", type: "image/png", purpose: "maskable" }]
     : [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" }];
   return NextResponse.json({
     name, short_name: brand.short_name || name, start_url: "/app", scope: "/", display: "standalone",
-    background_color: "#f6f6f7", theme_color: "#111114", icons,
+    background_color: /^#[0-9a-f]{6}$/i.test(brand.icon_bg ?? "") ? brand.icon_bg : "#f6f6f7", theme_color: "#111114", icons,
   }, { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "public, max-age=3600" } });
 }
