@@ -44,7 +44,9 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const dates = [...new Set(list.map((s) => s.local_date))];
   const ids = list.map((s) => s.id);
   const rosterOn = ctx.settings.rules.show_class_roster !== false && list.length > 0;
-  const [{ data: mine }, { data: rows }, { data: plansOf }, { data: feels }] = await Promise.all([
+  // a new member who must start with Foundations gets the next Foundations times (staff looking at the app don't)
+  const needsFoundations = ctx.role === "member" && !!who?.isMe && me?.foundations_status === "required";
+  const [{ data: mine }, { data: rows }, { data: plansOf }, { data: feels }, { data: fnd }] = await Promise.all([
     who && list.length ? supabase.from("bookings").select("id, session_id, status, waitlisted_at").eq("person_id", who.id).in("session_id", ids) : Promise.resolve({ data: [] }),
     // Who's going: first name + last initial of everyone booked, when the gym allows it. Read with the server key because
     // members can't read other people's bookings; limited to this gym's sessions on screen and to names only.
@@ -56,6 +58,8 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     who ? supabaseAdmin().from("memberships").select("status, plans(kind, allowed_programs)").eq("person_id", who.id).eq("gym_id", ctx.gymId).in("status", ["active", "past_due", "frozen"]) : Promise.resolve({ data: [] }),
     // "How are you feeling" check-ins already sent for the class days on screen (one per day)
     who && dates.length ? supabase.from("wellness_checkins").select("on_date, energy, sleep, soreness, note, pain").eq("person_id", who.id).in("on_date", dates) : Promise.resolve({ data: [] }),
+    needsFoundations ? supabase.from("class_sessions").select("id, local_date, starts_at, booked_count, capacity").eq("gym_id", ctx.gymId).eq("program_key", "foundations")
+      .eq("status", "scheduled").in("local_date", days).gt("starts_at", new Date().toISOString()).order("starts_at").limit(3) : Promise.resolve({ data: [] }),
   ]);
   const positions = new Map<string, number>();
   await Promise.all((mine ?? []).filter((x) => x.status === "waitlisted").map(async (b) => {
@@ -112,11 +116,24 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
 
       <ClassSearch initial={sp.q ?? ""} />
 
-      {who?.isMe && me?.foundations_status === "required" && (
-        <Link href={q({ program: "foundations" })} className="block rounded-2xl border border-violet-200 bg-violet-50 p-4">
+      {needsFoundations && program !== "foundations" && (
+        <div className="rounded-2xl border border-violet-200 bg-violet-50 p-4" data-testid="foundations-banner">
           <p className="font-semibold text-violet-950 flex items-center gap-2"><Sparkles size={18} />Start with Foundations</p>
-          <p className="text-sm text-violet-900/80">4 short sessions that teach the basics. Then every class is open to you. Tap to see the times.</p>
-        </Link>
+          <p className="text-sm text-violet-900/80">Short coached sessions that teach the basics. After that, every class is open to you.</p>
+          {(fnd ?? []).length ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {(fnd ?? []).map((f) => (
+                <Link key={f.id} href={q({ d: f.local_date, program: "foundations", q: null, t: null, c: f.id })} data-foundations={f.id}
+                  className="inline-flex min-h-11 items-center gap-1 rounded-full border border-violet-300 bg-white px-3.5 text-sm font-medium text-violet-950">
+                  {fmtYmd(f.local_date, { weekday: "short", month: "short", day: "numeric" })} · {new Date(f.starts_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz })}
+                  {f.booked_count >= f.capacity ? " · full" : ""}<ChevronRight size={14} aria-hidden />
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <Link href="/app/messages" className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-violet-950 underline">No Foundations times this week yet. Message us to set one up<ChevronRight size={14} aria-hidden /></Link>
+          )}
+        </div>
       )}
 
       {family.length > 1 && (
