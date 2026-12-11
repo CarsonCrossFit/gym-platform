@@ -45,7 +45,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const ids = list.map((s) => s.id);
   const rosterOn = ctx.settings.rules.show_class_roster !== false && list.length > 0;
   // a new member who must start with Foundations gets the next Foundations times (staff looking at the app don't)
-  const needsFoundations = ctx.role === "member" && !!who?.isMe && me?.foundations_status === "required";
+  const needsFoundations = ctx.role === "member" && !!who?.isMe && me?.foundations_status === "required" && ctx.settings.rules.foundations_required !== false;
   const [{ data: mine }, { data: rows }, { data: plansOf }, { data: feels }, { data: fnd }] = await Promise.all([
     who && list.length ? supabase.from("bookings").select("id, session_id, status, waitlisted_at").eq("person_id", who.id).in("session_id", ids) : Promise.resolve({ data: [] }),
     // Who's going: first name + last initial of everyone booked, when the gym allows it. Read with the server key because

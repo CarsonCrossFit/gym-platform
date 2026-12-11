@@ -59,7 +59,7 @@ export async function kioskFinish(personId: string, sessionId: string | null, me
   const flags = memberFlags(p!, ws?.waiver_status ?? "missing")
     .filter((f) => ["Payment issue", "Waiver missing", "Waiver out of date", "Birthday this week", "Birthday today 🎂", "New member"].includes(f.label))
     .map((f) => f.label === "Payment issue" ? { label: "Please stop by the front desk about your account", tone: "yellow" } : f);
-  if (p?.foundations_status === "required") flags.push({ label: "Foundations in progress", tone: "violet" });
+  if (p?.foundations_status === "required" && ctx.settings.rules.foundations_required !== false) flags.push({ label: "Foundations in progress", tone: "violet" });
   return {
     kind: "welcome", first_name: p!.preferred_name || p!.first_name, photo: p!.photo_url, flags,
     line: res.status === "already" ? `You're already checked in${res.class ? ` to ${res.class}` : ""}.` : res.class ? `You're checked in to ${res.class} at ${res.time}.` : "You're checked in. Have a great session!",

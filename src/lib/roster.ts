@@ -36,7 +36,7 @@ export async function loadRoster(ctx: GymContext, sessionId: string) {
     const p = b.people as unknown as { first_name: string; last_name: string; preferred_name: string | null; photo_url: string | null; status: string; risk: string; birthday: string | null; joined_on: string | null; injury_note: string | null; foundations_status: string };
     const flags = memberFlags(p, waiver.get(b.person_id) ?? "missing");
     if (!seen.has(b.person_id)) flags.unshift({ label: "First class", tone: "green" });
-    if (p.foundations_status === "required") flags.push({ label: "In Foundations", tone: "violet" });
+    if (p.foundations_status === "required" && ctx.settings.rules.foundations_required !== false) flags.push({ label: "In Foundations", tone: "violet" });
     const f = feel.get(b.person_id) ?? null;
     if (f?.pain.length) flags.unshift({ label: `Pain: ${f.pain.map(painLabel).join(", ").toLowerCase()}`, tone: "red" });
     if (f?.soreness != null && f.soreness >= 4) flags.push({ label: "Feeling sore", tone: "yellow" });
