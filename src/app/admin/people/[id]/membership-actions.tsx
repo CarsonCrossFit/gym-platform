@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/lib/copy";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
@@ -246,7 +247,7 @@ export function SellPlan({ personId, plans, hasCard, stripeOn, label = "Sell a p
               <p className="text-sm">Checkout is ready. Hand them the device, or send them the link.</p>
               <div className="flex gap-2">
                 <a href={res.checkoutUrl} className="flex-1"><Button className="w-full">Open checkout</Button></a>
-                <Button variant="outline" onClick={() => navigator.clipboard.writeText(res.checkoutUrl!)}>Copy link</Button>
+                <Button variant="outline" onClick={() => copyText(res.checkoutUrl!)}>Copy link</Button>
               </div>
             </div>
           ) : (

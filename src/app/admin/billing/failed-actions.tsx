@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/lib/copy";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui";
 import { MessageSquareText, Copy, FastForward, Loader2, Check } from "lucide-react";
@@ -19,7 +20,7 @@ export function FailedActions({ membershipId, canSimulate }: { membershipId: str
   const copy = () => start(async () => {
     const r = await updateLinkFor(membershipId);
     if (!r.link) return setMsg(r);
-    await navigator.clipboard.writeText(r.link);
+    await copyText(r.link);
     setCopied(true); setTimeout(() => setCopied(false), 2000);
   });
   const sim = () => start(async () => setMsg(await simulateDunningDay(membershipId)));

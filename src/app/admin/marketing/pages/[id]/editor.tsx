@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/lib/copy";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Copy, ExternalLink, Loader2, Check, ChevronDown } from "lucide-react";
@@ -40,7 +41,7 @@ export function PageEditor({ id, gymSlug, base, events, initial }: {
         {id && (
           <>
             <button type="button" className="h-11 w-11 grid place-items-center rounded-lg hover:bg-black/5" aria-label="Copy link"
-              onClick={async () => { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
+              onClick={async () => { await copyText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
               {copied ? <Check size={18} className="text-emerald-600" /> : <Copy size={18} />}
             </button>
             <a href={`${url}?preview=1`} target="_blank" className="h-11 w-11 grid place-items-center rounded-lg hover:bg-black/5" aria-label="Open page"><ExternalLink size={18} /></a>

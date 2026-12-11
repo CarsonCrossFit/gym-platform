@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { copyText } from "@/lib/copy";
 import { X } from "lucide-react";
 import { useBackToClose } from "@/lib/use-back-close";
 
@@ -29,10 +30,21 @@ export function Dialog({ open, onClose, title, children, wide }: { open: boolean
 }
 
 export function CopyField({ value }: { value: string }) {
+  const box = useRef<HTMLInputElement>(null);
+  const [state, setState] = useState<"" | "done" | "failed">("");
   return (
-    <div className="flex gap-2">
-      <input readOnly aria-label="Link to copy" value={value} className="min-w-0 flex-1 h-11 sm:h-10 rounded-lg border border-line-strong bg-subtle px-3 text-sm" onFocus={(e) => e.target.select()} />
-      <button type="button" className="h-11 sm:h-10 rounded-lg border border-line-strong bg-surface hover:bg-subtle px-3 text-sm font-medium" onClick={(e) => { navigator.clipboard?.writeText(value); (e.target as HTMLButtonElement).textContent = "Copied"; }}>Copy</button>
+    <div className="space-y-1">
+      <div className="flex gap-2">
+        <input ref={box} readOnly aria-label="Link to copy" value={value} className="min-w-0 flex-1 h-11 sm:h-10 rounded-lg border border-line-strong bg-subtle px-3 text-sm" onFocus={(e) => e.target.select()} />
+        <button type="button" data-testid="copy-field" className="h-11 sm:h-10 rounded-lg border border-line-strong bg-surface hover:bg-subtle px-3 text-sm font-medium"
+          onClick={async () => {
+            const ok = await copyText(value);
+            setState(ok ? "done" : "failed");
+            if (!ok) { box.current?.focus(); box.current?.select(); }
+            else setTimeout(() => setState(""), 2000);
+          }}>{state === "done" ? "Copied" : "Copy"}</button>
+      </div>
+      {state === "failed" && <p className="text-sm text-muted">Your phone blocked copying. The link is selected: press and hold it, then tap Copy.</p>}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/lib/copy";
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
@@ -64,7 +65,7 @@ export function ImportCard({ programs, program, nextMonday, keyReady, names }: {
             <li>
               <span className="inline-flex flex-wrap items-center gap-2">Copy the prompt (it&apos;s set for the week above):
                 <Button type="button" size="sm" variant="outline" data-testid="copy-prompt"
-                  onClick={async () => { await navigator.clipboard.writeText(pastePrompt(week, names)); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>
+                  onClick={async () => { await copyText(pastePrompt(week, names)); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>
                   {copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "Copied" : "Copy prompt"}
                 </Button>
               </span>

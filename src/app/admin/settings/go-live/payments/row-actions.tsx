@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/lib/copy";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy, CreditCard, Loader2, RotateCcw, Send, SkipForward, Undo2 } from "lucide-react";
@@ -20,7 +21,7 @@ export function RowActions({ membershipId, status, link }: { membershipId: strin
         {pending && <Loader2 size={14} className="animate-spin self-center" />}
         {status !== "skipped" && (
           <>
-            <button type="button" className={btn} onClick={async () => { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }} title="Copy their secure link">
+            <button type="button" className={btn} onClick={async () => { await copyText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }} title="Copy their secure link">
               {copied ? <Check size={13} /> : <Copy size={13} />}{copied ? "Copied" : "Link"}
             </button>
             <a className={btn} href={`${link}?desk=1`} target="_blank" rel="noreferrer" title="Open on the front-desk iPad so they can type their card"><CreditCard size={13} />At desk</a>

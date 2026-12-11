@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/lib/copy";
 import { leaveSheetTo } from "@/lib/use-back-close";
 import { askText } from "@/components/confirm";
 import { useActionState, useState } from "react";
@@ -17,7 +18,7 @@ type R = { error?: string; ok?: string } | null;
 export function CopyButton({ value, label = "Copy", className }: { value: string; label?: string; className?: string }) {
   const [done, setDone] = useState(false);
   return (
-    <Button type="button" variant="outline" className={className} onClick={async () => { await navigator.clipboard.writeText(value); setDone(true); setTimeout(() => setDone(false), 1500); }}>
+    <Button type="button" variant="outline" className={className} onClick={async () => { await copyText(value); setDone(true); setTimeout(() => setDone(false), 1500); }}>
       {done ? <Check size={16} /> : <Copy size={16} />}{done ? "Copied" : label}
     </Button>
   );

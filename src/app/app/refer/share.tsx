@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/lib/copy";
 import { useState, useSyncExternalStore } from "react";
 import { Share2, Copy, Check, MessageSquareText } from "lucide-react";
 
@@ -14,7 +15,7 @@ export function ShareLink({ link, text }: { link: string; text: string }) {
         ) : (
           <a href={`sms:?&body=${encodeURIComponent(`${text} ${link}`)}`} className="h-12 rounded-lg bg-brand text-brand-fg font-medium inline-flex items-center justify-center gap-2"><MessageSquareText size={18} />Text it</a>
         )}
-        <button onClick={async () => { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }} className="h-12 rounded-lg border border-line font-semibold inline-flex items-center justify-center gap-2">
+        <button onClick={async () => { await copyText(link); setCopied(true); setTimeout(() => setCopied(false), 1500); }} className="h-12 rounded-lg border border-line font-semibold inline-flex items-center justify-center gap-2">
           {copied ? <Check size={18} /> : <Copy size={18} />}{copied ? "Copied" : "Copy link"}
         </button>
       </div>

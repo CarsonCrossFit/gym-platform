@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/lib/copy";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -109,7 +110,7 @@ export function TwoStep({ home, required }: { home: string; required: boolean })
             <summary className="cursor-pointer font-medium min-h-11 flex items-center">Setting up on this same phone? Type a key instead</summary>
             <div className="mt-1 flex items-center gap-2">
               <code className="flex-1 break-all rounded-lg bg-subtle px-3 py-2 text-sm" data-testid="two-step-secret">{setup.secret}</code>
-              <Button variant="outline" size="sm" aria-label="Copy key" onClick={() => { navigator.clipboard?.writeText(setup.secret); toast("Key copied."); }}><Copy size={16} /></Button>
+              <Button variant="outline" size="sm" aria-label="Copy key" onClick={() => { copyText(setup.secret); toast("Key copied."); }}><Copy size={16} /></Button>
             </div>
           </details>
           <Field label="6-digit code from the app">

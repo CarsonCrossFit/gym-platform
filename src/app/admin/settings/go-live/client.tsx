@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/lib/copy";
 import { askText } from "@/components/confirm";
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -82,7 +83,7 @@ export function CopyText({ title, text, testId }: { title: string; text: string;
       <div className="flex items-center justify-between gap-2 px-3 h-11 border-b border-line">
         <span className="text-sm font-semibold">{title}</span>
         <Button type="button" size="sm" variant="outline" data-testid={testId}
-          onClick={async () => { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); }}>
+          onClick={async () => { await copyText(text); setDone(true); setTimeout(() => setDone(false), 1500); }}>
           {done ? <Check size={14} /> : <Copy size={14} />}{done ? "Copied" : "Copy"}
         </Button>
       </div>
