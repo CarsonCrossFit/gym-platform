@@ -92,3 +92,26 @@ export async function inviteToClass(sessionId: string, personId: string): Promis
   after(async () => { try { await deliverPending(gymId); } catch (e) { console.error("deliverPending", e); } });
   return { ok: true };
 }
+
+/** Me > Notifications: send yourself a sample class invite (push + Home card) to see how it looks. Limited to 3 an hour. */
+export async function sendTestInvite(): Promise<{ ok?: boolean; error?: string; pushed?: boolean }> {
+  const ctx = await requireContext();
+  if (!ctx.personId) return { error: "Your login isn't linked to a member profile yet." };
+  const admin = supabaseAdmin();
+  const { count } = await admin.from("notifications").select("id", { count: "exact", head: true })
+    .eq("person_id", ctx.personId).eq("kind", "class_invite_test").gte("created_at", new Date(Date.now() - 3600000).toISOString());
+  if ((count ?? 0) >= 3) return { error: "That's 3 tests this hour. Try again later." };
+  const { data: s } = await admin.from("class_sessions").select("id, name, starts_at, local_date").eq("gym_id", ctx.gymId).eq("status", "scheduled")
+    .gt("starts_at", new Date().toISOString()).order("starts_at").limit(1).maybeSingle();
+  const when = s ? new Date(s.starts_at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: tzOf(ctx) }) : "";
+  const { error } = await admin.from("notifications").insert({
+    gym_id: ctx.gymId, person_id: ctx.personId, kind: "class_invite_test",
+    title: "Test: a friend invited you to class",
+    body: s ? `${s.name}, ${when}. This is what an invite looks like. Tap to open the class.` : "This is what an invite looks like.",
+    url: s ? inviteUrl(s.local_date, s.id) : "/app/schedule", channels: ["push"],
+  });
+  if (error) return { error: "Couldn't send the test. Please try again." };
+  await deliverPending(ctx.gymId);
+  const { data: subs } = await admin.from("push_subscriptions").select("id").eq("user_id", ctx.userId).limit(1);
+  return { ok: true, pushed: !!subs?.length };
+}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TestInvite } from "./test-invite";
 import { requireContext } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { myFamily } from "@/lib/member";
@@ -58,7 +59,7 @@ export default async function Account() {
           ))}
         </ul>
       </Card>
-      <Card className="p-4"><PushToggle /></Card>
+      <Card className="p-4"><PushToggle /><TestInvite /></Card>
       <section id="display">
         <h2 className="font-semibold mb-2">Display</h2>
         <Card className="p-4"><DisplaySettings theme={themeOf(jar.get(THEME_COOKIE)?.value)} choices={choices} picked={picked} defaults={MEMBER_DEFAULT.filter((k) => choices.some((c) => c.key === k))} max={MEMBER_MAX} cookie="ui_tabs_app" fixed="Home and Me" /></Card>
