@@ -12,9 +12,11 @@ import { Snowflake, ArrowLeftRight, XCircle, Loader2, Sun } from "lucide-react";
 type R = { error?: string; ok?: string } | null;
 type M = { id: string; status: string; next_bill_date: string | null; cancel_effective_date: string | null; plan_name: string; price_cents: number | null };
 
-export function MemberMembershipActions({ m, plans, maxWeeks }: { m: M; plans: PlanLite[]; maxWeeks: number }) {
+export function MemberMembershipActions({ m, plans, maxWeeks, opening }: { m: M; plans: PlanLite[]; maxWeeks: number; opening?: string }) {
   const router = useRouter();
-  const [open, setOpen] = useState<null | "freeze" | "change" | "cancel">(null);
+  // Me > Membership chips open the right sheet straight away (?do=change / ?do=freeze)
+  const first = opening === "change" && plans.length && !m.cancel_effective_date ? "change" : opening === "freeze" && m.status === "active" && !m.cancel_effective_date ? "freeze" : null;
+  const [open, setOpen] = useState<null | "freeze" | "change" | "cancel">(first);
   const [res, setRes] = useState<R>(null);
   const [pending, start] = useTransition();
   const [reason, setReason] = useState("");

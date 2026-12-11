@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ownPlans } from "@/lib/member";
 import { requireContext } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Card, Badge, ButtonLink } from "@/components/ui";
@@ -12,18 +13,18 @@ import { ChevronLeft } from "lucide-react";
 
 export const metadata = { title: "My membership" };
 
-export default async function MyMembership({ searchParams }: { searchParams: Promise<{ updated?: string; session_id?: string }> }) {
+export default async function MyMembership({ searchParams }: { searchParams: Promise<{ updated?: string; session_id?: string; do?: string }> }) {
   const ctx = await requireContext();
   const sp = await searchParams;
   if (sp.session_id && getStripe()) { try { await withGymStripe(ctx.gymId, () => completeCheckout(sp.session_id!)); } catch { /* the webhook will catch up */ } }
   const supabase = await supabaseServer();
   const me = ctx.personId;
   const [{ data: ms }, { data: pays }, { data: plans }] = await Promise.all([
-    me ? supabase.from("memberships").select("*, plans(name, interval, kind, contract_months)").eq("person_id", me).in("status", ["active", "frozen", "past_due"]).order("start_date", { ascending: false }) : Promise.resolve({ data: [] }),
+    me ? supabase.from("memberships").select("*").eq("person_id", me).in("status", ["active", "frozen", "past_due"]).order("start_date", { ascending: false }) : Promise.resolve({ data: [] }),
     me ? supabase.from("payments").select("id, amount_cents, refunded_cents, status, description, created_at, receipt_url").eq("person_id", me).order("created_at", { ascending: false }).limit(6) : Promise.resolve({ data: [] }),
     supabase.from("plans").select("id, name, price_cents, interval, kind").eq("gym_id", ctx.gymId).eq("visible_online", true).eq("is_active", true).order("price_cents", { ascending: false }),
   ]);
-  const card = me ? await cardOnFile(me) : null;
+  const [card, planOf] = await Promise.all([me ? cardOnFile(me) : Promise.resolve(null), ownPlans(ctx.gymId, ms ?? [])]);
   const rules = ctx.settings.rules;
 
   return (
@@ -39,7 +40,7 @@ export default async function MyMembership({ searchParams }: { searchParams: Pro
           <ButtonLink href={`/join/${ctx.gymSlug}`} className="w-full" size="lg">See plans</ButtonLink>
         </Card>
       ) : ms!.map((m) => {
-        const plan = m.plans as { name: string; interval: string | null; kind: string; contract_months: number | null } | null;
+        const plan = m.plan_id ? planOf.get(m.plan_id) ?? null : null;
         const recurring = !!plan?.interval && plan.interval !== "once";
         return (
           <Card key={m.id} className="p-5 space-y-4">
@@ -67,14 +68,14 @@ export default async function MyMembership({ searchParams }: { searchParams: Pro
               <MemberMembershipActions
                 m={{ id: m.id, status: m.status, next_bill_date: m.next_bill_date, cancel_effective_date: m.cancel_effective_date, plan_name: plan?.name ?? "membership", price_cents: m.price_cents }}
                 plans={(plans ?? []).filter((p) => p.interval && p.interval !== "once" && p.id !== m.plan_id)}
-                maxWeeks={Number(rules.freeze_max_weeks ?? 8)}
+                maxWeeks={Number(rules.freeze_max_weeks ?? 8)} opening={sp.do}
               />
             )}
           </Card>
         );
       })}
 
-      <Card className="p-5 space-y-2">
+      <Card className="p-5 space-y-2 scroll-mt-20" id="card">
         <p className="text-xs text-muted">Payment method</p>
         <p className="font-medium">{card ?? "None saved"}</p>
         {(await cardsReady(ctx.gymId)) && <UpdateCard />}

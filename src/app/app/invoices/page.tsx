@@ -5,6 +5,7 @@ import { Card } from "@/components/ui";
 import { PayStatus } from "@/components/billing-bits";
 import { fmtDate, money } from "@/lib/utils";
 import { invoiceNo, myBillingIds } from "@/lib/invoices";
+import { ownPlans } from "@/lib/member";
 import { ChevronLeft, ChevronRight, Receipt } from "lucide-react";
 
 export const metadata = { title: "Invoices" };
@@ -18,7 +19,7 @@ export default async function MyInvoices({ searchParams }: { searchParams: Promi
     ids.length ? supabase.from("payments").select("id, person_id, membership_id, amount_cents, refunded_cents, status, description, created_at, stripe_invoice_id").eq("gym_id", ctx.gymId).in("person_id", ids).order("created_at", { ascending: false }).limit(500) : Promise.resolve({ data: [] }),
     ids.length ? supabase.from("invoices").select("stripe_invoice_id, number").eq("gym_id", ctx.gymId).in("person_id", ids) : Promise.resolve({ data: [] }),
     ids.length > 1 ? supabase.from("people").select("id, first_name, preferred_name").in("id", ids) : Promise.resolve({ data: [] }),
-    ids.length ? supabase.from("memberships").select("next_bill_date, price_cents, status, cancel_effective_date, plans(name, interval)").eq("person_id", ctx.personId!).in("status", ["active", "past_due"]).not("next_bill_date", "is", null).order("next_bill_date").limit(1).maybeSingle() : Promise.resolve({ data: null }),
+    ids.length ? supabase.from("memberships").select("next_bill_date, price_cents, status, cancel_effective_date, plan_id").eq("person_id", ctx.personId!).in("status", ["active", "past_due"]).not("next_bill_date", "is", null).order("next_bill_date").limit(1).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   // a household payer pays for the kids: say who each payment was for
   const mIds = [...new Set((pays ?? []).map((p) => p.membership_id).filter(Boolean))] as string[];
@@ -32,7 +33,7 @@ export default async function MyInvoices({ searchParams }: { searchParams: Promi
   const year = sp.y && years.includes(sp.y) ? sp.y : null;
   const list = year ? all.filter((p) => p.created_at.startsWith(year)) : all;
   const paidTotal = list.filter((p) => ["succeeded", "partially_refunded"].includes(p.status)).reduce((s, p) => s + p.amount_cents - p.refunded_cents, 0);
-  const plan = next?.plans as { name: string; interval: string | null } | null | undefined;
+  const plan = next ? (await ownPlans(ctx.gymId, [next])).get(next.plan_id ?? "") : undefined;
 
   return (
     <div className="space-y-4">

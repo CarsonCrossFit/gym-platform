@@ -3,7 +3,7 @@ import { InstallHint } from "../install-hint";
 import { TestInvite } from "./test-invite";
 import { requireContext } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
-import { myFamily } from "@/lib/member";
+import { myFamily, ownPlans } from "@/lib/member";
 import { Card, Badge } from "@/components/ui";
 import { ageFrom } from "@/lib/utils";
 import { ProfileForm, SignOut, CommunityForm, BirthdayForm } from "./client";
@@ -17,24 +17,36 @@ export default async function Account() {
   const ctx = await requireContext();
   const supabase = await supabaseServer();
   const { me, family } = await myFamily(ctx);
-  const { data: ms } = me ? await supabase.from("memberships").select("status, start_date, next_bill_date, classes_remaining, plans(name)").eq("person_id", me.id).in("status", ["active", "frozen", "past_due"]).limit(1).maybeSingle() : { data: null };
+  const { data: ms } = me ? await supabase.from("memberships").select("status, start_date, next_bill_date, classes_remaining, plan_id").eq("person_id", me.id).in("status", ["active", "frozen", "past_due"]).limit(1).maybeSingle() : { data: null };
+  const planName = ms ? (await ownPlans(ctx.gymId, [ms])).get(ms.plan_id ?? "")?.name ?? null : null;
   const jar = await cookies();
   const choices = MEMBER_CHOICES.filter((c) => c.key !== "store" || ctx.settings.rules.store_app_enabled !== false).map(({ key, label, hint }) => ({ key, label, hint }));
   const picked = pickTabs(jar.get("ui_tabs_app")?.value, choices.map((c) => ({ ...c, href: "", icon: "home" as const })), MEMBER_DEFAULT, MEMBER_MAX);
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-semibold tracking-tight">Me</h1>
-      <Link href="/app/membership" className="block rounded-2xl border border-line bg-surface p-4 active:bg-bg">
-        <div className="flex items-center gap-3">
+      <div className="rounded-2xl border border-line bg-surface" data-testid="me-membership">
+        <Link href="/app/membership" className="flex items-center gap-3 p-4 pb-3 active:bg-bg rounded-t-2xl">
           <div className="flex-1">
             <p className="text-xs text-muted">Membership</p>
-            <p className="text-lg font-semibold mt-0.5">{(ms?.plans as unknown as { name: string } | null)?.name ?? "No active plan"}</p>
+            <p className="text-lg font-semibold mt-0.5">{(ms ? planName ?? "Your membership" : null) ?? "No active plan"}</p>
             {ms && <p className={`text-sm ${ms.status === "past_due" ? "text-red-600 font-medium" : "text-muted"}`}>{ms.status === "frozen" ? "Frozen" : ms.status === "past_due" ? "Payment needs attention" : "Active"}{ms.classes_remaining != null ? ` · ${ms.classes_remaining} classes left` : ""}{ms.next_bill_date && ms.status === "active" ? ` · next bill ${new Date(`${ms.next_bill_date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}</p>}
-            <p className="text-xs text-muted mt-1">Payments, card, freeze, change plan or cancel</p>
           </div>
           <ChevronRight size={18} className="text-muted" />
+        </Link>
+        {/* the things people come here for, one tap each */}
+        <div className="flex gap-2 overflow-x-auto px-4 pb-4 scrollbar-none">
+          {(ms ? [
+            ...(ms.next_bill_date ? [{ href: "/app/membership?do=change", label: "Change plan" }] : []),
+            ...(ms.next_bill_date && ms.status === "active" ? [{ href: "/app/membership?do=freeze", label: "Freeze" }] : []),
+            ...(ms.status === "frozen" ? [{ href: "/app/membership", label: "Unfreeze" }] : []),
+            { href: "/app/membership#card", label: "Payment card" },
+            { href: "/app/invoices", label: "Invoices" },
+          ] : [{ href: `/join/${ctx.gymSlug}`, label: "See plans" }, { href: "/app/invoices", label: "Invoices" }]).map((a) => (
+            <Link key={a.label} href={a.href} className="inline-flex h-11 shrink-0 items-center rounded-full border border-line bg-bg px-4 text-sm font-medium active:bg-line">{a.label}</Link>
+          ))}
         </div>
-      </Link>
+      </div>
       <Link href="/app/checkin" className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 active:bg-bg">
         <div className="grid h-10 w-10 place-items-center rounded-xl bg-ink text-white"><QrCode size={18} /></div>
         <div className="flex-1"><p className="font-medium">My check-in code</p><p className="text-xs text-muted">Scan it at the front desk tablet</p></div>
