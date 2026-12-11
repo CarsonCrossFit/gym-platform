@@ -239,11 +239,11 @@ function InviteSheet({ c, tz, onClose }: { c: ClassItem | null; tz: string; onCl
   const [busy, setBusy] = useState<string | null>(null);
   const [sent, setSent] = useState<string[]>([]);
   const [searching, startSearch] = useTransition();
-  useEffect(() => { if (!c) { setQ(""); setPeople([]); setErr(null); setSent([]); } }, [c]);
+  const close = () => { setQ(""); setPeople([]); setErr(null); setSent([]); onClose(); };
   useEffect(() => {
     if (!c) return;
     const text = q.trim();
-    if (text.length < 2) { setPeople([]); return; }
+    if (text.length < 2) return;
     const t = window.setTimeout(() => startSearch(async () => {
       const r = await findClassmates(c.id, text);
       setErr(r.error ?? null); setPeople(r.people ?? []);
@@ -260,7 +260,7 @@ function InviteSheet({ c, tz, onClose }: { c: ClassItem | null; tz: string; onCl
     showToast(`Invite sent to ${p.name}`);
   };
   return (
-    <Sheet open={!!c} onClose={onClose} title={c ? `Invite to ${c.name} · ${fmtTime(c.starts_at, tz)}` : "Invite a friend"}>
+    <Sheet open={!!c} onClose={close} title={c ? `Invite to ${c.name} · ${fmtTime(c.starts_at, tz)}` : "Invite a friend"}>
       <p className="text-sm text-muted mb-3">They&apos;ll get a notification and can book with one tap.</p>
       <label className="flex h-12 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3">
         <Search size={18} className="text-muted" aria-hidden />
@@ -270,7 +270,7 @@ function InviteSheet({ c, tz, onClose }: { c: ClassItem | null; tz: string; onCl
       </label>
       {err && <p role="alert" className="mt-2 text-sm text-red-700">{err}</p>}
       <ul className="mt-2 divide-y divide-line" data-invite-list>
-        {people.map((p) => {
+        {(q.trim().length >= 2 ? people : []).map((p) => {
           const done = sent.includes(p.id) || p.status === "invited";
           return (
             <li key={p.id} className="flex items-center gap-3 py-2">
@@ -284,7 +284,7 @@ function InviteSheet({ c, tz, onClose }: { c: ClassItem | null; tz: string; onCl
         })}
       </ul>
       {q.trim().length >= 2 && !searching && !people.length && !err && <p className="mt-3 text-sm text-muted">No members match that name.</p>}
-      <Button variant="ghost" size="lg" className="w-full mt-3" onClick={onClose}>Done</Button>
+      <Button variant="ghost" size="lg" className="w-full mt-3" onClick={close}>Done</Button>
     </Sheet>
   );
 }
