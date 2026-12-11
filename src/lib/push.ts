@@ -24,7 +24,7 @@ export async function vapidKeys() {
 }
 
 /** Sends a push to every device a login has turned notifications on for. Returns how many got it. */
-export async function sendPush(userId: string, payload: { title: string; body: string; url?: string }) {
+export async function sendPush(userId: string, payload: { title: string; body: string; url?: string; icon?: string }) {
   const admin = supabaseAdmin();
   const { data: subs } = await admin.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", userId);
   if (!subs?.length) return 0;

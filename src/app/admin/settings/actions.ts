@@ -20,7 +20,15 @@ export async function saveBranding(_: R, fd: FormData): Promise<R> {
     if (!/^image\/(png|jpeg|svg\+xml|webp)$/.test(file.type)) return { error: "Logo must be PNG, JPG, SVG or WebP." };
     logo = `data:${file.type};base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}`;
   }
-  const brand = { ...ctx.settings.brand, name, short_name: String(fd.get("short_name") || name), tagline: String(fd.get("tagline") || ""), accent_color: accent, logo_url: logo };
+  let icon = ctx.settings.brand.icon_url ?? null;
+  const iconFile = fd.get("icon") as File | null;
+  if (fd.get("remove_icon") === "on") icon = null;
+  else if (iconFile && iconFile.size > 0) {
+    if (iconFile.size > 600_000) return { error: "App icon must be under 600 KB." };
+    if (!/^image\/(png|jpeg)$/.test(iconFile.type)) return { error: "App icon must be a PNG or JPG." };
+    icon = `data:${iconFile.type};base64,${Buffer.from(await iconFile.arrayBuffer()).toString("base64")}`;
+  }
+  const brand = { ...ctx.settings.brand, icon_url: icon, name, short_name: String(fd.get("short_name") || name), tagline: String(fd.get("tagline") || ""), accent_color: accent, logo_url: logo };
   const contact = { ...ctx.settings.contact };
   for (const k of ["website", "address", "city", "state", "postal_code", "phone", "email", "timezone", "lift_check_url", "google_review_url"] as const) contact[k] = String(fd.get(k) ?? "").trim();
   const { error } = await supabase.from("gym_settings").update({ brand, contact }).eq("gym_id", ctx.gymId);

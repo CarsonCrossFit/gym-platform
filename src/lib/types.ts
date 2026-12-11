@@ -24,6 +24,8 @@ export type Brand = {
   name?: string;
   short_name?: string;
   logo_url?: string | null;
+  /** Square picture for the phone home-screen icon; falls back to the logo, then the initials. */
+  icon_url?: string | null;
   accent_color?: string;
   tagline?: string;
 };

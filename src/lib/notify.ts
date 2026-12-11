@@ -4,6 +4,8 @@ import { sendPush } from "./push";
 import { sendSms } from "./sms";
 import { sendEmail } from "./email";
 import { siteUrl } from "./site";
+import { iconUrl } from "./app-icon";
+import type { Brand } from "./types";
 
 /**
  * Delivers notifications the database queued (waitlist promotions, class cancellations...).
@@ -35,11 +37,20 @@ export async function deliverPending(gymId?: string) {
     const url = n.url ? new URL(n.url, siteUrl()).toString() : siteUrl();
     const ch: string[] = n.channels ?? [];
     const users = p.user_id ? [p.user_id] : (parents ?? []).filter((x) => x.household_id === p.household_id).map((x) => x.user_id as string);
-    if (ch.includes("push")) for (const u of users) sent += await sendPush(u, { title: n.title, body: n.body, url: n.url ?? "/app" });
+    if (ch.includes("push")) for (const u of users) sent += await sendPush(u, { title: n.title, body: n.body, url: n.url ?? "/app", icon: await gymIcon(n.gym_id) });
     if (ch.includes("sms") && (await sendSms(n.gym_id, p.phone, `${n.title} ${n.body}`, p.sms_opt_in))) sent++;
     if (ch.includes("email") && p.email &&
         (await sendEmail(p.email, n.title, `<p>${esc(n.body)}</p><p><a href="${url}">Open the app</a></p>`, n.gym_id))) sent++;
   }
   return sent;
+}
+const icons = new Map<string, string>();
+/** The gym's own icon for the notification (see /app-icon). */
+async function gymIcon(gymId: string) {
+  if (!icons.has(gymId)) {
+    const { data } = await supabaseAdmin().from("gym_settings").select("brand").eq("gym_id", gymId).maybeSingle();
+    icons.set(gymId, iconUrl(gymId, (data?.brand ?? {}) as Brand, 192));
+  }
+  return icons.get(gymId)!;
 }
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);

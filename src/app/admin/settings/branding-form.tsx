@@ -6,14 +6,16 @@ import { Logo } from "@/components/theme";
 import { saveBranding } from "./actions";
 import { readableOn } from "@/lib/utils";
 import type { Brand, Contact } from "@/lib/types";
+import { iconUrl } from "@/lib/app-icon";
 
 const SWATCHES = ["#E4572E", "#D7263D", "#F2A541", "#2BB673", "#1F7AE0", "#6C4CF1", "#111111", "#0E9AA7"];
 
-export function BrandingForm({ brand, contact }: { brand: Brand; contact: Contact }) {
+export function BrandingForm({ gymId, brand, contact }: { gymId: string; brand: Brand; contact: Contact }) {
   const [state, action] = useActionState(saveBranding, null);
   const [color, setColor] = useState(brand.accent_color ?? "#E4572E");
   const [name, setName] = useState(brand.name ?? "");
   const [logo, setLogo] = useState<string | null>(brand.logo_url ?? null);
+  const [icon, setIcon] = useState<string | null>(null);
   return (
     <form action={action} className="space-y-6">
       <Card>
@@ -38,6 +40,16 @@ export function BrandingForm({ brand, contact }: { brand: Brand; contact: Contac
             <Field label="Logo" hint="PNG, SVG, JPG or WebP under 600 KB. A square or wide logo on a transparent background looks best.">
               <input type="file" name="logo" aria-label="Logo file" accept="image/png,image/jpeg,image/svg+xml,image/webp" className="block w-full min-w-0 max-w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-ink file:px-3 file:py-2 file:text-white file:font-semibold" onChange={(e) => { const f = e.target.files?.[0]; if (f) setLogo(URL.createObjectURL(f)); }} />
               {brand.logo_url && <label className="mt-2 flex items-center gap-2 text-sm text-muted"><input type="checkbox" name="remove_logo" onChange={(e) => setLogo(e.target.checked ? null : brand.logo_url ?? null)} /> Remove current logo</label>}
+            </Field>
+            <Field label="Phone app icon (optional)" hint="A square PNG or JPG, at least 512 x 512, filling the whole square. Leave empty to use your logo on white. Members who already added the app to their home screen re-add it to see a new icon.">
+              <div className="flex items-start gap-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={icon ?? iconUrl(gymId, brand, 180)} alt="Your app icon" data-testid="app-icon-preview" className="h-16 w-16 shrink-0 rounded-[22%] border border-line object-cover" />
+                <div className="min-w-0 flex-1">
+                  <input type="file" name="icon" aria-label="App icon file" accept="image/png,image/jpeg" className="block w-full min-w-0 max-w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-ink file:px-3 file:py-2 file:text-white file:font-semibold" onChange={(e) => { const f = e.target.files?.[0]; if (f) setIcon(URL.createObjectURL(f)); }} />
+                  {brand.icon_url && <label className="mt-2 flex items-center gap-2 text-sm text-muted"><input type="checkbox" name="remove_icon" /> Remove the app icon (use the logo)</label>}
+                </div>
+              </div>
             </Field>
           </div>
           <div>

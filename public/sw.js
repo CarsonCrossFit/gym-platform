@@ -9,7 +9,7 @@ self.addEventListener("push", (e) => {
   try { d = e.data ? e.data.json() : {}; } catch { d = { title: "Update", body: e.data ? e.data.text() : "" }; }
   e.waitUntil(self.registration.showNotification(d.title || "Update from your gym", {
     body: d.body || "",
-    icon: "/icons/icon-192.png",
+    icon: d.icon || "/icons/icon-192.png",
     badge: "/icons/icon-192.png",
     data: { url: d.url || "/app" },
   }));
