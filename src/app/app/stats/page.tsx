@@ -29,7 +29,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
     supabase.from("check_ins").select("checked_in_at").eq("person_id", who.id).gte("checked_in_at", `${since}T00:00:00Z`).limit(2000),
     supabase.from("workout_scores").select("division, is_pr, created_at").eq("person_id", who.id).gte("created_at", `${addDays(today, -90)}T00:00:00Z`),
     supabase.from("lift_logs").select("lift, reps, weight_lb, on_date, is_pr").eq("person_id", who.id).order("on_date").limit(1000),
-    supabase.from("wellness_checkins").select("energy, sleep, soreness, note").eq("person_id", who.id).eq("on_date", today).maybeSingle(),
+    supabase.from("wellness_checkins").select("energy, sleep, soreness, note, pain").eq("person_id", who.id).eq("on_date", today).maybeSingle(),
   ]);
   const counts = new Map<string, number>();
   for (const c of ci ?? []) { const d = localDate(c.checked_in_at, tz); counts.set(d, (counts.get(d) ?? 0) + 1); }
@@ -56,7 +56,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
       </div>
       {who.isMe && (
         <Card className="p-4"><h2 className="font-semibold mb-1">How are you feeling today?</h2><p className="text-sm text-muted mb-3">Takes 5 seconds. Your coach sees it before class.</p>
-          <WellnessForm personId={who.id} today={today} initial={well ? { energy: well.energy, sleep: well.sleep, soreness: well.soreness, note: well.note ?? "" } : null} />
+          <WellnessForm personId={who.id} today={today} initial={well ? { energy: well.energy, sleep: well.sleep, soreness: well.soreness, note: well.note ?? "", pain: well.pain ?? [] } : null} />
         </Card>
       )}
       <Card className="p-4"><h2 className="font-semibold mb-3">Classes, last 16 weeks</h2><WorkoutCalendar grid={calendarGrid(counts, today, 16)} /></Card>

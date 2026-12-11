@@ -9,8 +9,9 @@ import { spotsLabel, fmtTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { toast as showToast } from "@/components/toast";
 import { buzz } from "@/components/phone-helpers";
-import { Check, Clock, Loader2, CalendarPlus, AlertCircle, PartyPopper, Search, X, UserPlus } from "lucide-react";
+import { Check, Clock, Loader2, CalendarPlus, AlertCircle, PartyPopper, Search, X, UserPlus, HeartPulse } from "lucide-react";
 import { findClassmates, inviteToClass, type Classmate } from "@/lib/invite-actions";
+import { FeelForm, type Feel } from "@/components/feel-form";
 
 export type ClassItem = {
   id: string; name: string; starts_at: string; ends_at: string; color: string; coach: string; room: string | null; note: string | null;
@@ -21,6 +22,8 @@ export type ClassItem = {
   /** When booking stops (class start, or earlier if the gym set that). */
   closesAt?: string;
   ages?: string | null; ageBlock?: string | null; planBlock?: string | null;
+  /** class day, and the how-are-you-feeling check-in already sent for it */
+  day?: string; feel?: Feel | null;
   /** Set when the list spans several days (search results): a heading shows where the day changes. */
   dayLabel?: string;
 };
@@ -82,6 +85,7 @@ export function ClassList({ items, personId, personName, tz, empty, focus = null
   const [confirm, setConfirm] = useState<ClassItem | null>(null);
   const [who, setWho] = useState<ClassItem | null>(null);
   const [inviting, setInviting] = useState<ClassItem | null>(null);
+  const [feeling, setFeeling] = useState<ClassItem | null>(null);
   const [now, setNow] = useState(() => Date.now());
   // keep "started" up to date while the screen stays open
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30000); return () => window.clearInterval(t); }, []);
@@ -103,6 +107,8 @@ export function ClassList({ items, personId, personName, tz, empty, focus = null
       setBusy(null);
       if (!r.ok) { setBlocked(r); return; }
       buzz();
+      // booked: offer the optional how-are-you-feeling check-in for that day (skipped if already sent)
+      if (r.status === "booked" && c.day && !c.feel) setFeeling(c);
       setToast(r.status === "waitlisted" ? `You're #${r.position} on the waitlist. We'll text you if a spot opens.`
         : r.status === "already" ? "Already booked." : `Booked${personName ? ` for ${personName}` : ""}! See you at ${fmtTime(c.starts_at, tz)}.${r.credits_left != null ? ` ${r.credits_left} class${r.credits_left === 1 ? "" : "es"} left on your pack.` : ""}`);
       router.refresh();
@@ -170,14 +176,21 @@ export function ClassList({ items, personId, personName, tz, empty, focus = null
             {c.note && <p className="text-sm mt-1">{c.note}</p>}
             {!c.cancelled && !!c.going?.length && <GoingRow going={c.going} onOpen={() => setWho(c)} />}
             {c.cancelled ? c.cancel_reason && <p className="text-sm text-muted mt-2">{c.cancel_reason}</p> : (
-              mine ? (
+              mine ? (<>
                 <div className="mt-2.5 flex gap-2">
                   <div className="flex-1 h-11 rounded-xl bg-emerald-50 text-emerald-800 font-semibold flex items-center justify-center gap-2"><Check size={18} />{st === "attended" ? "Checked in" : "Booked"}</div>
                   {st === "booked" && !started && <Button variant="outline" className="h-11 px-3" onClick={() => setInviting(c)} aria-label="Invite a friend" data-invite><UserPlus size={18} /><span className="max-[380px]:sr-only">Invite</span></Button>}
                   {st === "booked" && !started && <Button variant="outline" disabled={busy === c.id} className="h-11" onClick={() => (new Date() > new Date(c.lateAt) ? setConfirm(c) : cancel(c))}>Cancel</Button>}
                   <a href={`/api/ics/booking/${c.booking!.id}`} className="h-11 w-11 shrink-0 rounded-lg border border-line grid place-items-center" aria-label="Add to calendar"><CalendarPlus size={18} /></a>
                 </div>
-              ) : st === "waitlisted" ? (
+                {st === "booked" && !started && c.day && (
+                  <button type="button" onClick={() => setFeeling(c)} data-feel={c.feel ? "sent" : "none"} className="mt-1 -mx-1 px-1 min-h-11 w-full flex items-center gap-2 rounded-lg text-left text-sm hover:bg-black/5">
+                    <HeartPulse size={16} className={c.feel?.pain.length ? "text-red-600" : "text-muted"} />
+                    {c.feel ? <span className="text-muted">You told your coach how you feel{c.feel.pain.length ? " (pain flagged)" : ""}. <span className="font-medium text-brand-strong">Edit</span></span>
+                      : <span className="font-medium text-brand-strong">How are you feeling? Tell your coach</span>}
+                  </button>
+                )}
+              </>) : st === "waitlisted" ? (
                 <div className="mt-2.5 flex gap-2">
                   <div className="flex-1 h-11 rounded-xl bg-amber-50 text-amber-900 font-semibold flex items-center justify-center gap-2"><Clock size={18} />#{c.booking!.position ?? "?"} on waitlist</div>
                   <Button variant="outline" disabled={busy === c.id} className="h-11" onClick={() => cancel(c)}>Leave</Button>
@@ -192,6 +205,14 @@ export function ClassList({ items, personId, personName, tz, empty, focus = null
           </Fragment>
         );
       })}
+
+      <Sheet open={!!feeling} onClose={() => setFeeling(null)} title="How are you feeling?">
+        {feeling && <>
+          <p className="text-sm text-muted mb-3">Optional. Your coach sees this before {feeling.name} at {fmtTime(feeling.starts_at, tz)}. Flag any pain so they can adjust the workout.</p>
+          <FeelForm key={feeling.id} personId={personId} onDate={feeling.day!} initial={feeling.feel ?? null} compact onSaved={() => { router.refresh(); window.setTimeout(() => setFeeling(null), 900); }} />
+          <Button variant="ghost" size="lg" className="w-full mt-2" onClick={() => setFeeling(null)}>{feeling.feel ? "Close" : "Skip"}</Button>
+        </>}
+      </Sheet>
 
       <Sheet open={!!blocked} onClose={() => setBlocked(null)} title="Can't book that one yet">
         <div className="flex gap-3">

@@ -1,5 +1,6 @@
 "use client";
 import { buzz } from "@/components/phone-helpers";
+import { painLabel } from "@/lib/pain";
 import { useState, useTransition, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -107,7 +108,8 @@ function RowMenu({ r, canWaive, profile, onDone, sessionId }: { r: RosterRow; ca
       <div className="flex flex-wrap gap-1 mb-2">{r.flags.map((f) => <Badge key={f.label} tone={f.tone}>{f.label}</Badge>)}</div>
       {r.feeling && (
         <div className="rounded-xl bg-bg px-3 py-2 text-sm" data-testid="roster-feeling">
-          <span className="font-medium">Today:</span> energy {r.feeling.energy}/5 · sleep {r.feeling.sleep}/5 · soreness {r.feeling.soreness}/5
+          <span className="font-medium">How they feel:</span> {[r.feeling.energy != null && `energy ${r.feeling.energy}/5`, r.feeling.sleep != null && `sleep ${r.feeling.sleep}/5`, r.feeling.soreness != null && `soreness ${r.feeling.soreness}/5`].filter(Boolean).join(" · ") || "no scores"}
+          {!!r.feeling.pain.length && <p className="text-red-700 font-medium mt-0.5">Pain: {r.feeling.pain.map(painLabel).join(", ")}</p>}
           {r.feeling.note && <p className="text-muted mt-0.5">“{r.feeling.note}”</p>}
         </div>
       )}

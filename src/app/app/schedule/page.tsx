@@ -69,6 +69,10 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const live = ((plansOf ?? []) as unknown as { plans: { kind: string; allowed_programs: string[] | null } | null }[]).map((m) => m.plans).filter((p) => p && p.kind !== "addon") as { allowed_programs: string[] | null }[];
   const covers = (k: string) => !live.length || live.some((p) => (p.allowed_programs ?? []).length ? p.allowed_programs!.includes(k) : !["recovery", "pt"].includes(k));
   const planBlock = (k: string) => covers(k) ? null : `Not included in ${who?.isMe ? "your" : `${who?.first_name}'s`} membership. Ask the front desk about adding ${progName(k)}.`;
+  // "How are you feeling" check-ins already sent for the class days on screen (one per day)
+  const dates = [...new Set(list.map((s) => s.local_date))];
+  const { data: feels } = who && dates.length ? await supabase.from("wellness_checkins").select("on_date, energy, sleep, soreness, note, pain").eq("person_id", who.id).in("on_date", dates) : { data: [] };
+  const feelBy = new Map((feels ?? []).map((f) => [f.on_date as string, { energy: f.energy, sleep: f.sleep, soreness: f.soreness, note: f.note ?? "", pain: (f.pain ?? []) as string[] }]));
   const cutoffH = rule(ctx, "cancel_cutoff_hours", 2);
   const closesMin = rule(ctx, "booking_closes_minutes_before", 0);
   const items: ClassItem[] = list.map((s) => {
@@ -82,6 +86,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
       lateAt: new Date(new Date(s.starts_at).getTime() - cutoffH * 3600000).toISOString(),
       ...ageInfo(s.min_age ?? null, s.max_age ?? null, who, s.local_date),
       planBlock: planBlock(s.program_key),
+      day: s.local_date, feel: feelBy.get(s.local_date) ?? null,
       dayLabel: searching ? (s.local_date === todayFor(ctx) ? "Today" : fmtYmd(s.local_date, { weekday: "long", month: "short", day: "numeric" })) : undefined,
     };
   });

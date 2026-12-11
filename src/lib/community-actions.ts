@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { PAIN_AREAS } from "@/lib/pain";
 import { requireContext, STAFF } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import type { BoardComment } from "@/components/workouts/leaderboard";
@@ -126,16 +127,19 @@ export async function joinChallenge(challengeId: string, personId: string, join:
 // ---------------------------------------------------------------------
 // How are you feeling today
 // ---------------------------------------------------------------------
-export async function saveWellness(personId: string, onDate: string, v: { energy: number; sleep: number; soreness: number; note: string }): Promise<R> {
+export async function saveWellness(personId: string, onDate: string, v: { energy: number | null; sleep: number | null; soreness: number | null; note: string; pain?: string[] }): Promise<R> {
   const ctx = await requireContext();
-  const ok = (n: number) => Number.isInteger(n) && n >= 1 && n <= 5;
-  if (!ok(v.energy) || !ok(v.sleep) || !ok(v.soreness)) return { error: "Pick 1 to 5 for each." };
+  const ok = (n: number | null) => n == null || (Number.isInteger(n) && n >= 1 && n <= 5);
+  if (!ok(v.energy) || !ok(v.sleep) || !ok(v.soreness)) return { error: "Pick 1 to 5." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(onDate)) return { error: "Bad date." };
+  const pain = [...new Set((v.pain ?? []).filter((k) => PAIN_AREAS.some((a) => a[0] === k)))];
+  const note = v.note.trim().slice(0, 280) || null;
+  if (v.energy == null && v.sleep == null && v.soreness == null && !pain.length && !note) return { error: "Tap at least one thing." };
   const supabase = await supabaseServer();
   const { error } = await supabase.from("wellness_checkins").upsert({
-    gym_id: ctx.gymId, person_id: personId, on_date: onDate, energy: v.energy, sleep: v.sleep, soreness: v.soreness, note: v.note.trim().slice(0, 280) || null,
+    gym_id: ctx.gymId, person_id: personId, on_date: onDate, energy: v.energy, sleep: v.sleep, soreness: v.soreness, note, pain,
   }, { onConflict: "person_id,on_date" });
   if (error) return { error: "Couldn't save your check-in." };
-  revalidatePath("/app/stats"); revalidatePath("/app");
+  revalidatePath("/app/stats"); revalidatePath("/app"); revalidatePath("/app/schedule");
   return { ok: "Thanks! Your coach can see this before class." };
 }
