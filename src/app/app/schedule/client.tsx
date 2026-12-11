@@ -9,8 +9,8 @@ import { spotsLabel, fmtTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { toast as showToast } from "@/components/toast";
 import { buzz } from "@/components/phone-helpers";
-import { Check, Clock, Loader2, CalendarPlus, AlertCircle, PartyPopper, Search, X, UserPlus, HeartPulse } from "lucide-react";
-import { findClassmates, inviteToClass, type Classmate } from "@/lib/invite-actions";
+import { Check, Clock, Loader2, CalendarPlus, AlertCircle, PartyPopper, Search, X, UserPlus, HeartPulse, Star } from "lucide-react";
+import { findClassmates, inviteToClass, myInviteFavorites, setInviteFavorite, type Classmate } from "@/lib/invite-actions";
 import { FeelForm, type Feel } from "@/components/feel-form";
 
 export type ClassItem = {
@@ -263,15 +263,23 @@ export function ClassList({ items, personId, personName, tz, empty, focus = null
   );
 }
 
-/** Invite other members to a class you're booked into: search by name, tap Invite. They get a notification. */
+/** Invite other members to a class you're booked into: favorites show first, or search by name, tap Invite. They get a notification.
+ *  The star next to a name keeps them in your favorites so you don't have to search next time. */
 function InviteSheet({ c, tz, onClose }: { c: ClassItem | null; tz: string; onClose: () => void }) {
   const [q, setQ] = useState("");
   const [people, setPeople] = useState<Classmate[]>([]);
+  const [favs, setFavs] = useState<Classmate[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [sent, setSent] = useState<string[]>([]);
   const [searching, startSearch] = useTransition();
-  const close = () => { setQ(""); setPeople([]); setErr(null); setSent([]); onClose(); };
+  const close = () => { setQ(""); setPeople([]); setFavs(null); setErr(null); setSent([]); onClose(); };
+  useEffect(() => {
+    if (!c) return;
+    let live = true;
+    myInviteFavorites(c.id).then((r) => { if (live) { setFavs(r.people ?? []); if (r.error) setErr(r.error); } });
+    return () => { live = false; };
+  }, [c]);
   useEffect(() => {
     if (!c) return;
     const text = q.trim();
@@ -283,39 +291,78 @@ function InviteSheet({ c, tz, onClose }: { c: ClassItem | null; tz: string; onCl
     return () => window.clearTimeout(t);
   }, [q, c]);
   const invite = async (p: Classmate) => {
-    if (!c) return;
+    if (!c) return false;
     setBusy(p.id); setErr(null);
     const r = await inviteToClass(c.id, p.id);
     setBusy(null);
-    if (r.error) { setErr(r.error); return; }
+    if (r.error) { setErr(r.error); return false; }
     setSent((x) => [...x, p.id]); buzz();
-    showToast(`Invite sent to ${p.name}`);
+    return true;
+  };
+  const inviteOne = async (p: Classmate) => { if (await invite(p)) showToast(`Invite sent to ${p.name}`); };
+  const favIds = new Set((favs ?? []).map((f) => f.id));
+  const isFav = (p: Classmate) => favIds.has(p.id);
+  const toggleFav = async (p: Classmate) => {
+    const on = !isFav(p);
+    setFavs((x) => on ? [...(x ?? []), { ...p, fav: true }].sort((m, n) => m.name.localeCompare(n.name)) : (x ?? []).filter((f) => f.id !== p.id));
+    buzz();
+    const r = await setInviteFavorite(p.id, on);
+    if (r.error) { setErr(r.error); setFavs((x) => on ? (x ?? []).filter((f) => f.id !== p.id) : [...(x ?? []), p]); return; }
+    showToast(on ? `${p.name} added to favorites` : `${p.name} removed from favorites`);
+  };
+  const open = (p: Classmate) => p.status === "ok" && !sent.includes(p.id);
+  const ready = (favs ?? []).filter(open);
+  const inviteAll = async () => {
+    let n = 0;
+    for (const p of ready) { if (!(await invite(p))) break; n++; }
+    if (n) showToast(n === 1 ? `Invite sent to ${ready[0].name}` : `Invites sent to ${n} favorites`);
+  };
+  const typing = q.trim().length >= 2;
+  const row = (p: Classmate) => {
+    const done = sent.includes(p.id) || p.status === "invited";
+    const starred = isFav(p);
+    return (
+      <li key={p.id} className="flex items-center gap-2 py-2" data-person={p.name}>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink/80 text-xs font-semibold text-white">{p.initials}</span>
+        <span className="flex-1 min-w-0 truncate font-medium">{p.name}</span>
+        <button type="button" onClick={() => toggleFav(p)} data-fav={starred ? "on" : "off"}
+          aria-label={starred ? `Remove ${p.name} from favorites` : `Add ${p.name} to favorites`} aria-pressed={starred}
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-ink/5">
+          <Star size={20} className={starred ? "fill-amber-400 text-amber-500" : "text-muted"} />
+        </button>
+        {p.status === "booked" ? <span className="w-[84px] text-right text-sm text-emerald-700">Booked</span>
+          : done ? <span className="inline-flex w-[84px] items-center justify-end gap-1 text-sm text-emerald-700"><Check size={16} />Invited</span>
+          : <Button size="sm" className="h-10 w-[84px]" disabled={busy === p.id} onClick={() => inviteOne(p)}>{busy === p.id && <Loader2 size={14} className="animate-spin" />}Invite</Button>}
+      </li>
+    );
   };
   return (
     <Sheet open={!!c} onClose={close} title={c ? `Invite to ${c.name} · ${fmtTime(c.starts_at, tz)}` : "Invite a friend"}>
       <p className="text-sm text-muted mb-3">They&apos;ll get a notification and can book with one tap.</p>
       <label className="flex h-12 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3">
         <Search size={18} className="text-muted" aria-hidden />
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search members by name" aria-label="Search members by name" data-testid="invite-search"
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search members by name" aria-label="Search members by name" data-testid="invite-search"
           className="h-full flex-1 bg-transparent text-base outline-none" />
         {searching && <Loader2 size={16} className="animate-spin text-muted" />}
+        {q && <button type="button" onClick={() => setQ("")} aria-label="Clear search" className="grid h-9 w-9 place-items-center text-muted"><X size={16} /></button>}
       </label>
       {err && <p role="alert" className="mt-2 text-sm text-red-700">{err}</p>}
-      <ul className="mt-2 divide-y divide-line" data-invite-list>
-        {(q.trim().length >= 2 ? people : []).map((p) => {
-          const done = sent.includes(p.id) || p.status === "invited";
-          return (
-            <li key={p.id} className="flex items-center gap-3 py-2">
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-ink/80 text-xs font-semibold text-white">{p.initials}</span>
-              <span className="flex-1 font-medium">{p.name}</span>
-              {p.status === "booked" ? <span className="text-sm text-emerald-700">Already booked</span>
-                : done ? <span className="inline-flex items-center gap-1 text-sm text-emerald-700"><Check size={16} />Invited</span>
-                : <Button size="sm" className="h-10" disabled={busy === p.id} onClick={() => invite(p)}>{busy === p.id && <Loader2 size={14} className="animate-spin" />}Invite</Button>}
-            </li>
-          );
-        })}
-      </ul>
-      {q.trim().length >= 2 && !searching && !people.length && !err && <p className="mt-3 text-sm text-muted">No members match that name.</p>}
+      {typing ? (
+        <>
+          <ul className="mt-2 divide-y divide-line" data-invite-list>{people.map(row)}</ul>
+          {!searching && !people.length && !err && <p className="mt-3 text-sm text-muted">No members match that name.</p>}
+        </>
+      ) : (
+        <section className="mt-4" data-testid="invite-favorites">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-1.5 text-sm font-semibold"><Star size={16} className="fill-amber-400 text-amber-500" aria-hidden />Favorites</h3>
+            {ready.length > 1 && <Button size="sm" variant="outline" className="h-10" disabled={!!busy} onClick={inviteAll} data-testid="invite-all-favs">{busy && <Loader2 size={14} className="animate-spin" />}Invite all {ready.length}</Button>}
+          </div>
+          {favs === null ? <p className="mt-2 text-sm text-muted"><Loader2 size={14} className="inline animate-spin" /> Loading…</p>
+            : favs.length ? <ul className="mt-1 divide-y divide-line" data-invite-list>{favs.map(row)}</ul>
+            : <p className="mt-2 text-sm text-muted">Search for someone and tap the star next to their name. They&apos;ll show up here next time, no searching.</p>}
+        </section>
+      )}
       <Button variant="ghost" size="lg" className="w-full mt-3" onClick={close}>Done</Button>
     </Sheet>
   );
