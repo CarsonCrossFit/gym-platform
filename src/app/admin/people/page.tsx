@@ -29,7 +29,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
     <>
       <PageHeader
         title="People"
-        subtitle={`${count ?? 0} ${f.status === "lead" ? "leads" : "people"}${f.joined === "month" ? " joined this month" : ""}${f.archived === "1" ? " (archived)" : ""}`}
+        subtitle={`${count ?? 0} ${f.status === "lead" ? (count === 1 ? "lead" : "leads") : count === 1 ? "person" : "people"}${f.joined === "month" ? " joined this month" : ""}${f.archived === "1" ? " (archived)" : ""}`}
         actions={
           <>
             {isAdmin && <ButtonLink href={`/admin/people/export?${qs}`} variant="outline" prefetch={false}><Download size={16} />Export CSV</ButtonLink>}

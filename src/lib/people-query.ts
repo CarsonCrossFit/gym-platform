@@ -31,7 +31,7 @@ export async function queryPeople(supabase: SupabaseClient, gymId: string, f: Pe
 
   let q = supabase
     .from("people")
-    .select("id, first_name, last_name, preferred_name, email, phone, status, risk, tags, last_visit_at, joined_on, photo_url, household_id, household_role, birthday, kilo_id, created_at, memberships(status, plans(name))", { count: "exact" })
+    .select("id, first_name, last_name, preferred_name, email, phone, status, risk, tags, last_visit_at, joined_on, photo_url, household_id, household_role, birthday, kilo_id, created_at, memberships!memberships_person_id_fkey(status, plans(name))", { count: "exact" })
     .eq("gym_id", gymId);
 
   q = f.archived === "1" ? q.not("archived_at", "is", null) : q.is("archived_at", null);
