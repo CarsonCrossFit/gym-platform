@@ -1,3 +1,6 @@
+import { cookies } from "next/headers";
+import { HomeWorkouts, type HomeWod } from "@/components/home-workouts";
+import { WOD_PROGRAM_COOKIE } from "@/lib/app-tabs";
 import Link from "next/link";
 import { coveredPrograms, PROGRAM_BLURB } from "@/lib/program-access";
 import { requireContext } from "@/lib/context";
@@ -40,7 +43,7 @@ export default async function MemberHome() {
     supabase.rpc("member_shoutouts", { p_gym: ctx.gymId }),
     liveAnnouncements(ctx.gymId, today, "app"),
     liveChallenges(ctx.gymId, today),
-    famIds.length ? supabase.from("bookings").select("id, status, person_id, class_sessions!inner(name, starts_at, ends_at, status)").in("person_id", famIds).in("status", ["booked", "waitlisted"])
+    famIds.length ? supabase.from("bookings").select("id, status, person_id, class_sessions!inner(name, starts_at, ends_at, status, program_key)").in("person_id", famIds).in("status", ["booked", "waitlisted"])
       .gte("class_sessions.ends_at", new Date().toISOString()).limit(40) : Promise.resolve({ data: [] }),
     famIds.length ? supabase.from("notifications").select("id, title, body, url, created_at").in("person_id", famIds).is("read_at", null).gte("created_at", new Date(Date.now() - 3 * 86400000).toISOString()).order("created_at", { ascending: false }).limit(3) : Promise.resolve({ data: [] }),
   ]);
@@ -52,16 +55,22 @@ export default async function MemberHome() {
     const mine = rows.find((r) => r.me) ?? null;
     return { c, mine, rank: mine ? rows.filter((r) => r.points > mine.points).length + 1 : 0 };
   }));
-  const wod = (todays ?? []).sort((a, b) => wPrograms.indexOf(a.program_key) - wPrograms.indexOf(b.program_key))[0];
-  // every part that has something written in it, warm-up to cool-down, up to 4
-  const parts = wod ? (wod.sections as Section[]).filter((x) => x.body?.trim()).slice(0, 4) : [];
+  const progName = new Map(workoutPrograms(ctx.settings.programs).map((p) => [p.key, p.name]));
+  const wods: HomeWod[] = (todays ?? []).filter((w) => wPrograms.includes(w.program_key)).sort((a, b) => wPrograms.indexOf(a.program_key) - wPrograms.indexOf(b.program_key)).map((w) => ({
+    key: w.program_key, name: progName.get(w.program_key) ?? w.program_key, title: w.title, benchmark: w.benchmark,
+    // every part that has something written in it, warm-up to cool-down, up to 4
+    parts: (w.sections as Section[]).filter((x) => x.body?.trim()).slice(0, 4).map((x) => ({ label: `${sectionLabel(x)}${formatLine(x) ? ` · ${formatLine(x)}` : ""}`, body: x.body.trim() })),
+  }));
   const shouts = ((shout ?? []) as { kind: string; name: string; photo: string | null; text: string }[]).slice(0, 5);
   const storeOn = ctx.settings.rules.store_app_enabled !== false;
   const nutrition = ctx.settings.programs.find((p) => p.key === "nutrition");
-  const upcoming = (nextUp ?? []).map((b) => ({ ...b, s: b.class_sessions as unknown as { name: string; starts_at: string; status: string } }))
+  const upcoming = (nextUp ?? []).map((b) => ({ ...b, s: b.class_sessions as unknown as { name: string; starts_at: string; status: string; program_key: string | null } }))
     .filter((b) => b.s.status === "scheduled").sort((a, b) => a.s.starts_at.localeCompare(b.s.starts_at));
 
   const next = upcoming[0];
+  const saved = (await cookies()).get(WOD_PROGRAM_COOKIE)?.value;
+  const bookedToday = upcoming.find((x) => localDate(new Date(x.s.starts_at), tz) === today)?.s.program_key;
+  const wodPick = [saved, bookedToday].find((k) => k && wods.some((w) => w.key === k)) ?? wods[0]?.key ?? null;
   const b = (x: (typeof upcoming)[number]) => `${x.s.name}${family.length > 1 ? ` · ${family.find((f) => f.id === x.person_id)?.first_name ?? ""}` : ""}`;
   const name = me?.preferred_name || me?.first_name || "there";
   // quick links scroll sideways in one row, so Home fits one phone screen
@@ -159,28 +168,8 @@ export default async function MemberHome() {
         <ChevronRight aria-hidden />
       </Link>
 
-      {/* Today's workout, readable right here: every part with its first lines. Tap for the full workout, scores and leaderboard. */}
-      <Link href="/app/workout" className="block rounded-xl border border-line bg-surface p-3" data-tour="workout" data-testid="home-workout">
-        <div className="flex items-center gap-3">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-ink text-white"><Dumbbell size={20} aria-hidden /></div>
-          <div className="flex-1 min-w-0">
-            <p className="font-semibold">Today&apos;s workout{wod?.benchmark ? ` · ${wod.benchmark}` : ""}</p>
-            <p className="text-sm text-muted truncate">{wod ? (wod.title || "Tap to log your score") : "Not posted yet. Log scores and see your PRs here."}</p>
-          </div>
-          <ChevronRight className="text-muted" aria-hidden />
-        </div>
-        {parts.length > 0 && (
-          <div className="mt-2.5 space-y-2 border-t border-line pt-2.5">
-            {parts.map((x, i) => (
-              <div key={i} className="text-sm">
-                <p className="text-xs font-semibold text-brand-strong">{sectionLabel(x)}{formatLine(x) ? ` · ${formatLine(x)}` : ""}</p>
-                <p className="whitespace-pre-line line-clamp-3">{x.body.trim()}</p>
-              </div>
-            ))}
-            <p className="text-sm font-medium text-brand-strong">Log my score</p>
-          </div>
-        )}
-      </Link>
+      {/* Today's workout, readable right here: every part with its first lines; chips switch class types when there's more than one. */}
+      <HomeWorkouts wods={wods} initial={wodPick} />
 
       {chals.length > 0 && (
         <Link href="/app/challenges" className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3" data-testid="home-challenge">

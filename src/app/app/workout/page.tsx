@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { WOD_PROGRAM_COOKIE } from "@/lib/app-tabs";
 import Link from "next/link";
 import { requireContext } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -46,7 +48,8 @@ export default async function WorkoutPage({ searchParams }: { searchParams: Prom
   const [{ data: list }, { data: weekRows }] = day === asked ? [first, firstWeek] : await Promise.all([dayRows(day), weekOf(day)]);
   const hasWorkout = new Set((weekRows ?? []).map((r) => r.day as string));
   const avail = programs.filter((p) => (list ?? []).some((w) => w.program_key === p.key));
-  const program = avail.find((p) => p.key === sp.program) ?? avail[0];
+  const saved = (await cookies()).get(WOD_PROGRAM_COOKIE)?.value;
+  const program = avail.find((p) => p.key === sp.program) ?? avail.find((p) => p.key === saved) ?? avail[0];
   const w = (list ?? []).find((x) => x.program_key === program?.key);
   const sections = (w?.sections ?? []) as Section[];
   const { data: scores } = w && who ? await supabase.from("workout_scores").select("id, section, display, division, note, is_pr, prev_display").eq("workout_id", w.id).eq("person_id", who.id) : { data: [] };
