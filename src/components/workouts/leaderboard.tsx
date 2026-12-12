@@ -35,15 +35,22 @@ export function BoardList({ rows, big, social, names = DEFAULT_LEVEL_NAMES }: { 
         return (
           <li key={r.person_id} className={cn(header && "pt-1")}>
             {header && <div className={cn("text-xs font-bold text-muted pt-2 pb-1", big && "text-[0.65em]")}>{names[r.division as keyof LevelNames] ?? r.division}</div>}
-            <div className={cn("flex items-center gap-3 py-2", r.me && "bg-brand-soft -mx-2 px-2 rounded-lg")}>
-              <span className={cn("w-[1.5em] text-right tabular-nums font-semibold", rank === 1 && "text-amber-600")}>{rank}</span>
-              <Avatar name={r.name} src={r.photo} size={big ? 44 : 28} />
-              <span className="flex-1 min-w-0 truncate">{r.name}{r.me && <span className="text-muted text-sm"> (you)</span>}</span>
-              {r.is_pr && <Badge tone="yellow" className={big ? "text-[0.75em]" : ""}><Trophy size={big ? 18 : 12} />PR</Badge>}
-              <span className="font-semibold tabular-nums">{r.display}</span>
-              {!social && r.bumps > 0 && <span className={cn("tabular-nums text-muted", big ? "text-[0.7em]" : "text-xs")} aria-label={`${r.bumps} fist bumps`}>👊 {r.bumps}</span>}
-            </div>
-            {social && <ScoreSocial scoreId={r.id} bumps={r.bumps} bumped={r.bumped} comments={r.comments} mine={r.me} name={r.name.split(" ")[0]} />}
+            {(() => {
+              const row = cn("flex items-center gap-2 py-2", r.me && "bg-brand-soft -mx-2 px-2 rounded-lg");
+              const inner = (
+                <>
+                  <span className={cn("w-[1.5em] shrink-0 text-right tabular-nums font-semibold", rank === 1 && "text-amber-600")}>{rank}</span>
+                  <Avatar name={r.name} src={r.photo} size={big ? 44 : 28} />
+                  <span className="flex-1 min-w-0 truncate">{r.name}{r.me && <span className={cn("text-muted text-sm", social && "max-[480px]:sr-only")}> (you)</span>}</span>
+                  {r.is_pr && <Badge tone="yellow" className={cn("shrink-0", big && "text-[0.75em]")}><Trophy size={big ? 18 : 12} /><span className={cn(social && "max-[480px]:sr-only")}>PR</span></Badge>}
+                  <span className="shrink-0 font-semibold tabular-nums">{r.display}</span>
+                  {!social && r.bumps > 0 && <span className={cn("shrink-0 tabular-nums text-muted", big ? "text-[0.7em]" : "text-xs")} aria-label={`${r.bumps} fist bumps`}>👊 {r.bumps}</span>}
+                </>
+              );
+              return social
+                ? <ScoreSocial scoreId={r.id} bumps={r.bumps} bumped={r.bumped} comments={r.comments} mine={r.me} name={r.name.split(" ")[0]} rowClass={row}>{inner}</ScoreSocial>
+                : <div className={row}>{inner}</div>;
+            })()}
           </li>
         );
       })}

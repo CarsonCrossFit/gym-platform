@@ -5,8 +5,8 @@ import { cn } from "@/lib/utils";
 import { toggleBump, addComment, deleteComment } from "@/lib/community-actions";
 import type { BoardComment } from "./leaderboard";
 
-/** Fist bump + comments under one leaderboard score. */
-export function ScoreSocial({ scoreId, bumps, bumped, comments, mine, name }: { scoreId: string; bumps: number; bumped: boolean; comments: BoardComment[]; mine: boolean; name: string }) {
+/** One leaderboard row (children) with its fist bump + comment buttons at the end of the same line; comments open below. */
+export function ScoreSocial({ scoreId, bumps, bumped, comments, mine, name, rowClass, children }: { scoreId: string; bumps: number; bumped: boolean; comments: BoardComment[]; mine: boolean; name: string; rowClass?: string; children?: React.ReactNode }) {
   const [state, setState] = useState({ bumps, bumped });
   const [list, setList] = useState(comments);
   const [open, setOpen] = useState(false);
@@ -25,16 +25,18 @@ export function ScoreSocial({ scoreId, bumps, bumped, comments, mine, name }: { 
     if (r.comment) setList((l) => [...l, r.comment!]);
   });
   return (
-    <div className="pl-9 pb-2 -mt-1" data-social={scoreId}>
-      <div className="flex items-center gap-3 text-sm">
+    <div data-social={scoreId}>
+      <div className={rowClass}>
+        {children}
         <button type="button" onClick={bump} disabled={pending || mine} aria-pressed={state.bumped} aria-label={mine ? "Fist bumps on your score" : `Fist bump ${name}`}
-          className={cn("h-8 px-2.5 rounded-full border inline-flex items-center gap-1.5 transition", state.bumped ? "bg-brand-soft border-brand text-brand-strong" : "border-line text-muted hover:text-ink", mine && "opacity-80 cursor-default")}>
-          <span aria-hidden>👊</span><span className="tabular-nums">{state.bumps || ""}</span>{!mine && <span>{state.bumped ? "Bumped" : "Bump"}</span>}
+          data-bump className={cn("h-9 min-w-9 shrink-0 px-1.5 rounded-full inline-flex items-center justify-center gap-1 text-sm transition", state.bumped ? "bg-brand-soft text-brand-strong ring-1 ring-brand" : "text-muted hover:text-ink", mine && "cursor-default", mine && !state.bumps && "opacity-40")}>
+          <span aria-hidden className={cn(!state.bumped && !mine && "grayscale-[60%]")}>👊</span>{state.bumps > 0 && <span className="tabular-nums">{state.bumps}</span>}
         </button>
-        <button type="button" onClick={() => setOpen((o) => !o)} className="h-8 px-2 rounded-full inline-flex items-center gap-1.5 text-muted hover:text-ink" aria-expanded={open} aria-label={`Comments on ${name}'s score`}>
-          <MessageCircle size={15} />{list.length || ""}
+        <button type="button" onClick={() => setOpen((o) => !o)} data-comments className={cn("h-9 min-w-9 shrink-0 px-1.5 rounded-full inline-flex items-center justify-center gap-1 text-sm hover:text-ink", open ? "text-ink bg-ink/5" : "text-muted")} aria-expanded={open} aria-label={`Comments on ${name}'s score${list.length ? ` (${list.length})` : ""}`}>
+          <MessageCircle size={16} />{list.length > 0 && <span className="tabular-nums">{list.length}</span>}
         </button>
       </div>
+      <div className="pl-9 pb-1">
       {open && (
         <div className="mt-2 space-y-1.5">
           {list.map((c) => (
@@ -52,6 +54,7 @@ export function ScoreSocial({ scoreId, bumps, bumped, comments, mine, name }: { 
         </div>
       )}
       {err && <p className="text-xs text-red-600 mt-1" role="alert">{err}</p>}
+      </div>
     </div>
   );
 }
