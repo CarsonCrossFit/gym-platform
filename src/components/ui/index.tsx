@@ -257,7 +257,7 @@ export function Skeleton({ className }: { className?: string }) {
 /** A whole-page placeholder: a header line, a row of tiles and a list. Used by loading.tsx files. */
 export function PageSkeleton({ tiles = 4, rows = 6 }: { tiles?: number; rows?: number }) {
   return (
-    <div role="status" aria-label="Loading" className="space-y-6">
+    <div role="status" aria-label="Loading" className="space-y-6" data-page-skeleton>
       <Skeleton className="h-8 w-48" />
       {tiles > 0 && (
         <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">

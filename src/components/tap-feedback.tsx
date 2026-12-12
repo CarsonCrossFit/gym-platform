@@ -26,6 +26,7 @@ function Inner() {
   const [from, setFrom] = useState<string | null>(null);
   const tapped = useRef<HTMLElement | null>(null);
   const timer = useRef<number | undefined>(undefined);
+  const rescue = useRef<number | undefined>(undefined);
 
   // the new screen arrived: undim the tapped link and let the bar finish
   useEffect(() => {
@@ -33,6 +34,8 @@ function Inner() {
     tapped.current?.removeAttribute("data-nav-pressed");
     tapped.current = null;
     window.clearTimeout(timer.current);
+    // the screen arrived: no rescue needed, unless it's only the loading outline
+    if (!document.querySelector("[data-page-skeleton]")) window.clearTimeout(rescue.current);
     const t = window.setTimeout(() => setFrom(null), 250);
     return () => window.clearTimeout(t);
   }, [key]);
@@ -45,6 +48,16 @@ function Inner() {
       setFrom(here.current);
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => { setFrom(null); tapped.current?.removeAttribute("data-nav-pressed"); }, 15000);
+      // a screen stuck on its loading outline (for example a new version went live mid-tap) is loaded again in full
+      const target = el instanceof HTMLAnchorElement ? el.href : null;
+      window.clearTimeout(rescue.current);
+      rescue.current = window.setTimeout(() => {
+        if (document.visibilityState !== "visible") return;
+        const stuck = !!document.querySelector("[data-page-skeleton]");
+        const notThere = !!target && new URL(target).pathname + new URL(target).search !== location.pathname + location.search;
+        if (target && (stuck || notThere)) window.location.assign(target);
+        else if (stuck) window.location.reload();
+      }, 8000);
     };
     const onNav = () => begin(null);
     const onClick = (e: MouseEvent) => {
