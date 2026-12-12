@@ -36,7 +36,7 @@ export function ScoreSocial({ scoreId, bumps, bumped, comments, mine, name, rowC
           <MessageCircle size={16} />{list.length > 0 && <span className="tabular-nums">{list.length}</span>}
         </button>
       </div>
-      <div className="pl-9 pb-1">
+      <div className="pb-1">
       {open && (
         <div className="mt-2 space-y-1.5">
           {list.map((c) => (
@@ -48,8 +48,8 @@ export function ScoreSocial({ scoreId, bumps, bumped, comments, mine, name, rowC
           <div className="flex gap-2">
             <input value={text} onChange={(e) => setText(e.target.value)} maxLength={280} placeholder={mine ? "Add a note" : `Cheer on ${name}`} aria-label="Comment"
               onKeyDown={(e) => { if (e.key === "Enter" && text.trim()) { e.preventDefault(); send(); } }}
-              className="flex-1 h-9 rounded-lg border border-line bg-surface px-3 text-sm" />
-            <button type="button" disabled={pending || !text.trim()} onClick={send} className="h-9 w-9 grid place-items-center rounded-lg bg-brand text-brand-fg disabled:opacity-40" aria-label="Send comment"><Send size={15} /></button>
+              className="min-w-0 flex-1 h-10 rounded-lg border border-line bg-surface px-3 text-base" />
+            <button type="button" disabled={pending || !text.trim()} onClick={send} className="h-10 w-10 shrink-0 grid place-items-center rounded-lg bg-brand text-brand-fg disabled:opacity-40" aria-label="Send comment"><Send size={15} /></button>
           </div>
         </div>
       )}

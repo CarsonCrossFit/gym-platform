@@ -31,10 +31,10 @@ export function BoardList({ rows, big, social, names = DEFAULT_LEVEL_NAMES }: { 
     .map((x, i, all) => ({ ...x, rank: x.header ? 1 : all.slice(0, i).reverse().findIndex((y) => y.header) + 2 }));
   return (
     <ol className={cn("divide-y divide-line", big && "text-[1.5em]")} aria-label="Leaderboard">
-      {ranked.map(({ r, header, rank }) => {
+      {ranked.map(({ r, header, rank }, idx) => {
         return (
-          <li key={r.person_id} className={cn(header && "pt-1")}>
-            {header && <div className={cn("text-xs font-bold text-muted pt-2 pb-1", big && "text-[0.65em]")}>{names[r.division as keyof LevelNames] ?? r.division}</div>}
+          <li key={r.person_id} className={cn(header && idx > 0 && "pt-1")}>
+            {header && <div className={cn("text-xs font-bold text-muted pb-1", idx > 0 && "pt-2", big && "text-[0.65em]")}>{names[r.division as keyof LevelNames] ?? r.division}</div>}
             {(() => {
               const row = cn("flex items-center gap-2 py-2", r.me && "bg-brand-soft -mx-2 px-2 rounded-lg");
               const inner = (
