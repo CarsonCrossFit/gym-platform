@@ -33,6 +33,8 @@ export function MobileShell({ gymName, logo, tabs, children, right, theme = "lig
   // a tab tap shows the loading outline straight away, even on a slow connection; it clears when the new screen arrives
   const [going, setGoing] = useState<{ from: string; to: string } | null>(null);
   const loading = !!going && going.from === path;
+  // once the screen changes, the tap is done: forget it, so coming back to that screen later doesn't show the outline forever
+  useEffect(() => { setGoing((g) => (g && g.from !== path ? null : g)); }, [path]);
   return (
     <div className={cn("min-h-dvh bg-bg text-ink", theme === "dark" && "app-dark", theme === "auto" && "app-auto")}>
       <header className="sticky top-0 z-20 bg-surface/90 backdrop-blur border-b border-line pt-safe">

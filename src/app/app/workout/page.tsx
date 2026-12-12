@@ -114,7 +114,7 @@ export default async function WorkoutPage({ searchParams }: { searchParams: Prom
           <WorkoutView sections={sections} names={names}>
             {(s, i) => s.score === "none" || !who ? null : (
               <div className="mt-3 pt-3 border-t border-line space-y-3">
-                <ScoreLogger workoutId={w.id} section={i} score={s.score} personId={who.id} mine={mine.get(i) ?? null} canLog={day <= today} who={who.isMe ? null : who.first_name} names={names} />
+                <ScoreLogger key={`${w.id}:${i}:${who.id}`} workoutId={w.id} section={i} score={s.score} personId={who.id} mine={mine.get(i) ?? null} canLog={day <= today} who={who.isMe ? null : who.first_name} names={names} />
                 <details className="group" open={!!mine.get(i)}>
                   <summary className="text-sm font-semibold cursor-pointer select-none">Leaderboard</summary>
                   <div><Leaderboard workoutId={w.id} section={i} social names={names} levels={s.score !== "load"} /></div>
