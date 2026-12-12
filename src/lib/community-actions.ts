@@ -2,7 +2,9 @@
 import { revalidatePath } from "next/cache";
 import { PAIN_AREAS } from "@/lib/pain";
 import { requireContext, STAFF } from "@/lib/context";
-import { supabaseServer } from "@/lib/supabase/server";
+import { after } from "next/server";
+import { supabaseServer, supabaseAdmin } from "@/lib/supabase/server";
+import { deliverPending } from "@/lib/notify";
 import type { BoardComment } from "@/components/workouts/leaderboard";
 
 type R = { error?: string; ok?: string };
@@ -34,7 +36,8 @@ export async function toggleBump(scoreId: string, on: boolean): Promise<R> {
   return { ok: "ok" };
 }
 
-export async function addComment(scoreId: string, body: string): Promise<R & { comment?: BoardComment }> {
+/** Post a comment on a leaderboard score, or a reply to a comment (parentId). The person replied to gets a notification. */
+export async function addComment(scoreId: string, body: string, parentId?: string | null): Promise<R & { comment?: BoardComment }> {
   const ctx = await requireContext();
   if (!ctx.personId) return { error: "Your login isn't linked to a member profile yet." };
   const text = body.trim().slice(0, 280);
@@ -42,11 +45,44 @@ export async function addComment(scoreId: string, body: string): Promise<R & { c
   const gym = await scoreGym(scoreId);
   if (!gym) return { error: "That score isn't available." };
   const supabase = await supabaseServer();
-  const { data, error } = await supabase.from("score_comments").insert({ score_id: scoreId, person_id: ctx.personId, gym_id: gym, body: text }).select("id").single();
+  const { data, error } = await supabase.from("score_comments").insert({ score_id: scoreId, person_id: ctx.personId, gym_id: gym, body: text, parent_id: parentId || null }).select("id, parent_id").single();
   if (error || !data) return { error: "Couldn't post the comment." };
   const { data: me } = await supabase.from("people").select("first_name, preferred_name, last_name").eq("id", ctx.personId).single();
-  const name = me ? `${me.preferred_name || me.first_name} ${(me.last_name ?? "").slice(0, 1)}.` : "You";
-  return { ok: "Posted.", comment: { id: data.id, name, body: text, mine: true } };
+  const name = me ? `${me.preferred_name?.trim() || me.first_name}${me.last_name?.trim() ? ` ${me.last_name.trim()[0]}.` : ""}` : "You";
+  if (data.parent_id) {
+    const myId = ctx.personId;
+    after(async () => {
+      try {
+        const admin = supabaseAdmin();
+        const { data: parent } = await admin.from("score_comments").select("person_id, workout_scores(workouts(day, program_key))").eq("id", data.parent_id).single();
+        const to = parent?.person_id as string | undefined;
+        if (!to || to === myId) return;
+        const wk = (parent as unknown as { workout_scores?: { workouts?: { day: string; program_key: string } } }).workout_scores?.workouts;
+        await admin.from("notifications").insert({
+          gym_id: gym, person_id: to, kind: "comment_reply", title: `${name} replied to your comment`, body: text.slice(0, 140),
+          url: wk ? `/app/workout?day=${wk.day}&program=${wk.program_key}` : "/app/workout", channels: ["push"],
+        });
+        await deliverPending(gym);
+      } catch (e) { console.error("comment reply notify", e); }
+    });
+  }
+  return { ok: "Posted.", comment: { id: data.id, parent_id: data.parent_id ?? null, name, body: text, mine: true, likes: 0, liked: false } };
+}
+
+/** Like / unlike a comment on the leaderboard. */
+export async function toggleCommentLike(commentId: string, on: boolean): Promise<R> {
+  const ctx = await requireContext();
+  if (!ctx.personId) return { error: "Your login isn't linked to a member profile yet." };
+  const supabase = await supabaseServer();
+  if (on) {
+    const { data: c } = await supabase.from("score_comments").select("gym_id").eq("id", commentId).maybeSingle();
+    if (!c) return { error: "That comment isn't there anymore." };
+    const { error } = await supabase.from("comment_likes").upsert({ comment_id: commentId, person_id: ctx.personId, gym_id: c.gym_id }, { onConflict: "comment_id,person_id", ignoreDuplicates: true });
+    if (error) return { error: "Couldn't like that comment." };
+  } else {
+    await supabase.from("comment_likes").delete().eq("comment_id", commentId).eq("person_id", ctx.personId);
+  }
+  return { ok: "ok" };
 }
 
 export async function deleteComment(id: string): Promise<R> {

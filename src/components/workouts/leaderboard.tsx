@@ -5,7 +5,7 @@ import { Trophy } from "lucide-react";
 import { ScoreSocial } from "./score-social";
 import { DEFAULT_LEVEL_NAMES, type LevelNames } from "@/lib/workouts";
 
-export type BoardComment = { id: string; name: string; body: string; mine: boolean };
+export type BoardComment = { id: string; parent_id?: string | null; name: string; body: string; mine: boolean; likes?: number; liked?: boolean };
 export type Board = {
   id: string; person_id: string; name: string; photo: string | null; display: string; division: string; is_pr: boolean; note: string | null; me: boolean;
   bumps: number; bumped: boolean; comments: BoardComment[];
