@@ -95,15 +95,21 @@ function Inner() {
 }
 
 const busy = (b: HTMLButtonElement) => b.disabled || b.getAttribute("aria-busy") === "true";
+/** The text boxes next to a button (its form, or the row it sits in), to notice when a send clears them. */
+const fieldsNear = (b: HTMLButtonElement) => Array.from((b.form ?? b.parentElement)?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input:not([type=hidden]), textarea") ?? []);
 function watch(btn: HTMLButtonElement) {
   let tries = 0;
+  const fields = fieldsNear(btn);
+  const before = fields.map((f) => f.value);
+  // a send that clears its box is finished, even if the button now stays disabled because the box is empty
+  const cleared = () => fields.some((f, i) => f.isConnected && f.value !== before[i]);
   const check = () => {
     if (!btn.isConnected) return;
     if (busy(btn)) {
       // it already shows its own spinner (Button busy): leave it alone
       if (!btn.querySelector(".animate-spin")) btn.setAttribute("data-waiting", "");
       const free = window.setInterval(() => {
-        if (!btn.isConnected || !busy(btn)) { btn.removeAttribute("data-waiting"); window.clearInterval(free); }
+        if (!btn.isConnected || !busy(btn) || cleared()) { btn.removeAttribute("data-waiting"); window.clearInterval(free); }
       }, 100);
       window.setTimeout(() => { btn.removeAttribute("data-waiting"); window.clearInterval(free); }, 30000);
       return;

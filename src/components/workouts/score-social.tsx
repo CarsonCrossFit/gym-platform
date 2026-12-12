@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { MessageCircle, Send, Trash2 } from "lucide-react";
+import { Loader2, MessageCircle, Send, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toggleBump, addComment, deleteComment } from "@/lib/community-actions";
 import type { BoardComment } from "./leaderboard";
@@ -49,7 +49,7 @@ export function ScoreSocial({ scoreId, bumps, bumped, comments, mine, name, rowC
             <input value={text} onChange={(e) => setText(e.target.value)} maxLength={280} placeholder={mine ? "Add a note" : `Cheer on ${name}`} aria-label="Comment"
               onKeyDown={(e) => { if (e.key === "Enter" && text.trim()) { e.preventDefault(); send(); } }}
               className="min-w-0 flex-1 h-10 rounded-lg border border-line bg-surface px-3 text-base" />
-            <button type="button" disabled={pending || !text.trim()} onClick={send} className="h-10 w-10 shrink-0 grid place-items-center rounded-lg bg-brand text-brand-fg disabled:opacity-40" aria-label="Send comment"><Send size={15} /></button>
+            <button type="button" disabled={pending || !text.trim()} onClick={send} className="h-10 w-10 shrink-0 grid place-items-center rounded-lg bg-brand text-brand-fg disabled:opacity-40" aria-label="Send comment">{pending ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}</button>
           </div>
         </div>
       )}
