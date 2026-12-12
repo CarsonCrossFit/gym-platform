@@ -118,7 +118,7 @@ export async function WorkoutDay({ ctx, base, day, sp }: { ctx: GymContext; base
           {scored.map(({ s, i }) => (
             <Card key={i} className="p-4">
               <h2 className="font-semibold mb-2">Scores: {sectionLabel(s)}</h2>
-              <Leaderboard workoutId={w.id} section={i} social names={levelNames(ctx.settings.rules)} />
+              <Leaderboard workoutId={w.id} section={i} social names={levelNames(ctx.settings.rules)} levels={s.score !== "load"} />
             </Card>
           ))}
         </div>

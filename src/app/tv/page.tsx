@@ -54,7 +54,7 @@ export default async function TvPage({ searchParams }: { searchParams: Promise<R
   const keys = sections.map((s) => { seen[s.kind] = (seen[s.kind] ?? 0) + 1; return `${s.kind}#${seen[s.kind]}`; });
   const cards: TvCard[] = shown.map((i) => ({ key: keys[i], kind: "part", label: sectionLabel(sections[i]), node: <WorkoutView sections={sections} only={[i]} big bare names={levelNames(ctx.settings.rules)} /> }));
   if (w && boardOn && main) cards.push({ key: "lb", kind: "board", label: "Leaderboard", node: (
-    <div><h2 className="text-[1em] font-bold mb-[0.3em]">Leaderboard · {sectionLabel(main.s)}</h2><Leaderboard workoutId={w.id} section={main.i} big names={levelNames(ctx.settings.rules)} /></div>
+    <div><h2 className="text-[1em] font-bold mb-[0.3em]">Leaderboard · {sectionLabel(main.s)}</h2><Leaderboard workoutId={w.id} section={main.i} big names={levelNames(ctx.settings.rules)} levels={main.s.score !== "load"} /></div>
   ) });
   if (annOn && anns.length) cards.push({ key: "ann", kind: "ann", label: "Announcements", node: (
     <div data-testid="tv-announcements">

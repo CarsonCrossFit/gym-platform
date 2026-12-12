@@ -19,16 +19,18 @@ export async function getBoard(workoutId: string, section: number, sessionId?: s
 
 
 /** Ranked scores, Rx first, then scaled, then foundations. First name + last initial only. */
-export async function Leaderboard({ workoutId, section, sessionId, big, social, names }: { workoutId: string; section: number; sessionId?: string | null; big?: boolean; social?: boolean; names?: LevelNames }) {
+export async function Leaderboard({ workoutId, section, sessionId, big, social, names, levels = true }: { workoutId: string; section: number; sessionId?: string | null; big?: boolean; social?: boolean; names?: LevelNames; levels?: boolean }) {
   const rows = await getBoard(workoutId, section, sessionId);
-  return <BoardList rows={rows} big={big} social={social} names={names} />;
+  return <BoardList rows={rows} big={big} social={social} names={names} levels={levels} />;
 }
 
 /** Ranked scores. With `social`, each score gets a fist bump button and comments; the TV just shows the bump count. */
-export function BoardList({ rows, big, social, names = DEFAULT_LEVEL_NAMES }: { rows: Board; big?: boolean; social?: boolean; names?: LevelNames }) {
-  if (!rows.length) return <p className={cn("text-muted", big ? "text-[1.5em]" : "text-sm")}>No scores yet.</p>;
-  const ranked = rows.map((r, i) => ({ r, header: i === 0 || rows[i - 1].division !== r.division }))
-    .map((x, i, all) => ({ ...x, rank: x.header ? 1 : all.slice(0, i).reverse().findIndex((y) => y.header) + 2 }));
+export function BoardList({ rows: all, big, social, names = DEFAULT_LEVEL_NAMES, levels = true }: { rows: Board; big?: boolean; social?: boolean; names?: LevelNames; levels?: boolean }) {
+  if (!all.length) return <p className={cn("text-muted", big ? "text-[1.5em]" : "text-sm")}>No scores yet.</p>;
+  // a lift has no levels: one list, heaviest first
+  const rows = levels ? all : [...all].sort((a, b) => (parseFloat(b.display) || 0) - (parseFloat(a.display) || 0));
+  const ranked = rows.map((r, i) => ({ r, header: levels && (i === 0 || rows[i - 1].division !== r.division), first: i === 0 }))
+    .map((x, i, list) => ({ ...x, rank: !levels ? i + 1 : x.header ? 1 : list.slice(0, i).reverse().findIndex((y) => y.header) + 2 }));
   return (
     <ol className={cn("divide-y divide-line", big && "text-[1.5em]")} aria-label="Leaderboard">
       {ranked.map(({ r, header, rank }, idx) => {
@@ -41,7 +43,7 @@ export function BoardList({ rows, big, social, names = DEFAULT_LEVEL_NAMES }: { 
                 <>
                   <span className={cn("w-[1.5em] shrink-0 text-right tabular-nums font-semibold", rank === 1 && "text-amber-600")}>{rank}</span>
                   <Avatar name={r.name} src={r.photo} size={big ? 44 : 28} />
-                  <span className="flex-1 min-w-0 truncate">{r.name}{r.me && <span className={cn("text-muted text-sm", social && "max-[480px]:sr-only")}> (you)</span>}</span>
+                  <span className="flex-1 min-w-0"><span className="block truncate">{r.name}{r.me && <span className={cn("text-muted text-sm", social && "max-[480px]:sr-only")}> (you)</span>}</span>{r.note && !big && <span className="block truncate text-xs text-muted" data-score-note>{r.note}</span>}</span>
                   {r.is_pr && <Badge tone="yellow" className={cn("shrink-0", big && "text-[0.75em]")}><Trophy size={big ? 18 : 12} /><span className={cn(social && "max-[480px]:sr-only")}>PR</span></Badge>}
                   <span className="shrink-0 font-semibold tabular-nums">{r.display}</span>
                   {!social && r.bumps > 0 && <span className={cn("shrink-0 tabular-nums text-muted", big ? "text-[0.7em]" : "text-xs")} aria-label={`${r.bumps} fist bumps`}>👊 {r.bumps}</span>}

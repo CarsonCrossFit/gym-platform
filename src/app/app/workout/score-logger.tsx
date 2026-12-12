@@ -4,7 +4,7 @@ import { Button, Input } from "@/components/ui";
 import { logScore, deleteScore } from "@/lib/workout-actions";
 import { levelOptions, scoreHint, type LevelNames, type ScoreType } from "@/lib/workouts";
 import { cn } from "@/lib/utils";
-import { Loader2, Trophy, Pencil, PartyPopper } from "lucide-react";
+import { Loader2, Trophy, Pencil, PartyPopper, StickyNote } from "lucide-react";
 
 export type Mine = { id: string; section: number; display: string; division: string; note: string | null; is_pr: boolean; prev_display: string | null };
 
@@ -13,6 +13,9 @@ export function ScoreLogger({ workoutId, section, score, personId, mine, canLog,
   workoutId: string; section: number; score: ScoreType; personId: string; mine: Mine | null; canLog: boolean; who: string | null; names: LevelNames;
 }) {
   const [editing, setEditing] = useState(!mine);
+  const [noteOnly, setNoteOnly] = useState(false);
+  // a lift (weight) is just the lift: no Advanced / Intermediate / Beginner
+  const levels = score !== "load";
   const [raw, setRaw] = useState(mine?.display.replace(/ lb$| reps$| rounds$/, "").replace(" + ", "+") ?? "");
   const [division, setDivision] = useState(mine?.division ?? "rx");
   const [note, setNote] = useState(mine?.note ?? "");
@@ -21,11 +24,11 @@ export function ScoreLogger({ workoutId, section, score, personId, mine, canLog,
   const [pending, start] = useTransition();
   if (!canLog) return <p className="text-sm text-muted">You can log your score on the day.</p>;
 
-  const save = () => start(async () => {
-    const r = await logScore(workoutId, section, personId, score, raw, division, note);
+  const save = (justNote = false) => start(async () => {
+    const r = await logScore(workoutId, section, personId, score, raw, levels ? division : "rx", note.trim());
     if (r.error) { setMsg(r); return; }
-    setMsg(null); setEditing(false);
-    if (r.pr) setParty({ display: r.display!, previous: r.previous ?? null });
+    setMsg(null); setEditing(false); setNoteOnly(false);
+    if (r.pr && !justNote) setParty({ display: r.display!, previous: r.previous ?? null });
   });
 
   if (!editing && mine) {
@@ -35,10 +38,26 @@ export function ScoreLogger({ workoutId, section, score, personId, mine, canLog,
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-sm text-muted whitespace-nowrap">{who ? `${who}'s score` : "Your score"}</span>
           <span className="font-bold text-lg whitespace-nowrap">{mine.display}</span>
-          <span className="text-xs font-semibold text-muted">{levelOptions(names).find((d) => d.key === mine.division)?.label}</span>
+          {levels && <span className="text-xs font-semibold text-muted">{levelOptions(names).find((d) => d.key === mine.division)?.label}</span>}
           {mine.is_pr && !party && <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 whitespace-nowrap"><Trophy size={14} />PR{mine.prev_display ? ` (was ${mine.prev_display})` : ""}</span>}
           <Button size="sm" variant="ghost" className="ml-auto" onClick={() => { setEditing(true); setParty(null); }}><Pencil size={14} />Change</Button>
         </div>
+        {noteOnly ? (
+          <div className="flex gap-2" data-note-editor>
+            <Input autoFocus value={note} onChange={(e) => setNote(e.target.value)} maxLength={280} placeholder="Weights used, scaling, how it felt…" aria-label="Note" className="min-w-0 flex-1"
+              onKeyDown={(e) => { if (e.key === "Enter") save(true); if (e.key === "Escape") { setNote(mine.note ?? ""); setNoteOnly(false); } }} />
+            <Button onClick={() => save(true)} disabled={pending}>{pending && <Loader2 size={16} className="animate-spin" />}Save</Button>
+          </div>
+        ) : mine.note ? (
+          <button type="button" onClick={() => setNoteOnly(true)} className="flex w-full items-start gap-2 rounded-lg bg-ink/5 px-3 py-2 text-left text-sm" data-note aria-label="Edit note">
+            <StickyNote size={15} className="mt-0.5 shrink-0 text-muted" /><span className="flex-1 break-words">{mine.note}</span><Pencil size={13} className="mt-1 shrink-0 text-muted" />
+          </button>
+        ) : (
+          <button type="button" onClick={() => setNoteOnly(true)} className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink" data-add-note>
+            <StickyNote size={15} />Add a note
+          </button>
+        )}
+        {msg?.error && <p className="text-sm text-red-600" role="alert">{msg.error}</p>}
       </div>
     );
   }
@@ -46,15 +65,15 @@ export function ScoreLogger({ workoutId, section, score, personId, mine, canLog,
     <div className="space-y-2" data-logger={section}>
       <div className="flex gap-2">
         <Input value={raw} onChange={(e) => setRaw(e.target.value)} placeholder={scoreHint({ score } as never)} aria-label="Score" inputMode={score === "time" ? "text" : "decimal"} className="flex-1" onKeyDown={(e) => e.key === "Enter" && save()} />
-        <Button onClick={save} disabled={pending || !raw.trim()}>{pending && <Loader2 size={16} className="animate-spin" />}{mine ? "Save" : "Log score"}</Button>
+        <Button onClick={() => save()} disabled={pending || !raw.trim()}>{pending && <Loader2 size={16} className="animate-spin" />}{mine ? "Save" : "Log score"}</Button>
       </div>
-      <div className="flex gap-1" role="radiogroup" aria-label="Division">
+      {levels && <div className="flex gap-1" role="radiogroup" aria-label="Division">
         {levelOptions(names).map((d) => (
           <button key={d.key} type="button" role="radio" aria-checked={division === d.key} onClick={() => setDivision(d.key)}
             className={cn("h-8 px-3 rounded-full text-xs font-semibold border", division === d.key ? "bg-ink text-white border-ink" : "border-line bg-surface")}>{d.label}</button>
         ))}
-      </div>
-      <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional): weights used, scaling…" className="h-9 text-sm" aria-label="Note" />
+      </div>}
+      <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note (optional)" maxLength={280} className="text-base" aria-label="Note" />
       {msg?.error && <p className="text-sm text-red-600" role="alert">{msg.error}</p>}
       {mine && <div className="flex gap-3"><button className="text-sm text-muted hover:underline" onClick={() => setEditing(false)}>Keep {mine.display}</button><button className="text-sm text-red-700 hover:underline" onClick={() => start(async () => { await deleteScore(mine.id); })}>Remove score</button></div>}
     </div>
