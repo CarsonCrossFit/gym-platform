@@ -33,6 +33,7 @@ const LABELS: Record<string, string | null> = {
   "/coach/workouts/challenges": "Challenges",
   "/coach/tests": "Athlete tests",
   "/app/workout": "Workout",
+  "/app/workout/search": "Search",
   "/app/challenges": "Challenges",
   "/app/stats": "My stats",
   "/app/lifts": "Lifts & PRs",

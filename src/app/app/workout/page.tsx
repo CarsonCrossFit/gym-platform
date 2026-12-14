@@ -11,7 +11,7 @@ import { localDate, addDays, fmtYmd, weekStart, DAY_SHORT } from "@/lib/time";
 import { workoutPrograms, levelNames, type Section } from "@/lib/workouts";
 import { cn } from "@/lib/utils";
 import { ScoreLogger, type Mine } from "./score-logger";
-import { ChevronLeft, ChevronRight, Dumbbell, Trophy } from "lucide-react";
+import { ChevronLeft, ChevronRight, Dumbbell, Trophy, Search } from "lucide-react";
 import { DayJump } from "./day-jump";
 
 export const metadata = { title: "Workout" };
@@ -68,6 +68,8 @@ export default async function WorkoutPage({ searchParams }: { searchParams: Prom
             sub={day === today || day === addDays(today, 1) || day === addDays(today, -1) ? fmtYmd(day, { weekday: "short", month: "short", day: "numeric" }) : undefined} />
           <span className="ml-auto text-xs text-muted whitespace-nowrap">{weekName}</span>
           {day !== today && <Link href={q({ day: today })} className="inline-flex h-9 shrink-0 items-center rounded-full border border-line bg-surface px-3 text-sm font-medium">Today</Link>}
+          <Link href="/app/workout/search" aria-label="Search past workouts" title="When did we last do...?" data-testid="open-workout-search"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-muted -my-1"><Search size={18} /></Link>
         </div>
         <div className="flex items-stretch gap-1">
           <Link href={q({ day: addDays(day, -7) })} aria-label="Week before" className="grid w-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-black/5"><ChevronLeft size={20} /></Link>
