@@ -9,12 +9,14 @@ import { buzz } from "@/components/phone-helpers";
 import { AddPerson } from "@/components/roster";
 import { WorkoutView } from "@/components/workouts/workout-view";
 import { ScoreLogger, type Mine } from "@/app/app/workout/score-logger";
-import { checkIn, undoCheckIn, type BookResult } from "@/lib/booking-actions";
+import { checkIn, undoCheckIn, searchPeople, type BookResult } from "@/lib/booking-actions";
+import { PercentCalc } from "@/app/app/lifts/lifts-client";
+import { kioskPrs, type KioskPr } from "./actions";
 import { sectionLabel, formatLine, levelOptions, type LevelNames, type Section } from "@/lib/workouts";
 import { fmtYmd, addDays } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import type { RosterRow } from "@/lib/roster";
-import { Check, ChevronLeft, LogOut, RefreshCw, Trophy, UserPlus, Users, ClipboardList, Dumbbell, Loader2, CheckCheck } from "lucide-react";
+import { Check, ChevronLeft, LogOut, RefreshCw, Trophy, UserPlus, Users, ClipboardList, Dumbbell, Loader2, CheckCheck, Medal, Search } from "lucide-react";
 
 export type KioskClass = {
   id: string; name: string; starts_at: string; ends_at: string; program: string; programName: string;
@@ -23,7 +25,7 @@ export type KioskClass = {
 export type KioskScore = Mine & { person_id: string };
 
 const TONE: Record<string, string> = { red: "text-red-700", yellow: "text-amber-700", green: "text-emerald-700", blue: "text-blue-700", violet: "text-violet-700", gray: "text-muted", pink: "text-pink-700", outline: "text-muted" };
-type Tab = "checkin" | "scores" | "workout";
+type Tab = "checkin" | "scores" | "prs" | "workout";
 
 /**
  * Coach kiosk (tablet by the whiteboard): one screen per class with three big tabs:
@@ -152,11 +154,11 @@ export function CoachKiosk({ gymName, logo, tz, day, today, classes, selected, r
           </div>
 
           {/* three big tabs */}
-          <div className="grid grid-cols-3 gap-2 rounded-xl bg-surface border border-line p-1" role="tablist">
-            {([["checkin", "Check in", Users], ["scores", "Scores", Trophy], ["workout", "Workout", Dumbbell]] as const).map(([k, label, Icon]) => (
+          <div className="grid grid-cols-4 gap-1.5 sm:gap-2 rounded-xl bg-surface border border-line p-1" role="tablist">
+            {([["checkin", "Check in", Users], ["scores", "Scores", Trophy], ["prs", "PRs & %", Medal], ["workout", "Workout", Dumbbell]] as const).map(([k, label, Icon]) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-kiosk-tab={k}
-                className={cn("h-12 rounded-lg flex items-center justify-center gap-2 text-base font-semibold", tab === k ? "bg-brand text-white" : "text-muted hover:bg-black/5")}>
-                <Icon size={19} aria-hidden />{label}
+                className={cn("h-12 rounded-lg flex items-center justify-center gap-1.5 sm:gap-2 text-sm sm:text-base font-semibold whitespace-nowrap", tab === k ? "bg-brand text-white" : "text-muted hover:bg-black/5")}>
+                <Icon size={19} aria-hidden className="hidden min-[480px]:block" />{label}
               </button>
             ))}
           </div>
@@ -262,6 +264,8 @@ export function CoachKiosk({ gymName, logo, tz, day, today, classes, selected, r
             </section>
           )}
 
+          {tab === "prs" && <PrsTab people={[...here, ...notYet, ...waiting]} todayLift={workout?.sections.find((x) => x.lift)?.lift ?? null} />}
+
           {tab === "workout" && (
             <section data-testid="kiosk-workout">
               {workout ? (
@@ -295,5 +299,104 @@ export function CoachKiosk({ gymName, logo, tz, day, today, classes, selected, r
         </Sheet>
       )}
     </div>
+  );
+}
+
+type Person = { person_id: string; name: string; first_name: string; photo: string | null };
+
+/** PRs & %: pick anyone in the class (or search the gym), see their best lifts, and work out percentages of a max. */
+function PrsTab({ people, todayLift }: { people: Person[]; todayLift: string | null }) {
+  const [who, setWho] = useState<Person | null>(people.length === 1 ? people[0] : null);
+  const [data, setData] = useState<{ best: KioskPr[]; maxes: Record<string, number> } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [lift, setLift] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<Person[]>([]);
+  const [pending, start] = useTransition();
+
+  const pick = (p: Person) => {
+    setWho(p); setData(null); setErr(null); setQ(""); setHits([]);
+    start(async () => {
+      const r = await kioskPrs(p.person_id);
+      if ("error" in r) setErr(r.error);
+      else { setData(r); setLift(todayLift && r.maxes[todayLift] ? todayLift : Object.keys(r.maxes)[0] ?? todayLift); }
+    });
+  };
+  // first person picked automatically when the class has just one
+  const first = useRef(false);
+  useEffect(() => { if (!first.current && who && !data) { first.current = true; pick(who); } });
+  useEffect(() => {
+    const h = setTimeout(async () => {
+      if (q.trim().length < 2) { setHits([]); return; }
+      const r = await searchPeople(q);
+      setHits(r.map((x) => ({ person_id: x.id, name: `${x.first_name} ${x.last_name}`.trim(), first_name: x.first_name, photo: x.photo_url })));
+    }, 200);
+    return () => clearTimeout(h);
+  }, [q]);
+
+  const lifts = data ? [...new Set(data.best.map((b) => b.lift))] : [];
+  return (
+    <section className="space-y-4" data-testid="kiosk-prs">
+      <div className="space-y-2">
+        {people.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {people.map((p) => (
+              <button key={p.person_id} type="button" onClick={() => pick(p)} data-pr-person={p.person_id} aria-pressed={who?.person_id === p.person_id}
+                className={cn("flex items-center gap-2 rounded-full border pl-1 pr-3.5 h-11 text-sm font-medium", who?.person_id === p.person_id ? "border-brand bg-brand text-white" : "border-line bg-surface")}>
+                <Avatar name={p.name} src={p.photo} size={32} />{p.name}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="relative max-w-md">
+          <Search size={16} className="absolute left-3 top-3.5 text-muted" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Someone else? Search by name" aria-label="Search members"
+            className="h-11 w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-base" data-testid="pr-search" />
+          {hits.length > 0 && (
+            <ul className="absolute z-10 mt-1 w-full rounded-xl border border-line bg-surface shadow-[var(--shadow-float)] divide-y divide-line">
+              {hits.slice(0, 6).map((h) => (
+                <li key={h.person_id}><button type="button" onClick={() => pick(h)} className="w-full flex items-center gap-3 px-3 py-2 text-left"><Avatar name={h.name} src={h.photo} size={30} /><span className="font-medium">{h.name}</span></button></li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      {!who && <p className="rounded-xl border border-dashed border-line p-6 text-center text-muted">Tap a name to see their PRs.</p>}
+      {who && pending && <p className="flex items-center gap-2 text-muted"><Loader2 size={16} className="animate-spin" />Loading {who.first_name}&apos;s PRs…</p>}
+      {err && <p className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-red-900">{err}</p>}
+      {who && data && (
+        <div className="grid lg:grid-cols-[1fr_380px] gap-4 items-start">
+          <div className="space-y-2">
+            <h2 className="text-lg font-semibold">{who.name}&apos;s PRs</h2>
+            {lifts.length === 0 && <p className="rounded-xl border border-dashed border-line p-5 text-center text-muted">No lifts logged yet. Type their max in the calculator to get percentages.</p>}
+            <ul className="grid sm:grid-cols-2 gap-2" data-testid="pr-list">
+              {lifts.map((k) => {
+                const rows = data.best.filter((b) => b.lift === k);
+                const one = rows.find((r) => r.reps === 1);
+                return (
+                  <li key={k}>
+                    <button type="button" onClick={() => setLift(k)} data-pr-lift={k} aria-pressed={lift === k}
+                      className={cn("w-full rounded-xl border bg-surface px-3.5 py-2.5 text-left", lift === k ? "border-brand ring-1 ring-brand" : "border-line")}>
+                      <span className="flex items-baseline gap-2">
+                        <span className="font-semibold flex-1 truncate">{rows[0].label}{k === todayLift && <span className="ml-1.5 text-xs font-semibold text-brand-strong">Today</span>}</span>
+                        {one && <span className="text-xl font-bold tabular-nums" data-pr-max>{+one.weight.toFixed(1)} lb</span>}
+                      </span>
+                      <span className="block text-xs text-muted truncate">
+                        {rows.filter((r) => r.reps !== 1).map((r) => `${r.reps}RM ${+r.weight.toFixed(1)}`).join(" · ") || (one ? `Set ${fmtYmd(one.on_date, { month: "short", day: "numeric", year: "2-digit" })}` : "")}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          <div className="rounded-xl border border-line bg-surface p-4">
+            <h2 className="font-semibold mb-3">Percentages</h2>
+            <PercentCalc key={`${who.person_id}-${lift}`} maxes={data.maxes} initial={lift ?? undefined} />
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
