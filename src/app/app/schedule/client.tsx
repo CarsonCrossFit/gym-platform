@@ -61,8 +61,9 @@ export function ClassSearch({ initial }: { initial: string }) {
 export type Going = { id: string; name: string; initials: string; photo: string | null; me: boolean };
 
 /** A row of little faces ("who's going"); tap it to see everyone. */
-function GoingRow({ going, onOpen }: { going: Going[]; onOpen: () => void }) {
+function GoingRow({ going, onOpen, ended = false }: { going: Going[]; onOpen: () => void; ended?: boolean }) {
   const shown = going.slice(0, 4);
+  const verb = ended ? "went" : "going";
   return (
     <button type="button" onClick={onOpen} data-going className="mt-2 flex min-h-11 w-full items-center gap-2 rounded-lg text-left text-sm text-muted hover:bg-black/5 -mx-1 px-1">
       <span className="flex -space-x-1.5">
@@ -71,7 +72,7 @@ function GoingRow({ going, onOpen }: { going: Going[]; onOpen: () => void }) {
           ? <img key={g.id} src={g.photo} alt="" className="h-7 w-7 rounded-full object-cover ring-2 ring-surface" />
           : <span key={g.id} className={cn("grid h-7 w-7 place-items-center rounded-full text-[11px] font-semibold ring-2 ring-surface", g.me ? "bg-emerald-600 text-white" : "bg-ink/80 text-white")}>{g.initials.slice(0, 1)}</span>)}
       </span>
-      <span className="truncate">{going.length === 1 ? `${going[0].me ? "You're" : `${going[0].name} is`} going` : `${going.length} going`}</span>
+      <span className="truncate">{going.length === 1 ? (ended ? `${going[0].me ? "You" : going[0].name} went` : `${going[0].me ? "You're" : `${going[0].name} is`} going`) : `${going.length} ${verb}`}</span>
       <span className="ml-auto text-xs font-medium text-brand-strong whitespace-nowrap">See who</span>
     </button>
   );
@@ -183,7 +184,7 @@ export function ClassList({ items, personId, personName, tz, empty, focus = null
               )}
             </div>
             {c.note && <p className="text-sm mt-1">{c.note}</p>}
-            {!c.cancelled && !!c.going?.length && <GoingRow going={c.going} onOpen={() => setWho(c)} />}
+            {!c.cancelled && !!c.going?.length && <GoingRow going={c.going} ended={ended} onOpen={() => setWho(c)} />}
             {c.cancelled ? c.cancel_reason && <p className="text-sm text-muted mt-2">{c.cancel_reason}</p> : (
               mine ? (<>
                 <div className="mt-2.5 flex gap-2">
@@ -237,7 +238,7 @@ export function ClassList({ items, personId, personName, tz, empty, focus = null
       <InviteSheet c={inviting} tz={tz} onClose={() => setInviting(null)} />
 
       <Sheet open={!!who} onClose={() => setWho(null)} title={who ? `${who.name} · ${fmtTime(who.starts_at, tz)}` : "Who's going"}>
-        <p className="text-sm text-muted mb-3">{who?.going?.length ?? 0} booked{who && who.waiting ? `, ${who.waiting} on the waitlist` : ""}</p>
+        <p className="text-sm text-muted mb-3">{who?.going?.length ?? 0} {who && Date.now() >= new Date(who.ends_at).getTime() ? "in class" : "booked"}{who && who.waiting ? `, ${who.waiting} on the waitlist` : ""}</p>
         <ul className="divide-y divide-line" data-going-list>
           {(who?.going ?? []).map((g) => (
             <li key={g.id} className="flex items-center gap-3 py-2">
