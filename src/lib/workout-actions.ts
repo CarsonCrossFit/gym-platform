@@ -164,3 +164,14 @@ export async function deleteTemplate(id: string): Promise<R> {
   if (error) return { error: error.message };
   return { ok: "Template deleted." };
 }
+
+/** Editor "Copy from...": another day's workout (any program) to load into the editor. Staff only. */
+export async function loadWorkoutFrom(day: string, program: string): Promise<R & { w?: { title: string; sections: Section[]; benchmark: string; notes: string } }> {
+  const ctx = await requireContext(STAFF);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Pick a day." };
+  const supabase = await supabaseServer();
+  const { data: w } = await supabase.from("workouts").select("id, title, sections, benchmark").eq("gym_id", ctx.gymId).eq("program_key", program).eq("day", day).maybeSingle();
+  if (!w) return { error: "Nothing was programmed that day." };
+  const { data: n } = await supabase.from("workout_notes").select("notes").eq("workout_id", w.id).maybeSingle();
+  return { ok: "Loaded.", w: { title: w.title ?? "", sections: (w.sections ?? []) as Section[], benchmark: w.benchmark ?? "", notes: n?.notes ?? "" } };
+}

@@ -7,7 +7,8 @@ import { localDate, addDays, weekStart, fmtYmd, DAY_SHORT } from "@/lib/time";
 import { workoutPrograms, sectionLabel, formatLine, levelNames, type Workout, type Section } from "@/lib/workouts";
 import { cn } from "@/lib/utils";
 import { WorkoutView } from "./workout-view";
-import { WorkoutEditor } from "./workout-editor";
+import { WorkoutEditor, type EditorHistory } from "./workout-editor";
+import { movesIn, modalities } from "@/lib/workout-smart";
 import { Leaderboard } from "./leaderboard";
 import { ImportCard, PublishWeekButton } from "./import-card";
 import { ChevronLeft, ChevronRight, Plus, Tv, Megaphone, Trophy } from "lucide-react";
@@ -91,11 +92,18 @@ export async function WorkoutDay({ ctx, base, day, sp }: { ctx: GymContext; base
     return `${localDate(d, tz)}T${d.toLocaleTimeString("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit" })}`;
   };
   if (!w || sp.edit) {
+    // ~8 weeks back and 2 ahead of this program, for "last programmed" hints and the week balance strip
+    const { data: hist } = await supabase.from("workouts").select("day, sections").eq("gym_id", ctx.gymId).eq("program_key", program.key)
+      .gte("day", addDays(day, -56)).lte("day", addDays(day, 14)).neq("day", day);
+    const history: EditorHistory = (hist ?? []).map((h) => ({
+      day: h.day as string,
+      parts: ((h.sections ?? []) as Section[]).map((s) => ({ kind: s.kind, moves: movesIn(`${s.title ?? ""}\n${s.body ?? ""}`), mods: modalities(s.body ?? ""), lift: s.lift ?? null })),
+    }));
     return (
       <>
         <SetCrumb id={day} label={label} />
         <h1 className="text-xl font-bold mb-4">{w ? "Edit" : "New"} workout: {label}</h1>
-        <WorkoutEditor names={levelNames(ctx.settings.rules)} back={back} releaseHour={releaseHour} nextDay={addDays(day, 1)} templates={(tpls ?? []) as Template[]} w={{
+        <WorkoutEditor history={history} programs={programs.map((p) => ({ key: p.key, name: p.name }))} names={levelNames(ctx.settings.rules)} back={back} releaseHour={releaseHour} nextDay={addDays(day, 1)} templates={(tpls ?? []) as Template[]} w={{
           id: w?.id ?? null, program_key: program.key, day, title: w?.title ?? "", sections: (w?.sections as Section[]) ?? [], benchmark: w?.benchmark ?? "",
           notes: n?.notes ?? "", is_published: w?.is_published ?? true, visible_from: localIso(w?.visible_from ?? null),
         }} />
