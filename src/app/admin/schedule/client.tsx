@@ -57,6 +57,7 @@ export function ScheduleToolbar({ programs, coaches, isAdmin, today, startOpen =
         { label: "Copy a day", icon: <Copy size={18} />, onSelect: () => setOpen("copy"), hidden: !isAdmin },
         { label: "Close a day", icon: <Ban size={18} />, onSelect: () => setOpen("close"), hidden: !isAdmin },
         { label: "Open kiosk", icon: <MonitorSmartphone size={18} />, href: "/kiosk" },
+        { label: "Class kiosk (coaches)", icon: <MonitorSmartphone size={18} />, href: "/class-kiosk" },
       ]} />
       <Dialog open={open === "add"} onClose={() => setOpen(null)} title="Add weekly classes" wide><AddWeekly programs={programs} coaches={coaches} today={today} /></Dialog>
       <Dialog open={open === "oneoff"} onClose={() => setOpen(null)} title="Add a one-off class" wide><OneOff programs={programs} coaches={coaches} today={today} /></Dialog>

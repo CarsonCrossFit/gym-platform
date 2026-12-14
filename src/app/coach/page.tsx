@@ -8,7 +8,7 @@ import { ensureSessions, sessionsBetween, todayFor, tzOf, programColor, getCoach
 import { addDays, fmtTime, fmtYmd, fmtDay } from "@/lib/time";
 import { CoverButton } from "./cover-button";
 import { StatCard } from "@/components/stat-card";
-import { ChevronRight, Users } from "lucide-react";
+import { ChevronRight, Users, MonitorSmartphone } from "lucide-react";
 import { ShowMore } from "@/components/show-more";
 
 export default async function CoachToday({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
@@ -41,6 +41,11 @@ export default async function CoachToday({ searchParams }: { searchParams: Promi
         <p className="text-sm text-muted">{fmtYmd(today, { weekday: "long", month: "long", day: "numeric" })}</p>
         <h1 className="text-2xl font-bold tracking-tight">Hey {me?.first_name ?? "coach"} 👋</h1>
       </div>
+
+      <Link href="/class-kiosk" data-testid="open-class-kiosk" className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3">
+        <span className="grid h-10 w-10 place-items-center rounded-lg bg-brand-soft text-brand-strong"><MonitorSmartphone size={20} aria-hidden /></span>
+        <span className="flex-1 min-w-0"><span className="block font-semibold">Class kiosk</span><span className="block text-sm text-muted">For the tablet: check people in, enter scores, see who&apos;s here</span></span>
+      </Link>
 
       {hasMine && (
         <div className="flex gap-1 rounded-xl bg-zinc-100 p-1 text-sm font-medium w-fit">

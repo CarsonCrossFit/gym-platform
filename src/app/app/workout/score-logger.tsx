@@ -9,8 +9,10 @@ import { Loader2, Trophy, Pencil, PartyPopper, StickyNote } from "lucide-react";
 export type Mine = { id: string; section: number; display: string; division: string; note: string | null; is_pr: boolean; prev_display: string | null };
 
 /** Log (or change) a score for one part of the workout. A PR gets a celebration. */
-export function ScoreLogger({ workoutId, section, score, personId, mine, canLog, who, names }: {
+export function ScoreLogger({ workoutId, section, score, personId, mine, canLog, who, names, onSaved }: {
   workoutId: string; section: number; score: ScoreType; personId: string; mine: Mine | null; canLog: boolean; who: string | null; names: LevelNames;
+  /** Called after a save (the coach kiosk closes its sheet and moves on). */
+  onSaved?: (r: { pr: boolean; display: string }) => void;
 }) {
   const [editing, setEditing] = useState(!mine);
   const [noteOnly, setNoteOnly] = useState(false);
@@ -40,6 +42,7 @@ export function ScoreLogger({ workoutId, section, score, personId, mine, canLog,
     if (r.error) { setMsg(r); return; }
     setMsg(null); setEditing(false); setNoteOnly(false);
     if (r.pr && !justNote) setParty({ display: r.display!, previous: r.previous ?? null });
+    onSaved?.({ pr: !!r.pr && !justNote, display: r.display ?? "" });
   });
 
   if (!editing && mine) {

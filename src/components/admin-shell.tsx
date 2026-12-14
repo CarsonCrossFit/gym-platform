@@ -6,8 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   House, Users, Target, CalendarDays, CreditCard, MessageSquare, Megaphone, ShoppingBag, IdCard, BarChart3, Settings,
   Menu, X, Search, LogOut, Smartphone, Dumbbell, ScanLine, LifeBuoy, Lock, Building2, ArrowLeftRight, Plus, Bell,
-  PanelLeftClose, PanelLeftOpen, UserPlus, CalendarPlus, Receipt, PenSquare, ListChecks, CornerDownLeft, FileText, ShieldCheck,
-} from "lucide-react";
+  PanelLeftClose, PanelLeftOpen, UserPlus, CalendarPlus, Receipt, PenSquare, ListChecks, CornerDownLeft, FileText, ShieldCheck, ClipboardList } from "lucide-react";
 import { switchGym } from "@/lib/account-actions";
 import { cn } from "@/lib/utils";
 import { Logo } from "./theme";
@@ -111,6 +110,7 @@ export function AdminShell({ gymName, logo, role, userName, children, locked = [
       {item("/coach", "Coach view", Dumbbell)}
       {item("/app", "Member app", Smartphone)}
       {role !== "coach" && item("/kiosk", "Check-in kiosk", ScanLine)}
+      {item("/class-kiosk", "Class kiosk", ClipboardList)}
       {platformAdmin && item("/platform", "Owner console", Building2, { testId: "nav-platform" })}
     </nav>
   );

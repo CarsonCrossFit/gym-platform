@@ -7,7 +7,7 @@ import { getCoaches, coachNames, tzOf, programColor } from "@/lib/schedule";
 import { fmtTime, fmtDay } from "@/lib/time";
 import { Roster } from "@/components/roster";
 import { SubRequest } from "./sub-request";
-import { Dumbbell } from "lucide-react";
+import { Dumbbell, MonitorSmartphone } from "lucide-react";
 import { SetCrumb } from "@/components/breadcrumbs";
 
 export const metadata = { title: "Class roster" };
@@ -39,6 +39,7 @@ export default async function CoachClass({ params }: { params: Promise<{ id: str
       <Roster sessionId={s.id} rows={rows} profileBase="/coach/members" canWaive={DESK.includes(ctx.role)} started={new Date(s.starts_at) < new Date()} />
       <div className="grid grid-cols-2 gap-2">
         {mine && new Date(s.starts_at) > new Date() && <SubRequest sessionId={s.id} openId={sub?.coach_person_id === ctx.personId ? sub!.id : null} />}
+        <Link href={`/class-kiosk?s=${s.id}&d=${s.local_date}`} data-testid="class-open-kiosk" className="h-12 rounded-lg border border-line bg-surface flex items-center justify-center gap-2 font-medium"><MonitorSmartphone size={18} />Open on kiosk</Link>
         {lift && <a href={lift} target="_blank" rel="noreferrer" className="h-12 rounded-lg border border-line bg-surface flex items-center justify-center gap-2 font-medium"><Dumbbell size={18} />Lift Check</a>}
       </div>
     </div>
