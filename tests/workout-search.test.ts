@@ -20,5 +20,10 @@ test("short forms and hyphens", () => {
 test("every word must be in the same part; scaled versions count", () => {
   assert.equal(matchWorkout("", secs, searchTerms("deadlift thrusters")).length, 0);
   assert.equal(matchWorkout("", secs, searchTerms("ring rows"))[0].index, 2);
+});
+test("warm-ups, accessories and titles don't count", () => {
+  const w = [{ kind: "warmup", title: "", body: "Snatch-grip deadlifts x5" }, { kind: "accessory", title: "", body: "Romanian deadlift 3x10" }, { kind: "wod", title: "", body: "Run 400 m" }];
+  assert.equal(matchWorkout("Deadlift day", w, searchTerms("deadlift")).length, 0);
+  assert.equal(matchWorkout("", secs, searchTerms("pvc")).length, 0);
   assert.equal(matchWorkout("", secs, searchTerms("")).length, 0);
 });

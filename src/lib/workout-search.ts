@@ -30,17 +30,20 @@ export function searchTerms(q: string): string[][] {
 
 const has = (text: string, terms: string[][]) => { const n = norm(text).replace(/-/g, " "); return terms.every((opts) => opts.some((o) => n.includes(o))); };
 
+/** Only the lift and the metcon count (Preston, 2026-12-14): warm-ups, skill work, accessories and cool-downs are left out. */
+export const SEARCH_KINDS = ["strength", "wod", "interval"];
+
 /** The parts of a workout that mention every search word, with the lines that do (whole part when only the title matches). */
-export function matchWorkout(title: string, sections: Part[], terms: string[][]): { index: number; lines: string[] }[] {
+export function matchWorkout(_title: string, sections: Part[], terms: string[][]): { index: number; lines: string[] }[] {
   if (!terms.length) return [];
   const out: { index: number; lines: string[] }[] = [];
   sections.forEach((s, index) => {
+    if (!SEARCH_KINDS.includes(s.kind ?? "")) return;
     const all = [s.title ?? "", s.body ?? "", s.levels?.scaled ?? "", s.levels?.foundations ?? "", s.scaling ?? ""].join("\n");
     if (!has(all, terms)) return;
     const lines = (s.body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
     const hit = lines.filter((l) => terms.some((opts) => opts.some((o) => norm(l).replace(/-/g, " ").includes(o))));
     out.push({ index, lines: (hit.length ? hit : lines).slice(0, 4) });
   });
-  if (!out.length && has(title, terms)) out.push({ index: -1, lines: [] });
   return out;
 }

@@ -68,14 +68,14 @@ export default async function WorkoutSearch({ searchParams }: { searchParams: Pr
 
       {!q && (
         <div className="space-y-2">
-          <p className="text-sm text-muted">Find the last time we did a movement. Try:</p>
+          <p className="text-sm text-muted">Find the last time a movement was in the strength or WOD. Try:</p>
           <div className="flex flex-wrap gap-2" data-testid="search-suggest">
             {SUGGEST.map((s) => <Link key={s} href={`/app/workout/search?q=${encodeURIComponent(s)}`} className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-3.5 text-sm font-medium">{s}</Link>)}
           </div>
         </div>
       )}
 
-      {q && !hits.length && <p className="text-sm text-muted" role="status" data-testid="search-none">No workouts in the last year mention “{q}”. Try a shorter word, like “squat”.</p>}
+      {q && !hits.length && <p className="text-sm text-muted" role="status" data-testid="search-none">No strength or WOD in the last year mentions “{q}”. Try a shorter word, like “squat”.</p>}
 
       {last && (
         <div className="rounded-2xl border border-brand/30 bg-brand/5 p-4" data-testid="search-last">
