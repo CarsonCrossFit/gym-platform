@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { Button, Input } from "@/components/ui";
 import { logScore, deleteScore } from "@/lib/workout-actions";
-import { levelOptions, scoreHint, type LevelNames, type ScoreType } from "@/lib/workouts";
+import { levelOptions, scoreHint, cappedParts, type LevelNames, type ScoreType } from "@/lib/workouts";
 import { cn } from "@/lib/utils";
 import { Loader2, Trophy, Pencil, PartyPopper, StickyNote } from "lucide-react";
 
@@ -16,7 +16,15 @@ export function ScoreLogger({ workoutId, section, score, personId, mine, canLog,
   const [noteOnly, setNoteOnly] = useState(false);
   // a lift (weight) is just the lift: no Advanced / Intermediate / Beginner
   const levels = score !== "load";
-  const [raw, setRaw] = useState(mine?.display.replace(/ lb$| reps$| rounds$/, "").replace(" + ", "+") ?? "");
+  const wasCapped = cappedParts(mine?.display);
+  const [raw, setRaw] = useState(wasCapped ? "" : mine?.display.replace(/ lb$| reps$| rounds$/, "").replace(" + ", "+") ?? "");
+  // "for time" only: didn't finish under the cap -> rounds + reps done
+  const [capped, setCapped] = useState(!!wasCapped);
+  const [capR, setCapR] = useState(wasCapped?.rounds ?? "");
+  const [capReps, setCapReps] = useState(wasCapped?.reps ?? "");
+  const isCap = score === "time" && capped;
+  const entry = isCap ? `cap${capR.trim() || "0"}+${capReps.trim() || "0"}` : raw;
+  const ready = isCap ? !!(capR.trim() || capReps.trim()) : !!raw.trim();
   const [division, setDivision] = useState(mine?.division ?? "rx");
   const [note, setNote] = useState(mine?.note ?? "");
   const [msg, setMsg] = useState<{ error?: string } | null>(null);
@@ -25,7 +33,7 @@ export function ScoreLogger({ workoutId, section, score, personId, mine, canLog,
   if (!canLog) return <p className="text-sm text-muted">You can log your score on the day.</p>;
 
   const save = (justNote = false) => start(async () => {
-    const r = await logScore(workoutId, section, personId, score, raw, levels ? division : "rx", note.trim());
+    const r = await logScore(workoutId, section, personId, score, justNote && mine ? (wasCapped ? `cap${wasCapped.rounds || "0"}+${wasCapped.reps || "0"}` : raw) : entry, levels ? division : "rx", note.trim());
     if (r.error) { setMsg(r); return; }
     setMsg(null); setEditing(false); setNoteOnly(false);
     if (r.pr && !justNote) setParty({ display: r.display!, previous: r.previous ?? null });
@@ -64,9 +72,23 @@ export function ScoreLogger({ workoutId, section, score, personId, mine, canLog,
   return (
     <div className="space-y-2" data-logger={section}>
       <div className="flex gap-2">
-        <Input value={raw} onChange={(e) => setRaw(e.target.value)} placeholder={scoreHint({ score } as never)} aria-label="Score" inputMode={score === "time" ? "text" : "decimal"} className="flex-1" onKeyDown={(e) => e.key === "Enter" && save()} />
-        <Button onClick={() => save()} disabled={pending || !raw.trim()}>{pending && <Loader2 size={16} className="animate-spin" />}{mine ? "Save" : "Log score"}</Button>
+        {isCap ? (
+          <div className="flex min-w-0 flex-1 gap-2" data-capped-inputs>
+            <Input value={capR} onChange={(e) => setCapR(e.target.value.replace(/\D/g, ""))} placeholder="Rounds" aria-label="Rounds finished" inputMode="numeric" className="min-w-0 flex-1" onKeyDown={(e) => e.key === "Enter" && ready && save()} />
+            <Input value={capReps} onChange={(e) => setCapReps(e.target.value.replace(/\D/g, ""))} placeholder="+ Reps" aria-label="Extra reps" inputMode="numeric" className="min-w-0 flex-1" onKeyDown={(e) => e.key === "Enter" && ready && save()} />
+          </div>
+        ) : (
+          <Input value={raw} onChange={(e) => setRaw(e.target.value)} placeholder={scoreHint({ score } as never)} aria-label="Score" inputMode={score === "time" ? "text" : "decimal"} className="min-w-0 flex-1" onKeyDown={(e) => e.key === "Enter" && save()} />
+        )}
+        <Button onClick={() => save()} disabled={pending || !ready}>{pending && <Loader2 size={16} className="animate-spin" />}{mine ? "Save" : "Log score"}</Button>
       </div>
+      {score === "time" && (
+        <label className="flex min-h-11 items-center gap-2 text-sm" data-capped-toggle>
+          <input type="checkbox" checked={capped} onChange={(e) => setCapped(e.target.checked)} className="h-5 w-5 accent-current" />
+          Didn&apos;t finish before the cap
+          {isCap && <span className="text-muted">· rounds + reps done</span>}
+        </label>
+      )}
       {levels && <div className="flex gap-1" role="radiogroup" aria-label="Division">
         {levelOptions(names).map((d) => (
           <button key={d.key} type="button" role="radio" aria-checked={division === d.key} onClick={() => setDivision(d.key)}

@@ -124,10 +124,31 @@ export function scoreHint(s: Section) {
   }
 }
 
+/** Capped "for time" scores are stored from here up (way past any real time). */
+export const CAPPED = 1_000_000;
+
+/** Reads "Capped: 4 + 12" / "Capped: 4 rounds" / "Capped: 12 reps" back into rounds and reps. */
+export function cappedParts(display: string | null | undefined): { rounds: string; reps: string } | null {
+  const m = (display ?? "").match(/^Capped: (?:(\d+) \+ (\d+)|(\d+) rounds|(\d+) reps)$/);
+  if (!m) return null;
+  return { rounds: m[1] ?? m[3] ?? "", reps: m[2] ?? m[4] ?? "" };
+}
+
 /** Turns what a member typed into a sortable number + a tidy label. Returns an error message when it can't. */
 export function parseScore(type: ScoreType, raw: string): { value: number; display: string } | { error: string } {
   const t = raw.trim().toLowerCase().replace(/\s+/g, "");
   if (!t) return { error: "Enter your score." };
+  if (type === "time" && t.startsWith("cap")) {
+    // Didn't finish under the cap: rounds + reps done. Saved above every finished time, more work = better (lower) value,
+    // so the time-ascending leaderboard and PR checks put it after all finishers in the right order.
+    const m = t.slice(3).replace(/^[:·-]/, "").match(/^(\d+)?(?:\+(\d+))?$/);
+    if (!m || (m[1] === undefined && m[2] === undefined)) return { error: "Enter the rounds and reps you finished." };
+    const r = Number(m[1] ?? 0), reps = Number(m[2] ?? 0);
+    if (r > 999 || reps > 999) return { error: "That's a lot. Check the numbers." };
+    if (!r && !reps) return { error: "Enter the rounds and reps you finished." };
+    const work = r * 1000 + reps;
+    return { value: CAPPED + (999999 - work), display: `Capped: ${r ? (reps ? `${r} + ${reps}` : `${r} rounds`) : `${reps} reps`}` };
+  }
   if (type === "time") {
     const m = t.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$|^(\d+):(\d{2})$|^(\d+)$/);
     if (!m) return { error: "Use minutes:seconds, like 7:42." };
