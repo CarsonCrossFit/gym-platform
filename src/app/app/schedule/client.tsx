@@ -9,11 +9,14 @@ import { spotsLabel, fmtTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { toast as showToast } from "@/components/toast";
 import { buzz } from "@/components/phone-helpers";
-import { Check, Clock, Loader2, CalendarPlus, AlertCircle, PartyPopper, Search, X, UserPlus, HeartPulse, Star } from "lucide-react";
+import { startNav } from "@/components/tap-feedback";
+import { Check, Clock, Loader2, CalendarPlus, CalendarDays, Dumbbell, ChevronRight, AlertCircle, PartyPopper, Search, X, UserPlus, HeartPulse, Star } from "lucide-react";
 import { findClassmates, inviteToClass, myInviteFavorites, setInviteFavorite, type Classmate } from "@/lib/invite-actions";
 import { FeelForm, type Feel } from "@/components/feel-form";
 
 export type ClassItem = {
+  /** Link to this class's workout (today and past days only). */
+  workoutHref?: string | null;
   id: string; name: string; starts_at: string; ends_at: string; color: string; coach: string; room: string | null; note: string | null;
   capacity: number; booked: number; waiting: number; cancelled: boolean; cancel_reason: string | null;
   /** Who's booked (first name + last initial); missing when the gym hides it. */
@@ -185,6 +188,11 @@ export function ClassList({ items, personId, personName, tz, empty, focus = null
             </div>
             {c.note && <p className="text-sm mt-1">{c.note}</p>}
             {!c.cancelled && !!c.going?.length && <GoingRow going={c.going} ended={ended} onOpen={() => setWho(c)} />}
+            {!c.cancelled && c.workoutHref && (started || ended) && (
+              <Link href={c.workoutHref} data-class-workout className="mt-1 -mx-1 px-1 flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-brand-strong hover:bg-black/5">
+                <Dumbbell size={16} aria-hidden />{st === "attended" || st === "booked" ? "Workout & your score" : "See the workout"}<ChevronRight size={14} className="ml-auto" aria-hidden />
+              </Link>
+            )}
             {c.cancelled ? c.cancel_reason && <p className="text-sm text-muted mt-2">{c.cancel_reason}</p> : (
               mine ? (<>
                 <div className="mt-2.5 flex gap-2">
@@ -366,5 +374,35 @@ function InviteSheet({ c, tz, onClose }: { c: ClassItem | null; tz: string; onCl
       )}
       <Button variant="ghost" size="lg" className="w-full mt-3" onClick={close}>Done</Button>
     </Sheet>
+  );
+}
+
+/** Day chips: the last week, today and the bookable days, plus a date picker for anything older. Opens scrolled to the picked day. */
+export function DayStrip({ days, day, today, oldest, newest, hrefFor }: {
+  days: { d: string; href: string; top: string; num: string; month: string | null }[]; day: string; today: string; oldest: string; newest: string; hrefFor: string;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  useEffect(() => {
+    const el = box.current?.querySelector<HTMLElement>("[aria-selected=true]");
+    if (box.current && el) box.current.scrollLeft = Math.max(0, el.offsetLeft - box.current.offsetLeft - 64);
+  }, [day]);
+  return (
+    <div className="flex items-stretch gap-1.5 -mx-4 px-4">
+      <label className="relative w-11 shrink-0 rounded-2xl border border-line bg-surface grid place-items-center text-muted cursor-pointer" title="Pick a date" data-testid="day-picker">
+        <CalendarDays size={20} aria-hidden /><span className="sr-only">Pick a date</span>
+        <input type="date" min={oldest} max={newest} value={day} className="absolute inset-0 opacity-0 cursor-pointer"
+          onChange={(e) => { const v = e.target.value; if (v) { startNav(); router.push(hrefFor.replace("DAY", v)); } }} />
+      </label>
+      <div ref={box} className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none" role="tablist" aria-label="Day" data-testid="day-strip">
+        {days.map(({ d, href, top, num, month }) => (
+          <Link key={d} href={href} role="tab" aria-selected={d === day} data-day={d} data-past={d < today || undefined}
+            className={cn("w-[52px] shrink-0 rounded-2xl border py-2 text-center", d === day ? "bg-brand text-brand-fg border-brand" : d < today ? "bg-surface border-line text-muted" : "bg-surface border-line")}>
+            <span className="block text-xs font-medium" title={month ?? undefined}>{top}</span>
+            <span className="block text-lg font-bold leading-tight">{num}</span>
+          </Link>
+        ))}
+      </div>
+    </div>
   );
 }

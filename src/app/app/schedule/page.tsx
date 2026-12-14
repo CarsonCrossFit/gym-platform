@@ -3,9 +3,9 @@ import { requireContext } from "@/lib/context";
 import { supabaseServer, supabaseAdmin } from "@/lib/supabase/server";
 import { myFamily } from "@/lib/member";
 import { ensureSessions, bookableDays, tzOf, todayFor, getCoaches, coachNames, programColor, rule, SESSION_COLS, type Session } from "@/lib/schedule";
-import { fmtYmd } from "@/lib/time";
+import { fmtYmd, addDays } from "@/lib/time";
 import { cn } from "@/lib/utils";
-import { ClassList, ClassSearch, type ClassItem, type Going } from "./client";
+import { ClassList, ClassSearch, DayStrip, type ClassItem, type Going } from "./client";
 import { Sparkles, ChevronRight } from "lucide-react";
 
 export const metadata = { title: "Schedule" };
@@ -16,7 +16,13 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const supabase = await supabaseServer();
   const tz = tzOf(ctx);
   const days = bookableDays(ctx);
-  const day = sp.d && days.includes(sp.d) ? sp.d : days[0];
+  // Past days are open too (look back at classes, who went and the workout), up to a year back.
+  const today0 = days[0];
+  const oldest = addDays(today0, -365);
+  const day = sp.d && (days.includes(sp.d) || (/^\d{4}-\d{2}-\d{2}$/.test(sp.d) && sp.d >= oldest && sp.d < today0)) ? sp.d : today0;
+  // strip: the last 7 days + the bookable days; an older picked day gets its own week in front
+  const strip = [...(day < addDays(today0, -7) ? Array.from({ length: 7 }, (_, i) => addDays(day, i - 3)) : []),
+    ...Array.from({ length: 7 }, (_, i) => addDays(today0, i - 7)), ...days];
 
   // Search looks through every bookable day; otherwise one day at a time.
   const text = (sp.q ?? "").trim().toLowerCase().slice(0, 60);
@@ -93,6 +99,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
       lateAt: new Date(new Date(s.starts_at).getTime() - cutoffH * 3600000).toISOString(),
       ...ageInfo(s.min_age ?? null, s.max_age ?? null, who, s.local_date),
       planBlock: planBlock(s.program_key),
+      workoutHref: s.local_date <= todayFor(ctx) ? `/app/workout?day=${s.local_date}&program=${s.program_key}` : null,
       day: s.local_date, feel: feelBy.get(s.local_date) ?? null,
       dayLabel: searching ? (s.local_date === todayFor(ctx) ? "Today" : fmtYmd(s.local_date, { weekday: "long", month: "short", day: "numeric" })) : undefined,
     };
@@ -147,15 +154,9 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         </div>
       )}
 
-      {!searching && <div className="flex gap-1.5 overflow-x-auto -mx-4 px-4 pb-1 scrollbar-none" role="tablist" aria-label="Day">
-        {days.map((d) => (
-          <Link key={d} href={q({ d })} role="tab" aria-selected={d === day}
-            className={cn("w-[52px] shrink-0 rounded-2xl border py-2 text-center", d === day ? "bg-brand text-brand-fg border-brand" : "bg-surface border-line")}>
-            <span className="block text-xs font-medium">{d === today ? "Today" : fmtYmd(d, { weekday: "short" })}</span>
-            <span className="block text-lg font-bold leading-tight">{fmtYmd(d, { day: "numeric" })}</span>
-          </Link>
-        ))}
-      </div>}
+      {!searching && <DayStrip today={today} day={day} oldest={oldest} newest={days[days.length - 1]}
+        days={strip.map((d) => ({ d, href: q({ d }), top: d === today ? "Today" : fmtYmd(d, { weekday: "short" }), num: fmtYmd(d, { day: "numeric" }), month: d === strip[0] || d.endsWith("-01") ? fmtYmd(d, { month: "short" }) : null }))}
+        hrefFor={q({ d: "DAY" })} />}
 
       {/* One row of filters: time of day, then program */}
       <div className="flex items-center gap-1.5 overflow-x-auto -mx-4 px-4 scrollbar-none" data-testid="class-filters">
