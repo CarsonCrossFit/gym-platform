@@ -20,11 +20,14 @@ export function ScoreLogger({ workoutId, section, score, personId, mine, canLog,
   const [raw, setRaw] = useState(wasCapped ? "" : mine?.display.replace(/ lb$| reps$| rounds$/, "").replace(" + ", "+") ?? "");
   // "for time" only: didn't finish under the cap -> rounds + reps done
   const [capped, setCapped] = useState(!!wasCapped);
-  const [capR, setCapR] = useState(wasCapped?.rounds ?? "");
-  const [capReps, setCapReps] = useState(wasCapped?.reps ?? "");
+  // AMRAP (rounds + reps) and a capped "for time" both use two number boxes: Rounds and + Reps
+  const rr = score === "rounds_reps" && mine ? (mine.display.match(/^(\d+)(?: \+ (\d+)| rounds)$/) ?? null) : null;
+  const [capR, setCapR] = useState(wasCapped?.rounds ?? rr?.[1] ?? "");
+  const [capReps, setCapReps] = useState(wasCapped?.reps ?? rr?.[2] ?? "");
   const isCap = score === "time" && capped;
-  const entry = isCap ? `cap${capR.trim() || "0"}+${capReps.trim() || "0"}` : raw;
-  const ready = isCap ? !!(capR.trim() || capReps.trim()) : !!raw.trim();
+  const twoBoxes = isCap || score === "rounds_reps";
+  const entry = isCap ? `cap${capR.trim() || "0"}+${capReps.trim() || "0"}` : score === "rounds_reps" ? `${capR.trim() || "0"}+${capReps.trim() || "0"}` : raw;
+  const ready = twoBoxes ? !!(capR.trim() || capReps.trim()) : !!raw.trim();
   const [division, setDivision] = useState(mine?.division ?? "rx");
   const [note, setNote] = useState(mine?.note ?? "");
   const [msg, setMsg] = useState<{ error?: string } | null>(null);
@@ -72,9 +75,9 @@ export function ScoreLogger({ workoutId, section, score, personId, mine, canLog,
   return (
     <div className="space-y-2" data-logger={section}>
       <div className="flex gap-2">
-        {isCap ? (
-          <div className="flex min-w-0 flex-1 gap-2" data-capped-inputs>
-            <Input value={capR} onChange={(e) => setCapR(e.target.value.replace(/\D/g, ""))} placeholder="Rounds" aria-label="Rounds finished" inputMode="numeric" className="min-w-0 flex-1" onKeyDown={(e) => e.key === "Enter" && ready && save()} />
+        {twoBoxes ? (
+          <div className="flex min-w-0 flex-1 gap-2" data-capped-inputs data-rounds-reps>
+            <Input value={capR} onChange={(e) => setCapR(e.target.value.replace(/\D/g, ""))} placeholder="Rounds" aria-label={isCap ? "Rounds finished" : "Rounds"} inputMode="numeric" className="min-w-0 flex-1" onKeyDown={(e) => e.key === "Enter" && ready && save()} />
             <Input value={capReps} onChange={(e) => setCapReps(e.target.value.replace(/\D/g, ""))} placeholder="+ Reps" aria-label="Extra reps" inputMode="numeric" className="min-w-0 flex-1" onKeyDown={(e) => e.key === "Enter" && ready && save()} />
           </div>
         ) : (
