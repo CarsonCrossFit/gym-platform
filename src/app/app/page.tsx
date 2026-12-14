@@ -11,7 +11,7 @@ import { fmtDate } from "@/lib/utils";
 import { FileSignature, CalendarPlus, CalendarDays, Dumbbell, Flame, ChevronRight, Sparkles, QrCode, Bell, Gift, ShoppingBag, Cake, PartyPopper, Salad } from "lucide-react";
 import { Avatar } from "@/components/ui";
 import { localDate } from "@/lib/time";
-import { sectionLabel, formatLine, workoutPrograms, type Section } from "@/lib/workouts";
+import { sectionLabel, formatLine, workoutPrograms, levelNames, type Section } from "@/lib/workouts";
 import { tzOf } from "@/lib/schedule";
 import { fmtDay, fmtTime } from "@/lib/time";
 import { DismissNotes } from "./dismiss-notes";
@@ -57,7 +57,9 @@ export default async function MemberHome() {
   }));
   const progName = new Map(workoutPrograms(ctx.settings.programs).map((p) => [p.key, p.name]));
   const wods: HomeWod[] = (todays ?? []).filter((w) => wPrograms.includes(w.program_key)).sort((a, b) => wPrograms.indexOf(a.program_key) - wPrograms.indexOf(b.program_key)).map((w) => ({
-    key: w.program_key, name: progName.get(w.program_key) ?? w.program_key, title: w.title, benchmark: w.benchmark,
+    id: w.id, key: w.program_key, name: progName.get(w.program_key) ?? w.program_key, title: w.title, benchmark: w.benchmark,
+    // scored parts, for the leaderboard button
+    boards: (w.sections as Section[]).map((x, i) => ({ section: i, label: sectionLabel(x), score: x.score })).filter((x) => x.score && x.score !== "none").map(({ section, label, score }) => ({ section, label, levels: score !== "load" })),
     // every part that has something written in it, warm-up to cool-down, up to 4
     parts: (w.sections as Section[]).filter((x) => x.body?.trim()).slice(0, 4).map((x) => ({ label: `${sectionLabel(x)}${formatLine(x) ? ` · ${formatLine(x)}` : ""}`, body: x.body.trim() })),
   }));
@@ -169,7 +171,7 @@ export default async function MemberHome() {
       </Link>
 
       {/* Today's workout, readable right here: every part with its first lines; chips switch class types when there's more than one. */}
-      <HomeWorkouts wods={wods} initial={wodPick} />
+      <HomeWorkouts wods={wods} initial={wodPick} names={levelNames(ctx.settings.rules)} />
 
       {chals.length > 0 && (
         <Link href="/app/challenges" className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3" data-testid="home-challenge">

@@ -3,7 +3,7 @@ import { Fragment, useRef, useState, useTransition } from "react";
 import { Heart, Loader2, MessageCircle, Send, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toggleBump, addComment, deleteComment, toggleCommentLike } from "@/lib/community-actions";
-import type { BoardComment } from "./leaderboard";
+import type { BoardComment } from "./board-list";
 
 /** One leaderboard row (children) with its fist bump + comment buttons at the end of the same line; comments open below. */
 export function ScoreSocial({ scoreId, bumps, bumped, comments, mine, name, rowClass, children }: { scoreId: string; bumps: number; bumped: boolean; comments: BoardComment[]; mine: boolean; name: string; rowClass?: string; children?: React.ReactNode }) {

@@ -1,19 +1,31 @@
 "use client";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
-import { ChevronRight, Dumbbell } from "lucide-react";
+import { ChevronRight, Dumbbell, Trophy, Loader2 } from "lucide-react";
+import { Sheet } from "@/components/sheet";
+import { BoardList, type Board } from "@/components/workouts/board-list";
+import { loadBoard } from "@/lib/board-actions";
+import type { LevelNames } from "@/lib/workouts";
 import { cn } from "@/lib/utils";
 
 import { WOD_PROGRAM_COOKIE } from "@/lib/app-tabs";
-export type HomeWod = { key: string; name: string; title: string | null; benchmark: string | null; parts: { label: string; body: string }[] };
+export type HomeWod = { id: string; boards: { section: number; label: string; levels: boolean }[]; key: string; name: string; title: string | null; benchmark: string | null; parts: { label: string; body: string }[] };
 
 /** Today's workout on Home. When the gym posts more than one (Strength & Conditioning at 8, CrossFit at 9:30…),
  *  chips switch between them right away, and the app remembers the pick for next time (and the Workout tab uses it too). */
-export function HomeWorkouts({ wods, initial }: { wods: HomeWod[]; initial: string | null }) {
+export function HomeWorkouts({ wods, initial, names }: { wods: HomeWod[]; initial: string | null; names?: LevelNames }) {
+  const [board, setBoard] = useState<{ section: number; rows: Board | null } | null>(null);
+  const [loading, start] = useTransition();
   const [key, setKey] = useState(initial ?? wods[0]?.key ?? null);
   const wod = wods.find((w) => w.key === key) ?? wods[0];
+  const openBoard = (section: number) => {
+    if (!wod) return;
+    setBoard({ section, rows: null });
+    start(async () => { const rows = await loadBoard(wod.id, section); setBoard((b) => (b && b.section === section ? { section, rows } : b)); });
+  };
+  const part = wod?.boards.find((b) => b.section === board?.section);
   const pick = (k: string) => {
-    setKey(k);
+    setKey(k); setBoard(null);
     document.cookie = `${WOD_PROGRAM_COOKIE}=${encodeURIComponent(k)}; path=/; max-age=31536000; samesite=lax`;
   };
   return (
@@ -49,6 +61,29 @@ export function HomeWorkouts({ wods, initial }: { wods: HomeWod[]; initial: stri
           </div>
         )}
       </Link>
+      {wod && wod.boards.length > 0 && (
+        <button type="button" onClick={() => openBoard(wod.boards[wod.boards.length - 1].section)} data-testid="home-board-open"
+          className="flex min-h-11 w-full items-center gap-2 border-t border-line px-3 text-sm font-medium text-brand-strong">
+          <Trophy size={16} aria-hidden />Leaderboard<ChevronRight size={16} className="ml-auto text-muted" aria-hidden />
+        </button>
+      )}
+      <Sheet open={!!board} onClose={() => setBoard(null)} title={`Leaderboard${wods.length > 1 && wod ? ` · ${wod.name}` : ""}`}>
+        <div data-testid="home-board">
+          {wod && wod.boards.length > 1 && (
+            <div className="mb-3 flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="tablist" aria-label="Part">
+              {wod.boards.map((b) => (
+                <button key={b.section} type="button" role="tab" aria-selected={b.section === board?.section} onClick={() => openBoard(b.section)} data-board-part={b.section}
+                  className={cn("h-9 shrink-0 rounded-full border px-3 text-sm font-medium", b.section === board?.section ? "border-ink bg-ink text-white" : "border-line bg-surface text-muted")}>
+                  {b.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {!board?.rows ? <p className="flex items-center gap-2 py-6 text-sm text-muted"><Loader2 size={16} className={cn(loading && "animate-spin")} />Loading scores…</p>
+            : <BoardList rows={board.rows} social names={names} levels={part?.levels ?? true} />}
+          <Link href={`/app/workout?program=${wod?.key ?? ""}`} className="mt-4 flex min-h-11 items-center justify-center rounded-xl border border-line text-sm font-medium" data-testid="home-board-log">Log my score</Link>
+        </div>
+      </Sheet>
     </div>
   );
 }
