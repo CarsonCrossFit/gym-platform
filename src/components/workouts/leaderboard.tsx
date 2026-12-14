@@ -38,14 +38,14 @@ export function BoardList({ rows: all, big, social, names = DEFAULT_LEVEL_NAMES,
           <li key={r.id ?? r.person_id} className={cn(header && idx > 0 && "pt-1")}>
             {header && <div className={cn("text-xs font-bold text-muted pb-1", idx > 0 && "pt-2", big && "text-[0.65em]")}>{names[r.division as keyof LevelNames] ?? r.division}</div>}
             {(() => {
-              const row = cn("flex items-center gap-2 py-2", r.me && "bg-brand-soft -mx-2 px-2 rounded-lg");
+              const row = cn("flex items-center gap-2 max-[400px]:gap-1.5 py-2", r.me && "bg-brand-soft -mx-2 px-2 rounded-lg");
               const inner = (
                 <>
                   <span className={cn("w-[1.5em] shrink-0 text-right tabular-nums font-semibold", rank === 1 && "text-amber-600")}>{rank}</span>
-                  <Avatar name={r.name} src={r.photo} size={big ? 44 : 28} />
-                  <span className="flex-1 min-w-0"><span className="block truncate">{r.name}{r.me && <span className={cn("text-muted text-sm", social && "max-[480px]:sr-only")}> (you)</span>}</span>{r.note && !big && <span className="block truncate text-xs text-muted" data-score-note>{r.note}</span>}</span>
+                  <span className={cn(!big && "max-[359px]:hidden", "shrink-0")}><Avatar name={r.name} src={r.photo} size={big ? 44 : 28} /></span>
+                  <span className="flex-1 min-w-0"><span className={cn("block", big ? "truncate" : "break-words leading-tight line-clamp-2")} data-board-name>{r.name}{r.me && <span className={cn("text-muted text-sm", social && "max-[480px]:sr-only")}> (you)</span>}</span>{r.note && !big && <span className="block truncate text-xs text-muted" data-score-note>{r.note}</span>}</span>
                   {r.is_pr && <Badge tone="yellow" className={cn("shrink-0", big && "text-[0.75em]")}><Trophy size={big ? 18 : 12} /><span className={cn(social && "max-[480px]:sr-only")}>PR</span></Badge>}
-                  <span className="shrink-0 font-semibold tabular-nums">{r.display}</span>
+                  <span className="shrink-0 font-semibold tabular-nums whitespace-nowrap">{big ? r.display : shortScore(r.display)}</span>
                   {!social && r.bumps > 0 && <span className={cn("shrink-0 tabular-nums text-muted", big ? "text-[0.7em]" : "text-xs")} aria-label={`${r.bumps} fist bumps`}>👊 {r.bumps}</span>}
                 </>
               );
@@ -58,4 +58,9 @@ export function BoardList({ rows: all, big, social, names = DEFAULT_LEVEL_NAMES,
       })}
     </ol>
   );
+}
+
+/** Tighter score text for phone rows, so the name gets the room ("Capped: 4 + 12" -> "CAP 4+12"). */
+export function shortScore(d: string) {
+  return d.replace(/^Capped: /, "CAP ").replace(/ \+ /, "+").replace(/ rounds$/, " rds");
 }
