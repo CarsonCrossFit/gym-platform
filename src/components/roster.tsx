@@ -24,7 +24,7 @@ const STATUS: Record<string, { label: string; tone: "green" | "gray" | "red" | "
 export function Roster({ sessionId, rows, profileBase, canWaive, started }: { sessionId: string; rows: RosterRow[]; profileBase: string; canWaive: boolean; started: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<BookResult | null>(null);
+  const [msg, setMsg] = useState<(BookResult & { pid?: string }) | null>(null);
   const [menu, setMenu] = useState<RosterRow | null>(null);
   const [adding, setAdding] = useState(false);
   const [, start] = useTransition();
@@ -37,10 +37,11 @@ export function Roster({ sessionId, rows, profileBase, canWaive, started }: { se
     setBusy(r.booking_id); setMsg(null);
     start(async () => {
       const res = r.status === "attended" ? await undoCheckIn(r.booking_id) : await checkIn(r.person_id, sessionId, "coach");
-      if (!res.ok) setMsg(res); else if (r.status !== "attended") buzz();
+      if (!res.ok) setMsg({ ...res, pid: r.person_id }); else if (r.status !== "attended") buzz();
       setBusy(null); router.refresh();
     });
   };
+  useResumeAfterWaiver(sessionId, started, (m) => { setMsg(m); router.refresh(); });
 
   const Row = ({ r }: { r: RosterRow }) => (
     // one compact row (about 48px), so a class of 12 fits on one phone screen; flags are one line of colored words
@@ -69,7 +70,7 @@ export function Roster({ sessionId, rows, profileBase, canWaive, started }: { se
 
   return (
     <div className="space-y-4">
-      {msg && !msg.ok && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">{msg.message}</div>}
+      {msg && !msg.ok && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">{msg.message}<WaiverFix res={msg} personId={msg.pid ?? null} act="checkin" /></div>}
       <div className="rounded-[var(--radius-card)] border border-line bg-surface">
         <div className="pl-3 pr-1.5 py-px flex items-center justify-between border-b border-line">
           <p className="font-semibold">In class <span className="text-muted font-normal">· {active.filter((r) => r.status === "attended").length} of {active.length} checked in</span></p>
@@ -126,11 +127,58 @@ function RowMenu({ r, canWaive, profile, onDone, sessionId }: { r: RosterRow; ca
   );
 }
 
-export function AddPerson({ sessionId, onDone }: { sessionId: string; onDone: (m: BookResult | null) => void }) {
+
+/**
+ * A "Sign the waiver" link from a staff screen: after signing, come back to THIS screen (not the member schedule)
+ * and finish what was started for that person (book them in, check them in).
+ */
+export function goSignWaiver(href: string, personId: string, act: "book" | "checkin", extra: Record<string, string> = {}) {
+  if (!href.startsWith("/sign/")) { window.location.href = href; return; }
+  const here = new URL(window.location.href);
+  for (const [k, v] of Object.entries(extra)) here.searchParams.set(k, v);
+  here.searchParams.set("resume", personId); here.searchParams.set("resume_do", act);
+  const u = new URL(href, window.location.origin);
+  u.searchParams.set("back", here.pathname + here.search);
+  window.location.href = u.pathname + u.search;
+}
+
+/** The link shown under a "sign the waiver first" message on staff screens. */
+export function WaiverFix({ res, personId, act, extra }: { res: BookResult; personId: string | null; act: "book" | "checkin"; extra?: Record<string, string> }) {
+  if (!res.fix_href) return null;
+  if (!personId || !res.fix_href.startsWith("/sign/")) return <> <Link className="underline font-medium" href={res.fix_href}>{res.fix_label}</Link></>;
+  return <> <button type="button" data-testid="waiver-fix" className="underline font-medium" onClick={() => goSignWaiver(res.fix_href!, personId, act, extra)}>{res.fix_label ?? "Sign the waiver"}</button></>;
+}
+
+/** Back from signing a waiver (?resume=<person>): book them into the class (and check them in once it has started). */
+export function useResumeAfterWaiver(sessionId: string | null, started: boolean, done: (m: BookResult | null) => void) {
+  const router = useRouter();
+  const ran = useRef(false);
+  const cb = useRef(done);
+  useEffect(() => { cb.current = done; });
+  useEffect(() => {
+    if (ran.current || !sessionId) return;
+    const u = new URL(window.location.href);
+    const pid = u.searchParams.get("resume");
+    if (!pid) return;
+    ran.current = true;
+    const act = u.searchParams.get("resume_do");
+    u.searchParams.delete("resume"); u.searchParams.delete("resume_do");
+    router.replace(u.pathname + u.search, { scroll: false });
+    (async () => {
+      let r: BookResult = { ok: true };
+      if (act !== "checkin") r = await bookClass(sessionId, pid, true);
+      if (r.ok && (act === "checkin" || started)) r = await checkIn(pid, sessionId, "coach");
+      if (r.ok) buzz();
+      cb.current(r.ok ? null : r);
+    })();
+  }, [sessionId, started, router]);
+}
+
+export function AddPerson({ sessionId, onDone, extraParams }: { sessionId: string; onDone: (m: BookResult | null) => void; extraParams?: Record<string, string> }) {
   const [q, setQ] = useState("");
   const [list, setList] = useState<{ id: string; first_name: string; last_name: string; photo_url: string | null; status: string }[]>([]);
   const [pending, start] = useTransition();
-  const [err, setErr] = useState<BookResult | null>(null);
+  const [err, setErr] = useState<(BookResult & { pid?: string }) | null>(null);
   const t = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (t.current) clearTimeout(t.current);
@@ -139,11 +187,11 @@ export function AddPerson({ sessionId, onDone }: { sessionId: string; onDone: (m
   return (
     <div className="space-y-3">
       <div className="relative"><Search size={16} className="absolute left-3 top-3.5 text-muted" /><Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, email or last 4 of phone" className="pl-9" /></div>
-      {err && !err.ok && <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-900">{err.message}{err.fix_href && <> <Link className="underline font-medium" href={err.fix_href}>{err.fix_label}</Link></>}</div>}
+      {err && !err.ok && <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-900">{err.message}<WaiverFix res={err} personId={err.pid ?? null} act="book" extra={extraParams} /></div>}
       <ul className="divide-y divide-line">
         {list.map((p) => (
           <li key={p.id}>
-            <button disabled={pending} onClick={() => start(async () => { const r = await bookClass(sessionId, p.id, true); if (r.ok) onDone(null); else setErr(r); })}
+            <button disabled={pending} onClick={() => start(async () => { const r = await bookClass(sessionId, p.id, true); if (r.ok) onDone(null); else setErr({ ...r, pid: p.id }); })}
               className="w-full flex items-center gap-3 py-2.5 text-left">
               <Avatar name={`${p.first_name} ${p.last_name}`} src={p.photo_url} size={36} />
               <span className="flex-1 font-medium">{p.first_name} {p.last_name}</span>

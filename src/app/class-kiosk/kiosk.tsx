@@ -6,7 +6,7 @@ import { Logo } from "@/components/theme";
 import { Avatar, Button } from "@/components/ui";
 import { Sheet } from "@/components/sheet";
 import { buzz } from "@/components/phone-helpers";
-import { AddPerson } from "@/components/roster";
+import { AddPerson, WaiverFix, useResumeAfterWaiver } from "@/components/roster";
 import { WorkoutView } from "@/components/workouts/workout-view";
 import { ScoreLogger, type Mine } from "@/app/app/workout/score-logger";
 import { checkIn, undoCheckIn, searchPeople, type BookResult } from "@/lib/booking-actions";
@@ -41,7 +41,7 @@ export function CoachKiosk({ gymName, logo, tz, day, today, classes, selected, r
   const [tab, setTab] = useState<Tab>("checkin");
   const [clock, setClock] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<BookResult | null>(null);
+  const [msg, setMsg] = useState<(BookResult & { pid?: string; act?: "book" | "checkin" }) | null>(null);
   const [adding, setAdding] = useState(false);
   const [scoring, setScoring] = useState<RosterRow | null>(null);
   const [allBusy, setAllBusy] = useState(false);
@@ -83,17 +83,19 @@ export function CoachKiosk({ gymName, logo, tz, day, today, classes, selected, r
     setBusy(r.booking_id); setMsg(null);
     start(async () => {
       const res = r.status === "attended" ? await undoCheckIn(r.booking_id) : await checkIn(r.person_id, selected, "coach");
-      if (!res.ok) setMsg(res); else if (r.status !== "attended") buzz();
+      if (!res.ok) setMsg({ ...res, pid: r.person_id, act: "checkin" }); else if (r.status !== "attended") buzz();
       setBusy(null); router.refresh();
     });
   };
+  const started = !!current && nowMs > 0 && new Date(current.starts_at).getTime() - 15 * 60000 < nowMs;
+  useResumeAfterWaiver(selected, started, (m) => { setMsg(m); router.refresh(); });
   const checkAll = () => {
     if (!selected || allBusy) return;
     setAllBusy(true); setMsg(null);
     start(async () => {
       for (const r of notYet) {
         const res = await checkIn(r.person_id, selected, "coach");
-        if (!res.ok) { setMsg({ ...res, message: `${r.first_name}: ${res.message}` }); break; }
+        if (!res.ok) { setMsg({ ...res, message: `${r.first_name}: ${res.message}`, pid: r.person_id, act: "checkin" }); break; }
       }
       buzz(); setAllBusy(false); router.refresh();
     });
@@ -165,7 +167,7 @@ export function CoachKiosk({ gymName, logo, tz, day, today, classes, selected, r
 
           {msg && !msg.ok && (
             <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-red-900" role="alert" data-testid="kiosk-msg">
-              {msg.message}{msg.fix_href && <> <Link className="underline font-medium" href={msg.fix_href}>{msg.fix_label}</Link></>}
+              {msg.message}<WaiverFix res={msg} personId={msg.pid ?? null} act={msg.act ?? "checkin"} extra={selected ? { s: selected, d: day } : {}} />
             </div>
           )}
 
@@ -285,7 +287,7 @@ export function CoachKiosk({ gymName, logo, tz, day, today, classes, selected, r
 
       {selected && (
         <Sheet open={adding} onClose={() => setAdding(false)} title="Add someone to this class">
-          <AddPerson sessionId={selected} onDone={() => { setAdding(false); router.refresh(); }} />
+          <AddPerson sessionId={selected} extraParams={{ s: selected, d: day }} onDone={() => { setAdding(false); router.refresh(); }} />
         </Sheet>
       )}
       {workout && partIdx != null && scoring && (
