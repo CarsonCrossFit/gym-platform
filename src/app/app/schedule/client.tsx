@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { toast as showToast } from "@/components/toast";
 import { buzz } from "@/components/phone-helpers";
 import { startNav } from "@/components/tap-feedback";
-import { Check, Clock, Loader2, CalendarPlus, CalendarDays, Dumbbell, ChevronRight, AlertCircle, PartyPopper, Search, X, UserPlus, HeartPulse, Star } from "lucide-react";
+import { Check, Clock, Loader2, CalendarPlus, CalendarDays, Dumbbell, ChevronRight, AlertCircle, PartyPopper, Search, X, UserPlus, HeartPulse, Star, Users } from "lucide-react";
 import { findClassmates, inviteToClass, myInviteFavorites, setInviteFavorite, type Classmate } from "@/lib/invite-actions";
 import { FeelForm, type Feel } from "@/components/feel-form";
 
@@ -188,6 +188,8 @@ export function ClassList({ items, personId, personName, tz, empty, focus = null
             </div>
             {c.note && <p className="text-sm mt-1">{c.note}</p>}
             {!c.cancelled && !!c.going?.length && <GoingRow going={c.going} ended={ended} onOpen={() => setWho(c)} />}
+            {/* a finished class always says who went, even when nobody checked in through the app */}
+            {!c.cancelled && ended && !c.going?.length && c.going !== undefined && <p data-going-none className="mt-2 flex min-h-9 items-center gap-2 text-sm text-muted"><Users size={16} aria-hidden />Nobody checked in to this class</p>}
             {!c.cancelled && c.workoutHref && (started || ended) && (
               <Link href={c.workoutHref} data-class-workout className="mt-1 -mx-1 px-1 flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-brand-strong hover:bg-black/5">
                 <Dumbbell size={16} aria-hidden />{st === "attended" || st === "booked" ? "Workout & your score" : "See the workout"}<ChevronRight size={14} className="ml-auto" aria-hidden />

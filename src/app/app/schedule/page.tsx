@@ -93,7 +93,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     return {
       id: s.id, name: s.name, starts_at: s.starts_at, ends_at: s.ends_at, color: programColor(s.program_key), coach: coachNames(s.coach_ids, coaches),
       room: s.room, note: s.note, capacity: s.capacity, booked: s.booked_count, waiting: s.waitlist_count, cancelled: s.status === "cancelled", cancel_reason: s.cancel_reason,
-      going: going.get(s.id),
+      going: rosterOn ? going.get(s.id) ?? [] : undefined,
       booking: b && ["booked", "waitlisted", "attended"].includes(b.status) ? { id: b.id, status: b.status, position: positions.get(b.id) ?? null } : null,
       closesAt: new Date(new Date(s.starts_at).getTime() - closesMin * 60000).toISOString(),
       lateAt: new Date(new Date(s.starts_at).getTime() - cutoffH * 3600000).toISOString(),
