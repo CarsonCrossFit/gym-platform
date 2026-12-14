@@ -7,6 +7,8 @@ export type TabDef = { key: string; href: string; label: string; icon: TabIcon; 
 export const THEME_COOKIE = "ui_theme";
 /** Which class type's workout Home and the Workout tab open on (picked on Home). */
 export const WOD_PROGRAM_COOKIE = "ui_wod_program";
+/** Workout part kinds a member folded away (e.g. "warmup,cooldown"); remembered for every day. */
+export const FOLD_COOKIE = "ui_fold";
 export type ThemePref = "light" | "dark" | "auto";
 export const themeOf = (v: string | undefined): ThemePref => (v === "dark" || v === "auto" ? v : "light");
 

@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
-import { WOD_PROGRAM_COOKIE } from "@/lib/app-tabs";
+import { WOD_PROGRAM_COOKIE, FOLD_COOKIE } from "@/lib/app-tabs";
+import { FoldMemory } from "@/components/workouts/fold-memory";
 import Link from "next/link";
 import { requireContext } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -48,7 +49,10 @@ export default async function WorkoutPage({ searchParams }: { searchParams: Prom
   const [{ data: list }, { data: weekRows }] = day === asked ? [first, firstWeek] : await Promise.all([dayRows(day), weekOf(day)]);
   const hasWorkout = new Set((weekRows ?? []).map((r) => r.day as string));
   const avail = programs.filter((p) => (list ?? []).some((w) => w.program_key === p.key));
-  const saved = (await cookies()).get(WOD_PROGRAM_COOKIE)?.value;
+  const jar = await cookies();
+  const saved = jar.get(WOD_PROGRAM_COOKIE)?.value;
+  const foldRaw = jar.get(FOLD_COOKIE)?.value;
+  const folded = (foldRaw ?? "").split(",").filter((k) => /^[a-z_]+$/.test(k));
   const program = avail.find((p) => p.key === sp.program) ?? avail.find((p) => p.key === saved) ?? avail[0];
   const w = (list ?? []).find((x) => x.program_key === program?.key);
   const sections = (w?.sections ?? []) as Section[];
@@ -116,7 +120,9 @@ export default async function WorkoutPage({ searchParams }: { searchParams: Prom
           {(w.title || w.benchmark) && (
             <div className="flex items-center gap-2"><h2 className="text-lg font-bold">{w.title}</h2>{w.benchmark && <Badge tone="violet"><Trophy size={12} />Benchmark: {w.benchmark}</Badge>}</div>
           )}
-          <WorkoutView sections={sections} names={names}>
+          <FoldMemory initial={folded} />
+          {foldRaw === undefined && sections.length > 2 && <p className="text-xs text-muted" data-fold-tip>Tip: tap a part&apos;s heading to fold it away. The app remembers, so a folded warm-up stays folded every day.</p>}
+          <WorkoutView sections={sections} names={names} fold={{ closed: folded }}>
             {(s, i) => s.score === "none" || !who ? null : (
               <div className="mt-3 pt-3 border-t border-line space-y-3">
                 <ScoreLogger key={`${w.id}:${i}:${who.id}`} workoutId={w.id} section={i} score={s.score} personId={who.id} mine={mine.get(i) ?? null} canLog={day <= today} who={who.isMe ? null : who.first_name} names={names} />
