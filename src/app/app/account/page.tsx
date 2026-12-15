@@ -7,7 +7,7 @@ import { myFamily, ownPlans } from "@/lib/member";
 import { freezeStatus } from "@/lib/billing";
 import { Card, Badge } from "@/components/ui";
 import { ageFrom } from "@/lib/utils";
-import { ProfileForm, SignOut, CommunityForm, BirthdayForm } from "./client";
+import { ProfileForm, SignOut, CommunityForm, BirthdayForm, PhotoPicker } from "./client";
 import { PushToggle } from "@/components/push-toggle";
 import { cookies } from "next/headers";
 import { DisplaySettings } from "@/components/display-settings";
@@ -27,7 +27,8 @@ export default async function Account() {
   const picked = pickTabs(jar.get("ui_tabs_app")?.value, choices.map((c) => ({ ...c, href: "", icon: "home" as const })), MEMBER_DEFAULT, MEMBER_MAX);
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-semibold tracking-tight">Me</h1>
+      {me ? <PhotoPicker personId={me.id} name={`${me.preferred_name || me.first_name} ${me.last_name}`.trim()} src={me.photo_url ?? null} />
+        : <h1 className="text-2xl font-semibold tracking-tight">Me</h1>}
       <div className="rounded-2xl border border-line bg-surface" data-testid="me-membership">
         <Link href="/app/membership" className="flex items-center gap-3 p-4 pb-3 active:bg-bg rounded-t-2xl">
           <div className="flex-1">
@@ -116,7 +117,7 @@ export default async function Account() {
       {me && (
         <section>
           <h2 className="font-semibold mb-2">Community</h2>
-          <Card className="p-4"><CommunityForm personId={me.id} shoutouts={!!me.shoutouts_opt_in} rosterPhoto={me.roster_photo !== false} /></Card>
+          <Card className="p-4"><CommunityForm personId={me.id} shoutouts={!!me.shoutouts_opt_in} rosterPhoto={me.roster_photo !== false} hasPhoto={!!me.photo_url} /></Card>
         </section>
       )}
       {me && (

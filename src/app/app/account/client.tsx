@@ -1,9 +1,10 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Field, Input, Toggle, Button } from "@/components/ui";
+import { Camera, Loader2 } from "lucide-react";
+import { Field, Input, Toggle, Button, Avatar } from "@/components/ui";
 import { SubmitButton, Result, FormActions } from "@/components/form-bits";
-import { saveMyProfile, saveCommunity } from "./actions";
+import { saveMyProfile, saveCommunity, setMyPhoto, removeMyPhoto } from "./actions";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Person } from "@/lib/types";
 
@@ -38,13 +39,79 @@ export function SignOut() {
   return <Button variant="outline" size="lg" className="w-full" onClick={async () => { await supabaseBrowser().auth.signOut(); router.replace("/login"); }}>Sign out</Button>;
 }
 
-export function CommunityForm({ personId, shoutouts, rosterPhoto }: { personId: string; shoutouts: boolean; rosterPhoto: boolean }) {
+/** Turns any photo (phone camera, library) into a small centered square JPEG, so it uploads fast and looks right in a circle. */
+async function squareJpeg(file: File, size = 360): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const s = Math.min(img.naturalWidth, img.naturalHeight);
+    if (!s) throw new Error("empty");
+    const c = document.createElement("canvas");
+    c.width = c.height = size;
+    const g = c.getContext("2d");
+    if (!g) throw new Error("no canvas");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, size, size);
+    g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, size, size);
+    return c.toDataURL("image/jpeg", 0.85);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/** Me tab header: your photo (tap to add or change it) and your name. */
+export function PhotoPicker({ personId, name, src }: { personId: string; name: string; src: string | null }) {
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  const [shown, setShown] = useState<string | null>(src);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const pick = async (f: File | undefined) => {
+    if (!f) return;
+    setErr(null); setBusy(true);
+    try {
+      const data = await squareJpeg(f);
+      setShown(data);
+      const r = await setMyPhoto(personId, data);
+      if (r.error) { setErr(r.error); setShown(src); } else router.refresh();
+    } catch { setErr("That photo didn't open. Try a different one."); }
+    setBusy(false);
+    if (input.current) input.current.value = "";
+  };
+  const remove = async () => {
+    setErr(null); setBusy(true);
+    const r = await removeMyPhoto(personId);
+    if (r.error) setErr(r.error); else { setShown(null); router.refresh(); }
+    setBusy(false);
+  };
+  return (
+    <div className="flex items-center gap-4" data-testid="me-photo">
+      <button type="button" onClick={() => input.current?.click()} disabled={busy} className="relative shrink-0 rounded-full active:scale-95 transition" aria-label={shown ? "Change your photo" : "Add your photo"} data-testid="photo-button">
+        <Avatar name={name} src={shown} size={72} />
+        <span className="absolute -bottom-0.5 -right-0.5 grid h-7 w-7 place-items-center rounded-full bg-ink text-white ring-2 ring-bg">
+          {busy ? <Loader2 size={14} className="animate-spin" /> : <Camera size={14} />}
+        </span>
+      </button>
+      <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} data-testid="photo-input" />
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold tracking-tight">Me</h1>
+        <p className="text-sm text-muted truncate">{name}</p>
+        <p className="text-sm">
+          <button type="button" onClick={() => input.current?.click()} disabled={busy} className="font-medium text-brand-strong">{shown ? "Change photo" : "Add a photo"}</button>
+          {shown && <> <span className="text-muted">·</span> <button type="button" onClick={() => void remove()} disabled={busy} className="text-muted" data-testid="photo-remove">Remove</button></>}
+        </p>
+        {err && <p className="text-sm text-red-600" role="alert">{err}</p>}
+      </div>
+    </div>
+  );
+}
+
+export function CommunityForm({ personId, shoutouts, rosterPhoto, hasPhoto }: { personId: string; shoutouts: boolean; rosterPhoto: boolean; hasPhoto?: boolean }) {
   const [state, action] = useActionState(saveCommunity.bind(null, personId), null);
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="community" value="1" />
       <Toggle name="shoutouts_opt_in" defaultChecked={shoutouts} label="Celebrate me" hint="Show my birthday and class milestones (like my 100th class) on the gym's home screen." />
-      <Toggle name="roster_photo" defaultChecked={rosterPhoto} label="Show my photo on class lists" hint="Coaches always see it; this is for the leaderboard and class lists." />
+      <Toggle name="roster_photo" defaultChecked={rosterPhoto} label="Show my photo on class lists" hint={hasPhoto ? "Coaches always see it; this is for the leaderboard and class lists." : "Add your photo by tapping the circle at the top of this page. Coaches always see it; this is for the leaderboard and class lists."} />
       <Result state={state} />
       <SubmitButton variant="secondary">Save</SubmitButton>
     </form>
