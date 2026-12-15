@@ -2,7 +2,7 @@ import { Avatar, Badge } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { Trophy } from "lucide-react";
 import { ScoreSocial } from "./score-social";
-import { DEFAULT_LEVEL_NAMES, type LevelNames } from "@/lib/workouts";
+import { DEFAULT_LEVELS, levelName, activeLevels, type Level } from "@/lib/workouts";
 
 // The ranked list itself, with no server imports, so client screens (Home's leaderboard sheet) can draw it too.
 export type BoardComment = { id: string; parent_id?: string | null; name: string; body: string; mine: boolean; likes?: number; liked?: boolean };
@@ -12,18 +12,20 @@ export type Board = {
 }[];
 
 /** Ranked scores. With `social`, each score gets a fist bump button and comments; the TV just shows the bump count. */
-export function BoardList({ rows: all, big, social, names = DEFAULT_LEVEL_NAMES, levels = true }: { rows: Board; big?: boolean; social?: boolean; names?: LevelNames; levels?: boolean }) {
+export function BoardList({ rows: all, big, social, names = DEFAULT_LEVELS, levels = true }: { rows: Board; big?: boolean; social?: boolean; names?: Level[]; levels?: boolean }) {
   if (!all.length) return <p className={cn("text-muted", big ? "text-[1.5em]" : "text-sm")}>No scores yet.</p>;
   // a lift has no levels: one list, heaviest first
   const rows = levels ? all : [...all].sort((a, b) => (parseFloat(b.display) || 0) - (parseFloat(a.display) || 0));
-  const ranked = rows.map((r, i) => ({ r, header: levels && (i === 0 || rows[i - 1].division !== r.division), first: i === 0 }))
-    .map((x, i, list) => ({ ...x, rank: !levels ? i + 1 : x.header ? 1 : list.slice(0, i).reverse().findIndex((y) => y.header) + 2 }));
+  // one level (or everyone on the same one in a one-level gym): no level headings
+  const grouped = levels && (activeLevels(names).length > 1 || new Set(rows.map((r) => r.division)).size > 1);
+  const ranked = rows.map((r, i) => ({ r, header: grouped && (i === 0 || rows[i - 1].division !== r.division), first: i === 0 }))
+    .map((x, i, list) => ({ ...x, rank: !grouped ? i + 1 : x.header ? 1 : list.slice(0, i).reverse().findIndex((y) => y.header) + 2 }));
   return (
     <ol className={cn("divide-y divide-line", big && "text-[1.5em]")} aria-label="Leaderboard">
       {ranked.map(({ r, header, rank }, idx) => {
         return (
           <li key={r.id ?? r.person_id} className={cn(header && idx > 0 && "pt-1")}>
-            {header && <div className={cn("text-xs font-bold text-muted pb-1", idx > 0 && "pt-2", big && "text-[0.65em]")}>{names[r.division as keyof LevelNames] ?? r.division}</div>}
+            {header && <div className={cn("text-xs font-bold text-muted pb-1", idx > 0 && "pt-2", big && "text-[0.65em]")}>{levelName(names, r.division)}</div>}
             {(() => {
               const row = cn("flex items-center gap-2 max-[400px]:gap-1.5 py-2", r.me && "bg-brand-soft -mx-2 px-2 rounded-lg");
               const inner = (

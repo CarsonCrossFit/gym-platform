@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireContext, ADMIN } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
+import { gymLevels, levelKeyFor, MAX_LEVELS, type Level } from "@/lib/workouts";
 
 type R = { error?: string; ok?: string } | null;
 
@@ -84,12 +85,7 @@ export async function savePrograms(_: R, fd: FormData): Promise<R> {
   const supabase = await supabaseServer();
   const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
   const hours = Object.fromEntries(days.map((d) => [d, { open: String(fd.get(`open_${d}`) || "05:00"), close: String(fd.get(`close_${d}`) || "20:00"), closed: fd.get(`closed_${d}`) === "on" }]));
-  const rules: Record<string, unknown> = { ...ctx.settings.rules };
-  for (const k of ["rx", "scaled", "foundations"]) {
-    const v = String(fd.get(`level_${k}`) ?? "").trim().slice(0, 24);
-    if (fd.has(`level_${k}`)) { if (v) rules[`level_${k}`] = v; else delete rules[`level_${k}`]; }
-  }
-  const { error } = await supabase.from("gym_settings").update({ hours, rules }).eq("gym_id", ctx.gymId);
+  const { error } = await supabase.from("gym_settings").update({ hours }).eq("gym_id", ctx.gymId);
   if (error) return { error: error.message };
   revalidatePath("/admin/settings/programs");
   return { ok: "Saved" };
@@ -123,4 +119,47 @@ export async function wipeSample(): Promise<R> {
   const { data, error } = await supabase.rpc("wipe_sample_data", { p_gym: ctx.gymId });
   revalidatePath("/admin", "layout");
   return error ? { error: error.message } : { ok: `Removed ${(data as { people_removed: number }).people_removed} sample people and their history. Your real data wasn't touched.` };
+}
+
+/**
+ * Saves the gym's workout levels (top first). Rows with a key keep it, so renaming and reordering keep every score.
+ * A level taken off the list that has scores (or versions in workouts) stays as retired: old scores keep its name,
+ * but members can't pick it. One that was never used is simply gone.
+ */
+export async function saveLevels(rows: { key: string | null; name: string }[]): Promise<R & { levels?: Level[] }> {
+  const ctx = await requireContext(ADMIN);
+  const supabase = await supabaseServer();
+  const list = (Array.isArray(rows) ? rows : []).map((r) => ({ key: typeof r?.key === "string" ? r.key : null, name: String(r?.name ?? "").trim().replace(/\s+/g, " ") }));
+  if (!list.length) return { error: "Keep at least one level." };
+  if (list.length > MAX_LEVELS) return { error: `Up to ${MAX_LEVELS} levels.` };
+  if (list.some((r) => !r.name)) return { error: "Give every level a name (or remove the empty one)." };
+  if (list.some((r) => r.name.length > 24)) return { error: "Level names can be up to 24 letters." };
+  const lower = list.map((r) => r.name.toLowerCase());
+  const twice = lower.find((n, i) => lower.indexOf(n) !== i);
+  if (twice) return { error: `Two levels are called "${list[lower.indexOf(twice)].name}". Give each its own name.` };
+  const current = gymLevels(ctx.settings.rules);
+  const known = new Set(current.map((l) => l.key));
+  const next: Level[] = [];
+  for (const r of list) {
+    const key = r.key && known.has(r.key) && !next.some((l) => l.key === r.key) ? r.key : levelKeyFor(r.name, [...current, ...next]);
+    next.push({ key, name: r.name });
+  }
+  const gone = current.filter((l) => !next.some((n) => n.key === l.key));
+  let kept: Level[] = [];
+  if (gone.length) {
+    const { data: usage, error: uErr } = await supabase.rpc("level_usage", { p_gym: ctx.gymId });
+    if (uErr) return { error: uErr.message };
+    const used = new Map(((usage ?? []) as { level: string; scores: number; workouts: number }[]).map((u) => [u.level, Number(u.scores) + Number(u.workouts)]));
+    kept = gone.filter((l) => (used.get(l.key) ?? 0) > 0).map((l) => ({ key: l.key, name: l.name, retired: true }));
+  }
+  const rules: Record<string, unknown> = { ...ctx.settings.rules, levels: [...next, ...kept] };
+  for (const k of ["level_rx", "level_scaled", "level_foundations"]) delete rules[k];
+  const { error } = await supabase.from("gym_settings").update({ rules }).eq("gym_id", ctx.gymId);
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+  const newly = kept.filter((l) => !current.find((c) => c.key === l.key)?.retired);
+  return {
+    ok: newly.length ? `Saved. ${newly.map((l) => l.name).join(" and ")} ${newly.length === 1 ? "has" : "have"} scores, so ${newly.length === 1 ? "it stays" : "they stay"} on old results but members can't pick ${newly.length === 1 ? "it" : "them"}.` : "Levels saved",
+    levels: [...next, ...kept],
+  };
 }

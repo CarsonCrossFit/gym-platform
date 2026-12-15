@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { Button, Input } from "@/components/ui";
 import { logScore, deleteScore } from "@/lib/workout-actions";
-import { levelOptions, scoreHint, cappedParts, type LevelNames, type ScoreType } from "@/lib/workouts";
+import { levelOptions, levelName, scoreHint, cappedParts, type Level, type ScoreType } from "@/lib/workouts";
 import { cn } from "@/lib/utils";
 import { Loader2, Trophy, Pencil, PartyPopper, StickyNote } from "lucide-react";
 
@@ -10,14 +10,16 @@ export type Mine = { id: string; section: number; display: string; division: str
 
 /** Log (or change) a score for one part of the workout. A PR gets a celebration. */
 export function ScoreLogger({ workoutId, section, score, personId, mine, canLog, who, names, onSaved }: {
-  workoutId: string; section: number; score: ScoreType; personId: string; mine: Mine | null; canLog: boolean; who: string | null; names: LevelNames;
+  workoutId: string; section: number; score: ScoreType; personId: string; mine: Mine | null; canLog: boolean; who: string | null; names: Level[];
   /** Called after a save (the coach kiosk closes its sheet and moves on). */
   onSaved?: (r: { pr: boolean; display: string }) => void;
 }) {
   const [editing, setEditing] = useState(!mine);
   const [noteOnly, setNoteOnly] = useState(false);
   // a lift (weight) is just the lift: no Advanced / Intermediate / Beginner
-  const levels = score !== "load";
+  const opts = levelOptions(names), top = opts[0]?.key ?? "rx";
+  // one level: nothing to pick
+  const levels = score !== "load" && opts.length > 1;
   const wasCapped = cappedParts(mine?.display);
   const [raw, setRaw] = useState(wasCapped ? "" : mine?.display.replace(/ lb$| reps$| rounds$/, "").replace(" + ", "+") ?? "");
   // "for time" only: didn't finish under the cap -> rounds + reps done
@@ -30,7 +32,7 @@ export function ScoreLogger({ workoutId, section, score, personId, mine, canLog,
   const twoBoxes = isCap || score === "rounds_reps";
   const entry = isCap ? `cap${capR.trim() || "0"}+${capReps.trim() || "0"}` : score === "rounds_reps" ? `${capR.trim() || "0"}+${capReps.trim() || "0"}` : raw;
   const ready = twoBoxes ? !!(capR.trim() || capReps.trim()) : !!raw.trim();
-  const [division, setDivision] = useState(mine?.division ?? "rx");
+  const [division, setDivision] = useState(mine?.division ?? top);
   const [note, setNote] = useState(mine?.note ?? "");
   const [msg, setMsg] = useState<{ error?: string } | null>(null);
   const [party, setParty] = useState<{ display: string; previous: string | null } | null>(null);
@@ -38,7 +40,7 @@ export function ScoreLogger({ workoutId, section, score, personId, mine, canLog,
   if (!canLog) return <p className="text-sm text-muted">You can log your score on the day.</p>;
 
   const save = (justNote = false) => start(async () => {
-    const r = await logScore(workoutId, section, personId, score, justNote && mine ? (wasCapped ? `cap${wasCapped.rounds || "0"}+${wasCapped.reps || "0"}` : raw) : entry, levels ? division : "rx", note.trim());
+    const r = await logScore(workoutId, section, personId, score, justNote && mine ? (wasCapped ? `cap${wasCapped.rounds || "0"}+${wasCapped.reps || "0"}` : raw) : entry, levels ? division : top, note.trim());
     if (r.error) { setMsg(r); return; }
     setMsg(null); setEditing(false); setNoteOnly(false);
     if (r.pr && !justNote) setParty({ display: r.display!, previous: r.previous ?? null });
@@ -52,7 +54,7 @@ export function ScoreLogger({ workoutId, section, score, personId, mine, canLog,
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-sm text-muted whitespace-nowrap">{who ? `${who}'s score` : "Your score"}</span>
           <span className="font-bold text-lg whitespace-nowrap">{mine.display}</span>
-          {levels && <span className="text-xs font-semibold text-muted">{levelOptions(names).find((d) => d.key === mine.division)?.label}</span>}
+          {levels && <span className="text-xs font-semibold text-muted">{levelName(names, mine.division)}</span>}
           {mine.is_pr && !party && <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 whitespace-nowrap"><Trophy size={14} />PR{mine.prev_display ? ` (was ${mine.prev_display})` : ""}</span>}
           <Button size="sm" variant="ghost" className="ml-auto" onClick={() => { setEditing(true); setParty(null); }}><Pencil size={14} />Change</Button>
         </div>
@@ -95,8 +97,8 @@ export function ScoreLogger({ workoutId, section, score, personId, mine, canLog,
           {isCap && <span className="text-muted">· rounds + reps done</span>}
         </label>
       )}
-      {levels && <div className="flex gap-1" role="radiogroup" aria-label="Division">
-        {levelOptions(names).map((d) => (
+      {levels && <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Level">
+        {opts.map((d) => (
           <button key={d.key} type="button" role="radio" aria-checked={division === d.key} onClick={() => setDivision(d.key)}
             className={cn("h-8 px-3 rounded-full text-xs font-semibold border", division === d.key ? "bg-ink text-white border-ink" : "border-line bg-surface")}>{d.label}</button>
         ))}

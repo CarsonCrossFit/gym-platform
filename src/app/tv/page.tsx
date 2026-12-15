@@ -9,7 +9,7 @@ import { LiveScores, LiveDot } from "@/components/workouts/live-scores";
 import { TvControls, TvClock } from "./tv-controls";
 import { TvBoard, type TvCard } from "./tv-board";
 import { localDate, fmtYmd } from "@/lib/time";
-import { workoutPrograms, sectionLabel, levelNames, type Section } from "@/lib/workouts";
+import { workoutPrograms, sectionLabel, gymLevels, type Section } from "@/lib/workouts";
 import { liveAnnouncements } from "@/lib/announcements";
 import { liveChallenges, standings } from "@/lib/challenges";
 import { StandingsList } from "@/components/challenges/standings";
@@ -54,9 +54,9 @@ export default async function TvPage({ searchParams }: { searchParams: Promise<R
   // A part's card key stays the same from day to day (its kind and which one of that kind), so the TV keeps its layout.
   const seen: Record<string, number> = {};
   const keys = sections.map((s) => { seen[s.kind] = (seen[s.kind] ?? 0) + 1; return `${s.kind}#${seen[s.kind]}`; });
-  const cards: TvCard[] = shown.map((i) => ({ key: keys[i], kind: "part", label: sectionLabel(sections[i]), node: <WorkoutView sections={sections} only={[i]} big bare names={levelNames(ctx.settings.rules)} /> }));
+  const cards: TvCard[] = shown.map((i) => ({ key: keys[i], kind: "part", label: sectionLabel(sections[i]), node: <WorkoutView sections={sections} only={[i]} big bare names={gymLevels(ctx.settings.rules)} /> }));
   if (w && boardOn && main) cards.push({ key: "lb", kind: "board", label: "Leaderboard", node: (
-    <div><h2 className="text-[1em] font-bold mb-[0.3em] flex items-center gap-[0.5em]">Leaderboard · {sectionLabel(main.s)}<LiveDot className="ml-auto" /></h2><Leaderboard workoutId={w.id} section={main.i} big names={levelNames(ctx.settings.rules)} levels={main.s.score !== "load"} /></div>
+    <div><h2 className="text-[1em] font-bold mb-[0.3em] flex items-center gap-[0.5em]">Leaderboard · {sectionLabel(main.s)}<LiveDot className="ml-auto" /></h2><Leaderboard workoutId={w.id} section={main.i} big names={gymLevels(ctx.settings.rules)} levels={main.s.score !== "load"} /></div>
   ) });
   if (annOn && anns.length) cards.push({ key: "ann", kind: "ann", label: "Announcements", node: (
     <div data-testid="tv-announcements">

@@ -10,7 +10,7 @@ import { WorkoutView } from "@/components/workouts/workout-view";
 import { Leaderboard } from "@/components/workouts/leaderboard";
 import { LiveScores, LiveDot } from "@/components/workouts/live-scores";
 import { localDate, addDays, fmtYmd, weekStart, DAY_SHORT } from "@/lib/time";
-import { workoutPrograms, levelNames, type Section } from "@/lib/workouts";
+import { workoutPrograms, gymLevels, type Section } from "@/lib/workouts";
 import { cn } from "@/lib/utils";
 import { ScoreLogger, type Mine } from "./score-logger";
 import { ChevronLeft, ChevronRight, Dumbbell, Trophy, Search } from "lucide-react";
@@ -23,7 +23,7 @@ export default async function WorkoutPage({ searchParams }: { searchParams: Prom
   const readAt = new Date().toISOString();
   const sp = await searchParams;
   const supabase = await supabaseServer();
-  const names = levelNames(ctx.settings.rules);
+  const names = gymLevels(ctx.settings.rules);
   const tz = ctx.settings.contact.timezone || "America/Los_Angeles";
   const today = localDate(new Date(), tz);
   // members can look back as far as they like and ahead to tomorrow (later workouts aren't out yet); staff can look anywhere

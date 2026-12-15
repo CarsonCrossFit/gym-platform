@@ -35,7 +35,7 @@ export const FIELDS: Record<ImportKind, FieldDef[]> = {
     ...athlete,
     { key: "workout", label: "Workout name", aliases: ["workout", "workout name", "wod", "wod name", "wod title", "workout title", "benchmark", "title", "metcon", "name of workout"], required: true },
     { key: "score", label: "Score", aliases: ["score", "result", "time", "display", "score display", "total", "rounds", "reps", "value"], required: true },
-    { key: "division", label: "Rx / scaled", aliases: ["rx", "rx scaled", "is rx", "division", "level", "scaling", "scaled"] },
+    { key: "division", label: "Level (Rx / scaled)", aliases: ["rx", "rx scaled", "is rx", "division", "level", "scaling", "scaled"] },
     { key: "on_date", label: "Date", aliases: ["date", "workout date", "wod date", "performed on", "date logged", "created date", "created at"], required: true },
     { key: "note", label: "Note", aliases: ["note", "notes", "comment", "comments"] },
   ],

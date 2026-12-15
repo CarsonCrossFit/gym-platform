@@ -9,7 +9,7 @@ import { buzz } from "@/components/phone-helpers";
 import { WaiverFix, useResumeAfterWaiver } from "@/components/roster";
 import { checkIn, undoCheckIn, searchPeople, bookClass, type BookResult } from "@/lib/booking-actions";
 import { kioskPrs, kioskScore, kioskSkip, kioskClear, type KioskPr, type SkipReason } from "./actions";
-import { sectionLabel, formatLine, levelOptions, cappedParts, liftLabel, parseScore, LIFTS, type LevelNames, type Section, type ScoreType } from "@/lib/workouts";
+import { sectionLabel, formatLine, levelOptions, levelName, cappedParts, liftLabel, parseScore, LIFTS, type Level, type Section, type ScoreType } from "@/lib/workouts";
 import { fmtYmd, addDays } from "@/lib/time";
 import { useLiveScores, LiveDot } from "@/components/workouts/live-scores";
 import { cn } from "@/lib/utils";
@@ -33,7 +33,6 @@ const PUBLIC_FLAG = /^(First class|New member|Birthday)/;
 const NOTES_COOKIE = "kiosk_notes";
 
 const SKIP_LABEL: Record<SkipReason, string> = { no_score: "No score", left_early: "Left early" };
-const DIV_RANK: Record<string, number> = { rx: 0, scaled: 1, foundations: 2 };
 export type KioskMode = "in" | "score" | "pr";
 type Msg = BookResult & { pid?: string; act?: "book" | "checkin" | "walkin" };
 type Person = { person_id: string; name: string; first_name: string; photo: string | null };
@@ -65,7 +64,7 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
   classes: KioskClass[]; selected: string | null; rows: RosterRow[];
   workout: { id: string; title: string | null; sections: Section[] } | null;
   scores: KioskScore[]; skips: KioskSkip[]; dayScores?: KioskDayScore[]; showNotes?: boolean; minDay: string; readAt?: string; prs: Record<string, KioskPr[]>; todayLift: string | null; pcts: number[]; initialMode: KioskMode;
-  names: LevelNames; canWaive: boolean; exitHref: string;
+  names: Level[]; canWaive: boolean; exitHref: string;
 }) {
   const router = useRouter();
   useAppTheme(theme);
@@ -287,8 +286,9 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
   });
   const othersOnBoard: BoardEntry[] = scope === "day" && partIdx != null ? dayScores.filter((d) => d.section === partIdx)
     .map((d) => ({ pid: d.person_id, name: d.name, first: d.first_name, photo: d.photo, value: d.value, display: d.display, division: d.division, is_pr: d.is_pr, at: d.at ? fmt(d.at) : null, inClass: false })) : [];
+  const divRank = (d: string) => { const i = names.findIndex((l) => l.key === d); return i < 0 ? names.length : i; };
   const board = [...mineOnBoard, ...othersOnBoard]
-    .sort((x, y) => (DIV_RANK[x.division] ?? 3) - (DIV_RANK[y.division] ?? 3) || (scoringPart?.score === "time" ? x.value - y.value : y.value - x.value));
+    .sort((x, y) => divRank(x.division) - divRank(y.division) || (scoringPart?.score === "time" ? x.value - y.value : y.value - x.value));
   const boardSkipped = partIdx == null ? [] : order.flatMap((r) => { const sk = skipOf(r.person_id, partIdx); return sk ? [{ r, sk }] : []; });
   const boardEl = (wide: boolean) => scoringPart && (
     <Board part={scoringPart} entries={board} skipped={boardSkipped} names={names} wide={wide} current={scorePerson?.person_id ?? null}
@@ -478,7 +478,7 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
                             : <span className="text-xs text-muted">Tap to check in</span>)}
                           {mode === "score" && (sc ? (<>
                             <span className="min-w-0 truncate text-lg font-bold tabular-nums tracking-tight" data-score-display>{sc.display}</span>
-                            <span className="ml-auto shrink-0 flex items-center gap-1 text-[11px] text-muted">{sc.is_pr && <span className="inline-flex items-center gap-0.5 text-amber-700 font-semibold"><Trophy size={11} />PR</span>}{scoringPart?.score !== "load" && levelOptions(names).find((d) => d.key === sc.division)?.label}</span>
+                            <span className="ml-auto shrink-0 flex items-center gap-1 text-[11px] text-muted">{sc.is_pr && <span className="inline-flex items-center gap-0.5 text-amber-700 font-semibold"><Trophy size={11} />PR</span>}{scoringPart?.score !== "load" && levelOptions(names).length > 1 && levelName(names, sc.division)}</span>
                           </>) : sk ? (
                             <span className="flex items-center gap-2" data-skip={sk}>
                               <span className="inline-flex items-center rounded-full bg-subtle text-muted px-2.5 h-7 text-xs font-semibold whitespace-nowrap">{SKIP_LABEL[sk]}</span>
@@ -779,7 +779,7 @@ function timeOf(d: string) {
 }
 
 function ScorePad({ person, section, existing, skip, names, next, onClose, onSave, onSkip, onClear }: {
-  person: RosterRow; section: Section; existing: KioskScore | null; skip: SkipReason | null; names: LevelNames; next: RosterRow | null;
+  person: RosterRow; section: Section; existing: KioskScore | null; skip: SkipReason | null; names: Level[]; next: RosterRow | null;
   onClose: () => void; onSave: (raw: string, division: string, next: boolean) => void; onSkip: (reason: SkipReason) => void; onClear: (close: boolean) => void;
 }) {
   const type = section.score;
@@ -788,10 +788,11 @@ function ScorePad({ person, section, existing, skip, names, next, onClose, onSav
   const [b, setB] = useState(init.b);
   const [capped, setCapped] = useState(init.capped);
   const [cell, setCell] = useState<"a" | "b">("a");
-  const [division, setDivision] = useState(existing?.division ?? "rx");
+  const opts = levelOptions(names), top = opts[0]?.key ?? "rx";
+  const [division, setDivision] = useState(existing?.division ?? top);
   const [err, setErr] = useState<string | null>(null);
   const two = type === "rounds_reps" || (type === "time" && capped);
-  const levels = type !== "load";
+  const levels = type !== "load" && opts.length > 1;
   const raw = type === "time" ? (capped ? `cap${a || 0}+${b || 0}` : timeOf(a)) : type === "rounds_reps" ? `${a || 0}+${b || 0}` : a;
   const ready = two ? !!(a || b) : !!a && a !== ".";
 
@@ -812,7 +813,7 @@ function ScorePad({ person, section, existing, skip, names, next, onClose, onSav
     if (!ready) return;
     const p = parseScore(type, raw);
     if ("error" in p) { setErr(p.error); return; }
-    onSave(raw, levels ? division : "rx", goNext);
+    onSave(raw, levels ? division : top, goNext);
   };
 
   // a keyboard works too: digits, Backspace, + / Tab to switch boxes, Enter = save & next, Esc = close
@@ -864,8 +865,8 @@ function ScorePad({ person, section, existing, skip, names, next, onClose, onSav
       )}
 
       {levels && (
-        <div className="grid grid-cols-3 gap-1 rounded-2xl bg-surface p-1" role="radiogroup" aria-label="Level">
-          {levelOptions(names).map((d) => (
+        <div className={cn("grid gap-1 rounded-2xl bg-surface p-1", opts.length === 2 ? "grid-cols-2" : opts.length === 4 ? "grid-cols-4" : "grid-cols-3")} role="radiogroup" aria-label="Level">
+          {opts.map((d) => (
             <button key={d.key} type="button" role="radio" aria-checked={division === d.key} onClick={() => setDivision(d.key)} data-division={d.key}
               className={cn("h-11 rounded-xl text-sm font-semibold truncate px-1 transition", division === d.key ? "bg-surface text-ink shadow-sm" : "text-muted")}>{d.label}</button>
           ))}
@@ -909,13 +910,16 @@ function ScorePad({ person, section, existing, skip, names, next, onClose, onSav
 /* ---------- Side leaderboard: the part being scored, updating as scores go in ---------- */
 
 function Board({ part, entries, skipped, names, wide, current, scope, onScope, classLabel, onPick, onExpand }: {
-  part: Section; entries: BoardEntry[]; skipped: { r: RosterRow; sk: SkipReason }[]; names: LevelNames; wide: boolean; current: string | null;
+  part: Section; entries: BoardEntry[]; skipped: { r: RosterRow; sk: SkipReason }[]; names: Level[]; wide: boolean; current: string | null;
   scope: "class" | "day"; onScope: (s: "class" | "day") => void; classLabel: string; onPick: (pid: string) => void; onExpand: () => void;
 }) {
-  const levels = part.score !== "load";
   const opts = levelOptions(names);
+  // a one-level gym (or a lift) is one list
+  const levels = part.score !== "load" && (opts.length > 1 || new Set(entries.map((e) => e.division)).size > 1);
+  // levels offered today, plus a removed one that still has scores here
+  const cols = [...opts, ...[...new Set(entries.map((e) => e.division))].filter((d) => d && !opts.some((o) => o.key === d)).map((d) => ({ key: d, label: levelName(names, d) }))];
   // full screen shows every level as its own column (even an empty one); the side strip only lists levels with scores
-  const groups = levels ? opts.map((o) => ({ key: o.key, label: o.label, list: entries.filter((e) => e.division === o.key) })).filter((g) => wide || g.list.length)
+  const groups = levels ? cols.map((o) => ({ key: o.key, label: o.label, list: entries.filter((e) => e.division === o.key) })).filter((g) => wide || g.list.length)
     : [{ key: "all", label: "", list: entries }];
   const short = (name: string, first: string) => { const last = name.replace(/\([^)]*\)/g, " ").trim().split(/\s+/).slice(1).pop(); return last ? `${first} ${last[0].toUpperCase()}.` : first; };
   return (
@@ -936,7 +940,7 @@ function Board({ part, entries, skipped, names, wide, current, scope, onScope, c
         ))}
       </div>
       {entries.length === 0 && !(wide && levels) && <p className="mt-3 text-sm text-muted">{scope === "day" ? "No scores yet today." : "Scores show up here as you enter them."}</p>}
-      <div className={cn(wide && (levels ? "mt-5 grid gap-x-6 gap-y-5 md:grid-cols-3" : "mt-5 md:columns-2 lg:columns-3 gap-x-6"))}>
+      <div className={cn(wide && (levels ? cn("mt-5 grid gap-x-6 gap-y-5", BOARD_COLS[Math.min(6, groups.length)]) : "mt-5 md:columns-2 lg:columns-3 gap-x-6"))}>
         {groups.map((g) => (
           <div key={g.key} className={cn(wide ? "min-w-0" : "mt-3", wide && levels && "rounded-3xl border border-line bg-surface p-3")} data-board-col={g.key}>
             {levels && (
@@ -1105,3 +1109,6 @@ const KIOSK_CSS = `
 .kiosk .kiosk-key:active { transform: scale(.94); }
 @media (prefers-reduced-motion: reduce) { .kiosk * { animation: none !important; transition: none !important; } }
 `;
+
+// literal class names so Tailwind keeps them
+const BOARD_COLS: Record<number, string> = { 1: "", 2: "md:grid-cols-2", 3: "md:grid-cols-3", 4: "md:grid-cols-2 xl:grid-cols-4", 5: "md:grid-cols-3", 6: "md:grid-cols-3" };

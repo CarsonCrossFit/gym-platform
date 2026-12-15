@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, Check } from "lucide-react";
 import { Input, Textarea, Field } from "@/components/ui";
 import { fmtTime, fmtYmd } from "@/lib/time";
 import { BEST_TIMES } from "@/lib/crm-text";
@@ -11,7 +11,10 @@ import type { IntroDay } from "./data";
 export function IntroForm({ slug, tz, days, interests, utm, refCode, source, embed, gymName }: {
   slug: string; tz: string; days: IntroDay[]; interests: string[]; utm: Record<string, string>; refCode: string; source: string; embed: boolean; gymName: string;
 }) {
-  const [interest, setInterest] = useState("");
+  // pick as many as fit; "Not sure yet" stands on its own
+  const [picked, setPicked] = useState<string[]>([]);
+  const NOT_SURE = "Not sure yet";
+  const toggle = (x: string) => setPicked((cur) => cur.includes(x) ? cur.filter((y) => y !== x) : x === NOT_SURE ? [NOT_SURE] : [...cur.filter((y) => y !== NOT_SURE), x]);
   const [best, setBest] = useState("");
   const [day, setDay] = useState(days[0]?.ymd ?? "");
   const [slot, setSlot] = useState<{ at: string; resource: string } | null>(null);
@@ -34,14 +37,14 @@ export function IntroForm({ slug, tz, days, interests, utm, refCode, source, emb
     return () => ro.disconnect();
   }, [embed]);
 
-  const chip = (on: boolean) => cn("h-11 px-4 rounded-full border text-sm font-medium transition active:scale-95", on ? "border-brand bg-brand-soft text-brand-strong" : "border-line bg-surface");
+  const chip = (on: boolean) => cn("inline-flex items-center gap-1.5 h-11 px-4 rounded-full border text-sm font-medium transition active:scale-95", on ? "border-brand bg-brand-soft text-brand-strong" : "border-line bg-surface");
   return (
     <form ref={ref} action={action} className="mt-5 space-y-5">
       <input type="hidden" name="utm" value={JSON.stringify(utm)} />
       <input type="hidden" name="ref" value={refCode} />
       <input type="hidden" name="source" value={source} />
       <input type="hidden" name="embed" value={embed ? "1" : ""} />
-      <input type="hidden" name="interest" value={interest} />
+      <input type="hidden" name="interest" value={picked.join(", ")} />
       <input type="hidden" name="best_time" value={best} />
       <input type="hidden" name="intro_at" value={noTime ? "" : slot?.at ?? ""} />
       <input type="hidden" name="intro_resource" value={noTime ? "" : slot?.resource ?? ""} />
@@ -58,10 +61,14 @@ export function IntroForm({ slug, tz, days, interests, utm, refCode, source, emb
 
       {interests.length > 0 && (
         <section>
-          <p className="text-sm font-medium mb-2">What are you interested in?</p>
-          <div className="flex flex-wrap gap-2">
-            {interests.map((x) => <button type="button" key={x} aria-pressed={interest === x} onClick={() => setInterest(interest === x ? "" : x)} className={chip(interest === x)}>{x}</button>)}
-            <button type="button" aria-pressed={interest === "Not sure yet"} onClick={() => setInterest(interest === "Not sure yet" ? "" : "Not sure yet")} className={chip(interest === "Not sure yet")}>Not sure yet</button>
+          <p className="text-sm font-medium">What are you interested in?</p>
+          <p className="text-xs text-muted mb-2">Pick as many as you like.</p>
+          <div className="flex flex-wrap gap-2" data-testid="intro-interests">
+            {[...interests, NOT_SURE].map((x) => (
+              <button type="button" key={x} aria-pressed={picked.includes(x)} onClick={() => toggle(x)} className={chip(picked.includes(x))}>
+                {picked.includes(x) && <Check size={14} aria-hidden />}{x}
+              </button>
+            ))}
           </div>
         </section>
       )}

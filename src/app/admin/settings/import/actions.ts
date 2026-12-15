@@ -5,6 +5,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { type ImportKind, parseDate, parseDateTime, yes, mapStatus, membershipStatus, sourceCounts } from "@/lib/import-fields";
 import { normPhone } from "@/lib/utils";
 import { liftKey, repsOf, weightLb, divisionOf } from "@/lib/history-import";
+import { gymLevels } from "@/lib/workouts";
 
 type Row = Record<string, string>;
 export type ImportSummary = { created: number; updated: number; skipped: number; problems: { row: number; issue: string }[]; jobId?: string; error?: string };
@@ -26,6 +27,7 @@ export async function runImport(kind: ImportKind, fileName: string, mapping: Rec
   const ctx = await requireContext(ADMIN);
   const supabase = await supabaseServer();
   const g = ctx.gymId;
+  const lvls = gymLevels(ctx.settings.rules);
   const tz = ctx.settings.contact.timezone || "America/Los_Angeles";
   const out: ImportSummary = { created: 0, updated: 0, skipped: 0, problems: [] };
   const startedAt = new Date().toISOString();   // marks everyone in a members file, for the go-live reconciliation
@@ -225,7 +227,7 @@ export async function runImport(kind: ImportKind, fileName: string, mapping: Rec
       } else {
         const name = r.workout?.trim(), score = r.score?.trim();
         if (!name || !score) { out.problems.push({ row: i, issue: !name ? "Missing workout name" : "Missing score" }); out.skipped++; continue; }
-        results.push({ gym_id: g, person_id: p.id, on_date: on, name: name.slice(0, 120), display: score.slice(0, 120), division: divisionOf(r.division), note, source: "import" });
+        results.push({ gym_id: g, person_id: p.id, on_date: on, name: name.slice(0, 120), display: score.slice(0, 120), division: divisionOf(r.division, lvls), note, source: "import" });
       }
     }
 

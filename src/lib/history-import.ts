@@ -48,13 +48,25 @@ export function weightLb(value: string | undefined, unit?: string): number | nul
   return Math.round(lb * 10) / 10;
 }
 
-/** Rx / scaled / foundations from "Rx", "RX+", "true", "Scaled", "Advanced", "Beginner", ... Null if blank or unknown. */
-export function divisionOf(v: string | undefined): "rx" | "scaled" | "foundations" | null {
+type Lvl = { key: string; name: string; retired?: boolean };
+const DEFAULT_LVLS: Lvl[] = [{ key: "rx", name: "Rx" }, { key: "scaled", name: "Scaled" }, { key: "foundations", name: "Foundations" }];
+/**
+ * Which of the gym's levels a result belongs to: a level named the same (or its key) first, then a best guess
+ * from "Rx", "RX+", "true", "Scaled", "Advanced", "Beginner", ... (top level, the one below it, the lowest).
+ * Null if blank or unknown.
+ */
+export function divisionOf(v: string | undefined, levels: Lvl[] = DEFAULT_LVLS): string | null {
   const s = (v ?? "").trim().toLowerCase();
   if (!s) return null;
-  if (/^(rx\+?|yes|y|true|1|advanced|elite|competitor)$/.test(s)) return "rx";
-  if (/found|beginner|starter|novice|level 1/.test(s)) return "foundations";
-  if (/^(no|n|false|0)$/.test(s) || /scal|intermediate|modified|level 2/.test(s)) return "scaled";
-  if (/rx/.test(s)) return "rx";
+  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9+]+/g, "");
+  const named = levels.find((l) => norm(l.name) === norm(s) || l.key === s);
+  if (named) return named.key;
+  const act = levels.filter((l) => !l.retired);
+  if (!act.length) return null;
+  const top = act[0].key, second = (act[1] ?? act[0]).key, lowest = act[act.length - 1].key;
+  if (/^(rx\+?|yes|y|true|1|advanced|elite|competitor)$/.test(s)) return top;
+  if (/found|beginner|starter|novice|level 1/.test(s)) return lowest;
+  if (/^(no|n|false|0)$/.test(s) || /scal|intermediate|modified|level 2/.test(s)) return second;
+  if (/rx/.test(s)) return top;
   return null;
 }

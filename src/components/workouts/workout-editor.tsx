@@ -6,7 +6,7 @@ import { Result } from "@/components/form-bits";
 import { ask } from "@/components/confirm";
 import { Sheet } from "@/components/sheet";
 import {
-  SECTION_KINDS, SCORE_TYPES, LIFTS, FORMATS, DEFAULT_LEVEL_NAMES, type LevelNames, emptySection, formatOf, minutesLabel, scoreHint, hasLevels, liftLabel,
+  SECTION_KINDS, SCORE_TYPES, LIFTS, FORMATS, DEFAULT_LEVELS, activeLevels, levelColumns, levelName, mainKey, type Level, emptySection, formatOf, minutesLabel, scoreHint, hasLevels, liftLabel,
   type Section, type SectionKind, type ScoreType, type Format,
 } from "@/lib/workouts";
 import { guessPart, splitWorkout, movesIn, modalities, BENCHMARKS, WATCH_MOVES, type Guess } from "@/lib/workout-smart";
@@ -72,8 +72,8 @@ function Pill({ label, value, onChange, children, className, auto }: { label: st
  * the format, minutes, scoring and PR lift (shown as chips they can change). Paste a whole workout, insert a benchmark,
  * copy any day, see the member's phone view live, and see when each movement was last programmed.
  */
-export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initialTemplates = [], names = DEFAULT_LEVEL_NAMES, history = [], programs = [] }: {
-  names?: LevelNames;
+export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initialTemplates = [], names = DEFAULT_LEVELS, history = [], programs = [] }: {
+  names?: Level[];
   w: EditorWorkout; back: string; releaseHour: number; nextDay: string; templates?: Template[];
   history?: EditorHistory; programs?: { key: string; name: string }[];
 }) {
@@ -90,6 +90,9 @@ export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initia
   const [releaseAt, setReleaseAt] = useState(w.visible_from ? w.visible_from.slice(0, 16) : "");
   const [templates, setTemplates] = useState<Template[]>(initialTemplates);
   const [levelsOpen, setLevelsOpen] = useState<boolean[]>(() => (w.sections.length ? w.sections : []).map(hasLevels));
+  // the gym's levels (Settings > Workout levels); one level means no separate versions
+  const offered = activeLevels(names);
+  const topKey = offered[0]?.key ?? "rx";
   const [naming, setNaming] = useState<Naming>(null);
   const [tplName, setTplName] = useState("");
   const [showTemplates, setShowTemplates] = useState(false);
@@ -167,8 +170,8 @@ export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initia
   const save = useCallback(async () => {
     if (hiddenLevels) {
       const ok = await ask({
-        title: `Remove the ${names.scaled} and ${names.foundations} versions?`,
-        body: `${hiddenLevels === 1 ? "One part has" : `${hiddenLevels} parts have`} "Separate versions" turned off, so saving removes the ${names.scaled} and ${names.foundations} text there. Tick "Separate versions" again to keep it.`,
+        title: "Remove the other level versions?",
+        body: `${hiddenLevels === 1 ? "One part has" : `${hiddenLevels} parts have`} its level versions turned off, so saving removes that text. Tick the level chip again to keep it.`,
         confirm: "Remove and save", cancel: "Keep them", danger: true,
       });
       if (!ok) { setLevelsOpen(sections.map((s, i) => levelsOpen[i] || hasLevels(s))); return; }
@@ -178,7 +181,7 @@ export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initia
       setState(r);
       if (r.ok) { try { localStorage.removeItem(key); } catch { /* */ } setDirty(false); router.push(back); }
     });
-  }, [hiddenLevels, names, sections, levelsOpen, w, title, finalSections, benchmark, notes, published, release, releaseAt, key, router, back]);
+  }, [hiddenLevels, sections, levelsOpen, w, title, finalSections, benchmark, notes, published, release, releaseAt, key, router, back]);
 
   // Ctrl/Cmd + S (or Enter) saves from anywhere in the editor
   useEffect(() => {
@@ -349,6 +352,8 @@ export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initia
           const f = formatOf(s.format);
           const minutes = minutesLabel(s);
           const lv = levelsOpen[i] ?? false;
+          // the other levels' boxes for this part, in the gym's order (main version first)
+          const others = levelColumns({ ...s, main: s.main || (hasLevels(s) ? undefined : topKey) }, names).filter((c) => !c.main);
           const t = touched[i] ?? {};
           const g = s.body.trim() ? guessPart(s.body, s.kind) : null;
           const auto = !!g && !(t.format && t.score && t.lift && t.cap);
@@ -370,17 +375,17 @@ export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initia
               </div>
               {naming?.kind === "section" && naming.index === i && nameBox}
 
-              <div className={lv ? (s.stack ? "grid gap-3" : "grid gap-2 md:grid-cols-3") : ""} data-editor-levels={lv ? (s.stack ? "stacked" : "side") : undefined}>
+              <div className={lv ? (s.stack ? "grid gap-3" : cn("grid gap-2", EDIT_COLS[Math.min(6, others.length + 1)])) : ""} data-editor-levels={lv ? (s.stack ? "stacked" : "side") : undefined}>
                 <div>
-                  {lv && <div className="text-xs font-bold text-muted mb-1">{names.rx}</div>}
+                  {lv && <div className="text-xs font-bold text-muted mb-1">{levelName(names, mainKey(s))}</div>}
                   <AutoText rows={3} value={s.body} onChange={(e) => setBody(i, e.target.value)} aria-label={`Part ${i + 1} workout`} className="py-2 font-[450] leading-relaxed"
                     placeholder={s.kind === "wod" ? "Write it like the whiteboard:\nAMRAP 12\n10 wall balls\n10 box jumps" : s.kind === "strength" ? "Back squat\nBuild to a heavy 5" : "What to do"} />
                 </div>
-                {lv && (["scaled", "foundations"] as const).map((k) => (
-                  <div key={k}>
-                    <div className="text-xs font-bold text-muted mb-1">{k === "scaled" ? names.scaled : names.foundations}</div>
-                    <AutoText rows={3} value={s.levels?.[k] ?? ""} onChange={(e) => set(i, { levels: { ...(s.levels ?? {}), [k]: e.target.value } })} aria-label={`Part ${i + 1} ${k}`} className="py-2"
-                      placeholder={k === "scaled" ? "21-15-9\nThrusters 65/45\nBanded pull-ups" : "15-12-9\nPVC thrusters\nRing rows"} />
+                {lv && others.map((c, n) => (
+                  <div key={c.key} data-editor-level={c.key}>
+                    <div className="text-xs font-bold text-muted mb-1">{c.name}</div>
+                    <AutoText rows={3} value={s.levels?.[c.key] ?? ""} onChange={(e) => set(i, { levels: { ...(s.levels ?? {}), [c.key]: e.target.value } })} aria-label={`Part ${i + 1} ${c.name} version`} className="py-2"
+                      placeholder={n === 0 ? "21-15-9\nThrusters 65/45\nBanded pull-ups" : "15-12-9\nPVC thrusters\nRing rows"} />
                   </div>
                 ))}
               </div>
@@ -413,10 +418,17 @@ export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initia
                     <span className="text-muted">min cap</span>
                   </span>
                 )}
-                <label className={cn("inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-sm", lv ? "border-ink bg-ink text-white" : "border-line")}>
-                  <input type="checkbox" className="h-4 w-4 accent-current" checked={lv} onChange={(e) => { const on = e.target.checked; setLevelsOpen((l) => { const c = [...l]; c[i] = on; return c; }); }} aria-label={`Part ${i + 1} levels`} />
-                  {names.scaled} / {names.foundations}
-                </label>
+                {(others.length > 0 || lv) && (
+                  <label className={cn("inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-sm", lv ? "border-ink bg-ink text-white" : "border-line")}>
+                    <input type="checkbox" className="h-4 w-4 accent-current" checked={lv} onChange={(e) => {
+                      const on = e.target.checked;
+                      // a part's main version is written for the gym's top level at the time
+                      if (on && !s.main && !hasLevels(s)) set(i, { main: topKey });
+                      setLevelsOpen((l) => { const c = [...l]; c[i] = on; return c; });
+                    }} aria-label={`Part ${i + 1} levels`} />
+                    {others.map((c) => c.name).join(" / ") || "Levels"}
+                  </label>
+                )}
                 <label className={cn("inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-sm", s.tv !== false ? "border-line" : "border-line text-muted line-through")}>
                   <input type="checkbox" className="h-4 w-4 accent-current" checked={s.tv !== false} onChange={(e) => set(i, { tv: e.target.checked ? null : false })} aria-label={`Part ${i + 1} on TV`} /><Tv size={14} aria-hidden />TV
                 </label>
@@ -454,17 +466,17 @@ export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initia
                 {s.score === "none" ? <span>nothing (not scored)</span> : (
                   <>
                     <span className="font-medium">{s.score === "rounds_reps" ? "Rounds + reps (two boxes)" : s.score === "time" ? `${scoreHint(s)}, or rounds + reps if capped` : scoreHint(s)}</span>
-                    {s.score !== "load" && <><span className="text-muted">as</span>{[names.rx, names.scaled, names.foundations].map((d) => <Badge key={d}>{d}</Badge>)}</>}
+                    {s.score !== "load" && offered.length > 1 && <><span className="text-muted">as</span>{offered.map((d) => <Badge key={d.key}>{d.name}</Badge>)}</>}
                     {f.key && s.cap_min ? <span className="text-muted">· {f.key === "for_time" || f.key === "max_reps" ? `${s.cap_min} min cap` : `${s.cap_min} min`}</span> : null}
                   </>
                 )}
               </div>
 
-              {!lv && hasLevels(s) && <p className="text-sm text-muted" data-testid={`levels-hidden-${i}`}>{names.scaled} and {names.foundations} versions are hidden and will be removed when you save. Tick &quot;{names.scaled} / {names.foundations}&quot; to bring them back.</p>}
+              {!lv && hasLevels(s) && <p className="text-sm text-muted" data-testid={`levels-hidden-${i}`}>The {others.map((c) => c.name).join(" and ")} versions are hidden and will be removed when you save. Tick &quot;{others.map((c) => c.name).join(" / ")}&quot; to bring them back.</p>}
               {!lv && (
                 <details className="text-sm" open={!!s.scaling}>
                   <summary className="cursor-pointer text-muted">Scaling notes</summary>
-                  <Textarea rows={2} value={s.scaling ?? ""} onChange={(e) => set(i, { scaling: e.target.value })} placeholder={`${names.scaled}: 65/45, banded pull-ups`} className="mt-1 py-2" aria-label={`Part ${i + 1} scaling`} />
+                  <Textarea rows={2} value={s.scaling ?? ""} onChange={(e) => set(i, { scaling: e.target.value })} placeholder={`${offered[1]?.name ?? "Scaled"}: 65/45, banded pull-ups`} className="mt-1 py-2" aria-label={`Part ${i + 1} scaling`} />
                 </details>
               )}
             </div>
@@ -577,3 +589,6 @@ export function WorkoutEditor({ w, back, releaseHour, nextDay, templates: initia
     </div>
   );
 }
+
+// literal class names so Tailwind keeps them
+const EDIT_COLS: Record<number, string> = { 1: "", 2: "md:grid-cols-2", 3: "md:grid-cols-3", 4: "md:grid-cols-2 xl:grid-cols-4", 5: "md:grid-cols-3 xl:grid-cols-5", 6: "md:grid-cols-3 xl:grid-cols-6" };

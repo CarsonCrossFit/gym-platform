@@ -6,10 +6,10 @@ import { Button, Field, Input, Select, Textarea } from "@/components/ui";
 import { SubmitButton, Result } from "@/components/form-bits";
 import { importProgramming, importPastedProgramming, publishWeek } from "@/lib/programming-import";
 import { pastePrompt } from "@/lib/programming-prompt";
-import type { LevelNames } from "@/lib/workouts";
+import type { Level } from "@/lib/workouts";
 import { Check, Copy, ExternalLink, FileUp, Send, Loader2, Sparkles } from "lucide-react";
 
-export function ImportCard({ programs, program, nextMonday, keyReady, names }: { programs: { key: string; name: string }[]; program: string; nextMonday: string; keyReady: boolean; names?: LevelNames }) {
+export function ImportCard({ programs, program, nextMonday, keyReady, names }: { programs: { key: string; name: string }[]; program: string; nextMonday: string; keyReady: boolean; names?: Level[] }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"upload" | "paste">(keyReady ? "upload" : "paste");
   const [week, setWeek] = useState(nextMonday);

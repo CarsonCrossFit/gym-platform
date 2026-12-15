@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireContext } from "@/lib/context";
-import { levelNames } from "@/lib/workouts";
+import { gymLevels, topLevel, activeLevels } from "@/lib/workouts";
 import { supabaseServer } from "@/lib/supabase/server";
 import { myFamily } from "@/lib/member";
 import { Card } from "@/components/ui";
@@ -37,7 +37,8 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   const streak = weekStreak(days, today), longest = longestWeekStreak(days);
   const month = today.slice(0, 7);
   const thisMonth = [...counts.entries()].filter(([d]) => d.startsWith(month)).reduce((a, [, n]) => a + n, 0);
-  const rx = rxRate((sc ?? []).map((s) => s.division));
+  const levels = gymLevels(ctx.settings.rules), top = topLevel(levels), oneLevel = activeLevels(levels).length < 2;
+  const rx = rxRate((sc ?? []).map((s) => s.division), top.key);
   const prs90 = (sc ?? []).filter((s) => s.is_pr).length + (lifts ?? []).filter((l) => l.is_pr && l.on_date >= addDays(today, -90)).length;
   const tile = "rounded-2xl border border-line bg-surface p-4";
   return (
@@ -51,7 +52,9 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
       <div className="grid grid-cols-2 gap-3" data-testid="stat-tiles">
         <div className={tile}><div className="text-xs text-muted inline-flex items-center gap-1"><Flame size={14} />Week streak</div><div className="text-3xl font-black tabular-nums" data-stat="streak">{streak}</div><div className="text-xs text-muted">Best: {longest} week{longest === 1 ? "" : "s"}</div></div>
         <div className={tile}><div className="text-xs text-muted inline-flex items-center gap-1"><CalendarCheck size={14} />Classes this month</div><div className="text-3xl font-black tabular-nums" data-stat="month">{thisMonth}</div></div>
-        <div className={tile}><div className="text-xs text-muted inline-flex items-center gap-1"><Dumbbell size={14} />{levelNames(ctx.settings.rules).rx} rate (90 days)</div><div className="text-3xl font-black tabular-nums" data-stat="rx">{rx === null ? "–" : `${rx}%`}</div><div className="text-xs text-muted">{(sc ?? []).length} score{(sc ?? []).length === 1 ? "" : "s"} logged</div></div>
+        {oneLevel
+          ? <div className={tile}><div className="text-xs text-muted inline-flex items-center gap-1"><Dumbbell size={14} />Scores (90 days)</div><div className="text-3xl font-black tabular-nums" data-stat="rx">{(sc ?? []).length}</div><div className="text-xs text-muted">logged</div></div>
+          : <div className={tile}><div className="text-xs text-muted inline-flex items-center gap-1"><Dumbbell size={14} />{top.name} rate (90 days)</div><div className="text-3xl font-black tabular-nums" data-stat="rx">{rx === null ? "–" : `${rx}%`}</div><div className="text-xs text-muted">{(sc ?? []).length} score{(sc ?? []).length === 1 ? "" : "s"} logged</div></div>}
         <div className={tile}><div className="text-xs text-muted inline-flex items-center gap-1"><Trophy size={14} />PRs (90 days)</div><div className="text-3xl font-black tabular-nums" data-stat="prs">{prs90}</div></div>
       </div>
       {who.isMe && (

@@ -5,7 +5,7 @@ import { ChevronRight, Dumbbell, Trophy, Loader2 } from "lucide-react";
 import { Sheet } from "@/components/sheet";
 import { BoardList, type Board } from "@/components/workouts/board-list";
 import { loadBoard } from "@/lib/board-actions";
-import type { LevelNames } from "@/lib/workouts";
+import type { Level } from "@/lib/workouts";
 import { cn } from "@/lib/utils";
 
 import { WOD_PROGRAM_COOKIE } from "@/lib/app-tabs";
@@ -13,7 +13,7 @@ export type HomeWod = { id: string; boards: { section: number; label: string; le
 
 /** Today's workout on Home. When the gym posts more than one (Strength & Conditioning at 8, CrossFit at 9:30…),
  *  chips switch between them right away, and the app remembers the pick for next time (and the Workout tab uses it too). */
-export function HomeWorkouts({ wods, initial, names }: { wods: HomeWod[]; initial: string | null; names?: LevelNames }) {
+export function HomeWorkouts({ wods, initial, names }: { wods: HomeWod[]; initial: string | null; names?: Level[] }) {
   const [board, setBoard] = useState<{ section: number; rows: Board | null } | null>(null);
   const [loading, start] = useTransition();
   const [key, setKey] = useState(initial ?? wods[0]?.key ?? null);

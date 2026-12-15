@@ -11,7 +11,7 @@ import { fmtDate } from "@/lib/utils";
 import { FileSignature, CalendarPlus, CalendarDays, Dumbbell, Flame, ChevronRight, Sparkles, QrCode, Bell, Gift, ShoppingBag, Cake, PartyPopper, Salad } from "lucide-react";
 import { Avatar } from "@/components/ui";
 import { localDate } from "@/lib/time";
-import { sectionLabel, formatLine, workoutPrograms, levelNames, type Section } from "@/lib/workouts";
+import { sectionLabel, formatLine, workoutPrograms, gymLevels, type Section } from "@/lib/workouts";
 import { tzOf } from "@/lib/schedule";
 import { fmtDay, fmtTime } from "@/lib/time";
 import { DismissNotes } from "./dismiss-notes";
@@ -171,7 +171,7 @@ export default async function MemberHome() {
       </Link>
 
       {/* Today's workout, readable right here: every part with its first lines; chips switch class types when there's more than one. */}
-      <HomeWorkouts wods={wods} initial={wodPick} names={levelNames(ctx.settings.rules)} />
+      <HomeWorkouts wods={wods} initial={wodPick} names={gymLevels(ctx.settings.rules)} />
 
       {chals.length > 0 && (
         <Link href="/app/challenges" className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3" data-testid="home-challenge">

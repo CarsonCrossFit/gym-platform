@@ -4,7 +4,7 @@ import { ThemeStyle } from "@/components/theme";
 import { loadRoster, type RosterRow } from "@/lib/roster";
 import { sessionsBetween, getCoaches, coachNames, tzOf, todayFor, programName } from "@/lib/schedule";
 import { addDays } from "@/lib/time";
-import { levelNames, liftLabel, type Section } from "@/lib/workouts";
+import { gymLevels, liftLabel, type Section } from "@/lib/workouts";
 import { guessPart } from "@/lib/workout-smart";
 import { gymAppMeta } from "@/lib/app-meta";
 import { cookies } from "next/headers";
@@ -113,7 +113,7 @@ export default async function ClassKioskPage({ searchParams }: { searchParams: P
       <CoachKiosk key={picked?.id ?? day} theme={themeOf((await cookies()).get(THEME_COOKIE)?.value)} showNotes={(await cookies()).get("kiosk_notes")?.value === "1"} minDay={addDays(today, -DAYS_BACK)} readAt={readAt}
         gymName={ctx.gymName} logo={ctx.settings.brand.logo_url ?? null} tz={tz} day={day} today={today}
         classes={classes} selected={picked?.id ?? null} rows={rows} workout={workout} scores={scores} skips={skips} dayScores={dayScores} prs={prs} todayLift={todayLift} pcts={pcts} initialMode={mode}
-        names={levelNames(ctx.settings.rules)} canWaive={DESK.includes(ctx.role)} exitHref={ctx.role === "coach" ? "/coach" : "/admin/schedule"}
+        names={gymLevels(ctx.settings.rules)} canWaive={DESK.includes(ctx.role)} exitHref={ctx.role === "coach" ? "/coach" : "/admin/schedule"}
       />
     </>
   );

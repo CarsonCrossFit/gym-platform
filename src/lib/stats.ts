@@ -34,7 +34,8 @@ export function calendarGrid(counts: Map<string, number>, today: string, weeks =
   }));
 }
 
-export function rxRate(divisions: string[]) {
+/** Share of scores logged at the gym's top level. */
+export function rxRate(divisions: string[], top = "rx") {
   if (!divisions.length) return null;
-  return Math.round((divisions.filter((d) => d === "rx").length / divisions.length) * 100);
+  return Math.round((divisions.filter((d) => d === top).length / divisions.length) * 100);
 }

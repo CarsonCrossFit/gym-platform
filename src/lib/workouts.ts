@@ -42,13 +42,6 @@ export function minutesLabel(s: { format?: string | null; score: string }) {
   return s.score === "time" || s.score === "rounds_reps" || s.score === "reps" ? "Time cap (min)" : "";
 }
 
-/** Rx / Scaled / Foundations line up with the score divisions members pick. */
-export const LEVELS = [
-  { key: "rx", label: "Rx" },
-  { key: "scaled", label: "Scaled" },
-  { key: "foundations", label: "Foundations" },
-] as const;
-
 export const LIFTS = [
   { key: "snatch", label: "Snatch", oly: true },
   { key: "clean_and_jerk", label: "Clean & jerk", oly: true },
@@ -66,36 +59,95 @@ export const LIFTS = [
 ] as const;
 export const liftLabel = (k: string | null | undefined) => LIFTS.find((l) => l.key === k)?.label ?? (k ? k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) : "");
 
-export const DIVISIONS = [
-  { key: "rx", label: "Rx" },
-  { key: "scaled", label: "Scaled" },
-  { key: "foundations", label: "Foundations" },
-] as const;
-export type Division = (typeof DIVISIONS)[number]["key"];
-
-/** What this gym calls its three levels (Settings > Programs & levels), e.g. Advanced / Intermediate / Beginner.
- *  Stored as rules.level_rx / level_scaled / level_foundations; the keys underneath never change. */
-export type LevelNames = Record<Division, string>;
-export const DEFAULT_LEVEL_NAMES: LevelNames = { rx: "Rx", scaled: "Scaled", foundations: "Foundations" };
-export function levelNames(rules?: Record<string, unknown> | null): LevelNames {
-  const pick = (k: Division) => { const v = String(rules?.[`level_${k}`] ?? "").trim(); return v ? v.slice(0, 24) : DEFAULT_LEVEL_NAMES[k]; };
-  return { rx: pick("rx"), scaled: pick("scaled"), foundations: pick("foundations") };
+/**
+ * Workout levels each gym sets up (Settings > Workout levels & hours): 1 to 6, in order, top first,
+ * e.g. Rx / Scaled / Foundations or Advanced / Intermediate / Beginner or just one level.
+ * Stored as rules.levels = [{ key, name, retired? }]. Keys never change once used, so renaming and
+ * reordering keep every logged score. A removed level that has scores stays in the list as retired:
+ * old scores keep its name, but it isn't offered any more. Gyms that never edited the list get the
+ * three defaults with their old rules.level_rx / level_scaled / level_foundations names.
+ */
+export type Level = { key: string; name: string; retired?: boolean };
+export const MAX_LEVELS = 6;
+export const DEFAULT_LEVELS: Level[] = [{ key: "rx", name: "Rx" }, { key: "scaled", name: "Scaled" }, { key: "foundations", name: "Foundations" }];
+const LEVEL_KEY = /^[a-z0-9_]{1,24}$/;
+export function gymLevels(rules?: Record<string, unknown> | null): Level[] {
+  const raw = rules?.levels;
+  if (Array.isArray(raw)) {
+    const seen = new Set<string>();
+    const list = raw.flatMap((l) => {
+      const key = String((l as Level)?.key ?? ""), name = String((l as Level)?.name ?? "").trim().slice(0, 24);
+      if (!LEVEL_KEY.test(key) || !name || seen.has(key)) return [];
+      seen.add(key);
+      return [{ key, name, ...((l as Level).retired ? { retired: true } : {}) }];
+    });
+    if (list.some((l) => !l.retired)) return list;
+  }
+  return DEFAULT_LEVELS.map((d) => { const v = String(rules?.[`level_${d.key}`] ?? "").trim(); return { key: d.key, name: v ? v.slice(0, 24) : d.name }; });
 }
-export const levelOptions = (names: LevelNames = DEFAULT_LEVEL_NAMES) => DIVISIONS.map((d) => ({ key: d.key, label: names[d.key] }));
+/** Levels members can pick today, top first. */
+export const activeLevels = (levels: Level[]) => levels.filter((l) => !l.retired);
+export const topLevel = (levels: Level[]): Level => activeLevels(levels)[0] ?? DEFAULT_LEVELS[0];
+export const levelName = (levels: Level[], key: string | null | undefined) =>
+  levels.find((l) => l.key === key)?.name ?? (key ? key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) : "");
+export const levelOptions = (levels: Level[] = DEFAULT_LEVELS) => activeLevels(levels).map((l) => ({ key: l.key, label: l.name }));
+/** A safe key for a new level ("Masters 40+" -> "masters_40"), not used by any level, retired ones included. */
+export function levelKeyFor(name: string, levels: Level[]) {
+  const used = new Set(levels.map((l) => l.key));
+  const base = name.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 20).replace(/_+$/, "") || "level";
+  if (!used.has(base)) return base;
+  for (let i = 2; ; i++) if (!used.has(`${base}_${i}`)) return `${base}_${i}`;
+}
 
 export type Section = {
   kind: SectionKind; title: string; body: string; score: ScoreType;
   lift?: string | null; reps?: number | null; cap_min?: number | null; scaling?: string | null;
   /** How it's run (AMRAP, EMOM...). cap_min holds its minutes. */
   format?: Format | null;
-  /** Side-by-side versions. When set, body is the Rx version. */
-  levels?: { scaled?: string | null; foundations?: string | null } | null;
+  /** Other levels' versions, by level key. body is the version for `main` (the gym's top level when written; "rx" for older workouts). */
+  levels?: Record<string, string | null | undefined> | null;
+  /** Which level body is written for. */
+  main?: string | null;
   /** Show the levels one under another (each full width) instead of side by side. */
   stack?: boolean | null;
   /** Show this part on the gym TV (default yes). */
   tv?: boolean | null;
 };
-export const hasLevels = (s: Section) => !!(s.levels && (s.levels.scaled?.trim() || s.levels.foundations?.trim()));
+export const hasLevels = (s: Section) => !!(s.levels && Object.values(s.levels).some((v) => typeof v === "string" && v.trim()));
+/** The level body is written for. */
+export const mainKey = (s: Section) => s.main || "rx";
+/**
+ * The columns to show for a part with levels: every level the gym offers today, plus a retired one
+ * when this part has text for it. Each with its text ("" means same as the main version).
+ */
+export function levelColumns(s: Section, levels: Level[]) {
+  const main = mainKey(s);
+  const cols = levels.filter((l) => l.key === main || !l.retired || !!s.levels?.[l.key]?.trim());
+  if (!cols.some((l) => l.key === main)) cols.unshift({ key: main, name: levelName(levels, main) });
+  return cols.map((l) => ({ key: l.key, name: l.name, text: l.key === main ? s.body : (s.levels?.[l.key] ?? "").trim(), main: l.key === main }));
+}
+/**
+ * Files an imported part's other versions under the gym's levels: a version whose level name (or key)
+ * matches goes there, the rest fill the next empty level from the top down. Answers from the older
+ * prompt carry scaled / foundations instead, which become the 2nd and 3rd levels.
+ */
+export function versionsToLevels(versions: { level?: string | null; body?: string | null }[], levels: Level[], legacy?: { scaled?: string | null; foundations?: string | null }) {
+  const act = activeLevels(levels), others = act.slice(1), out: Record<string, string> = {};
+  if (!others.length) return null;
+  const norm = (t: string) => t.trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const list = [...versions.map((v) => ({ level: v.level ?? "", body: (v.body ?? "").trim() })),
+    ...(legacy?.scaled?.trim() ? [{ level: others[0].name, body: legacy.scaled.trim() }] : []),
+    ...(legacy?.foundations?.trim() ? [{ level: others[1]?.name ?? "", body: legacy.foundations.trim() }] : [])].filter((v) => v.body);
+  const rest: string[] = [];
+  for (const v of list) {
+    const want = norm(v.level);
+    if (want && (want === norm(act[0].name) || want === act[0].key.replace(/_/g, ""))) continue;
+    const hit = want ? others.find((l) => !(l.key in out) && (norm(l.name) === want || l.key.replace(/_/g, "") === want)) : undefined;
+    if (hit) out[hit.key] = v.body; else rest.push(v.body);
+  }
+  for (const body of rest) { const free = others.find((l) => !(l.key in out)); if (!free) break; out[free.key] = body; }
+  return Object.keys(out).length ? out : null;
+}
 /** Long versions read better stacked: pick that when any version runs past 10 lines or 450 characters. */
 export const longLevels = (texts: (string | null | undefined)[]) => texts.some((t) => !!t && (t.split("\n").length > 10 || t.length > 450));
 /** "AMRAP 12" / "For time · 15 min cap" / "EMOM 10" */

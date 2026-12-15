@@ -8,7 +8,7 @@ import { ask } from "@/components/confirm";
 import { toast } from "@/components/toast";
 import { copyText } from "@/lib/copy";
 import { addDays, fmtYmd, weekStart } from "@/lib/time";
-import { sectionLabel, formatLine, emptySection, DEFAULT_LEVEL_NAMES, type LevelNames, type Section, type SectionKind, type ScoreType, type Format } from "@/lib/workouts";
+import { sectionLabel, formatLine, emptySection, hasLevels, levelColumns, DEFAULT_LEVELS, type Level, type Section, type SectionKind, type ScoreType, type Format } from "@/lib/workouts";
 import { splitWorkout } from "@/lib/workout-smart";
 import { splitDays } from "@/lib/workout-days";
 import { copyDays, saveTextDays, undoDays, deleteDays, type DaysResult } from "@/lib/workout-actions";
@@ -45,13 +45,13 @@ const finePointer = {
 };
 
 /** Plain text of some days, for pasting into a message, a newsletter or another app (and back in here). */
-export function daysText(list: CalWorkout[], names: LevelNames = DEFAULT_LEVEL_NAMES) {
+export function daysText(list: CalWorkout[], names: Level[] = DEFAULT_LEVELS) {
   return list.map((w) => {
     const head = [fmtYmd(w.day, { weekday: "long", month: "short", day: "numeric" }), w.title].filter(Boolean).join(" - ");
     const parts = w.sections.map((s) => {
       const f = formatLine(s);
-      const lv = [s.levels?.scaled ? `${names.scaled}:\n${s.levels.scaled}` : "", s.levels?.foundations ? `${names.foundations}:\n${s.levels.foundations}` : ""].filter(Boolean);
-      return [`${sectionLabel(s)}${f ? ` (${f})` : ""}`, lv.length ? `${names.rx}:\n${s.body}` : s.body, ...lv].join("\n");
+      const body = hasLevels(s) ? levelColumns(s, names).filter((c) => c.text).map((c) => `${c.name}:\n${c.text}`) : [s.body];
+      return [`${sectionLabel(s)}${f ? ` (${f})` : ""}`, ...body].join("\n");
     });
     return [head, ...parts].join("\n\n");
   }).join("\n\n\n");
@@ -81,11 +81,11 @@ function partsOf(text: string): Section[] {
  * days by headings like "Monday" and into parts by "Warm-up", "Strength", "WOD"... On a computer, drag a day onto
  * another to copy it, or drop text onto a day. Everything pasted is a draft until it's posted; Undo is in the toast.
  */
-export function WorkoutCalendar({ base, program, programName, today, month, gridStart, weeks, items, names = DEFAULT_LEVEL_NAMES, initialDay, layout = "month" }: {
+export function WorkoutCalendar({ base, program, programName, today, month, gridStart, weeks, items, names = DEFAULT_LEVELS, initialDay, layout = "month" }: {
   /** "week": one row per day with a fuller preview of each part (same panel, copy and paste). */
   layout?: "month" | "week";
   base: string; program: string; programName: string; today: string; month: string; gridStart: string; weeks: number;
-  items: CalWorkout[]; names?: LevelNames; initialDay?: string | null;
+  items: CalWorkout[]; names?: Level[]; initialDay?: string | null;
 }) {
   const router = useRouter();
   const [busy, start] = useTransition();

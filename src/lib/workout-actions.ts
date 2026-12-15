@@ -23,9 +23,13 @@ function cleanSections(input: Section[], keepEmpty = false): Section[] | { error
     const reps = lift ? Math.min(20, Math.max(1, Math.round(Number(s.reps) || 1))) : null;
     const cap = s.cap_min ? Math.min(600, Math.max(1, Math.round(Number(s.cap_min)))) : null;
     const format = s.format && formats.includes(s.format) ? (s.format as Format) : null;
-    const scaled = String(s.levels?.scaled ?? "").trim(), foundations = String(s.levels?.foundations ?? "").trim();
+    // other levels' versions, by level key (any of the gym's levels; see Settings > Workout levels)
+    const main = typeof s.main === "string" && /^[a-z0-9_]{1,24}$/.test(s.main) ? s.main : null;
+    const lv = Object.fromEntries(Object.entries(s.levels ?? {})
+      .filter(([k, v]) => /^[a-z0-9_]{1,24}$/.test(k) && k !== (main ?? "rx") && typeof v === "string" && v.trim())
+      .slice(0, 8).map(([k, v]) => [k, String(v).trim().slice(0, 4000)]));
     const part: Section = { kind: s.kind, title, body, score: s.score, lift, reps, cap_min: cap, scaling: String(s.scaling ?? "").trim() || null, format };
-    if (scaled || foundations) { part.levels = { scaled: scaled || null, foundations: foundations || null }; if (s.stack === true) part.stack = true; }
+    if (Object.keys(lv).length) { part.levels = lv; if (main) part.main = main; if (s.stack === true) part.stack = true; }
     if (s.tv === false) part.tv = false;
     out.push(part);
   }

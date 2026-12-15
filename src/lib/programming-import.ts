@@ -4,7 +4,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { revalidatePath } from "next/cache";
 import { requireContext, STAFF } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
-import { workoutPrograms, levelNames, longLevels, type Section } from "@/lib/workouts";
+import { workoutPrograms, gymLevels, activeLevels, longLevels, versionsToLevels, type Section } from "@/lib/workouts";
 import { addDays } from "@/lib/time";
 import { Plan, programmingInstructions, parsePastedPlan, type PlanT } from "@/lib/programming-prompt";
 
@@ -29,7 +29,7 @@ export async function importProgramming(_: ImportResult | null, fd: FormData): P
   const data = Buffer.from(await file.arrayBuffer()).toString("base64");
 
   const client = new Anthropic();
-  const instructions = programmingInstructions(weekStart, levelNames(ctx.settings.rules));
+  const instructions = programmingInstructions(weekStart, gymLevels(ctx.settings.rules));
 
   let parsed: PlanT | null = null;
   try {
@@ -73,6 +73,12 @@ export async function importPastedProgramming(_: ImportResult | null, fd: FormDa
 
 async function savePlan(ctx: Awaited<ReturnType<typeof requireContext>>, program: string, weekStart: string, replace: boolean, parsed: PlanT): Promise<ImportResult> {
   const supabase = await supabaseServer();
+  const levels = gymLevels(ctx.settings.rules), top = activeLevels(levels)[0]?.key ?? "rx";
+  const partLevels = (s: PlanT["days"][number]["sections"][number]) => {
+    const old = s as { scaled?: string; foundations?: string };
+    const lv = versionsToLevels(s.versions ?? [], levels, { scaled: old.scaled, foundations: old.foundations });
+    return { main: top, levels: lv, ...(lv && longLevels([s.body, ...Object.values(lv)]) ? { stack: true } : {}) };
+  };
   const created: string[] = [], skipped: string[] = [];
   for (const d of parsed.days) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date) || !d.sections.length) continue;
@@ -82,8 +88,7 @@ async function savePlan(ctx: Awaited<ReturnType<typeof requireContext>>, program
       kind: s.kind, title: s.title.trim(), body: s.body.trim(), score: s.score,
       lift: s.score === "load" && s.lift ? s.lift : null, reps: s.score === "load" && s.lift ? Math.min(20, Math.max(1, s.reps || 1)) : null,
       cap_min: s.cap_min > 0 ? s.cap_min : null, scaling: s.scaling.trim() || null, format: (s.format || null) as Section["format"],
-      levels: s.scaled?.trim() || s.foundations?.trim() ? { scaled: s.scaled?.trim() || null, foundations: s.foundations?.trim() || null } : null,
-      ...((s.scaled?.trim() || s.foundations?.trim()) && longLevels([s.body, s.scaled, s.foundations]) ? { stack: true } : {}),
+      ...partLevels(s),
     }));
     const row = { gym_id: ctx.gymId, program_key: program, day: d.date, title: d.title.trim() || null, sections, benchmark: d.benchmark.trim() || null, is_published: false, visible_from: null, created_by: ctx.userId };
     const { data: saved, error } = await supabase.from("workouts").upsert(row, { onConflict: "gym_id,program_key,day" }).select("id").single();

@@ -1,6 +1,6 @@
 // Finds a movement in past workouts ("when did we last deadlift?"). No other src imports: unit tests load this file directly.
 
-type Part = { kind?: string; title?: string; body?: string; levels?: { scaled?: string | null; foundations?: string | null } | null; scaling?: string | null };
+type Part = { kind?: string; title?: string; body?: string; levels?: Record<string, string | null | undefined> | null; scaling?: string | null };
 
 /** Common short forms people type, mapped to the words coaches write. */
 const ALIAS: Record<string, string[]> = {
@@ -39,7 +39,7 @@ export function matchWorkout(_title: string, sections: Part[], terms: string[][]
   const out: { index: number; lines: string[] }[] = [];
   sections.forEach((s, index) => {
     if (!SEARCH_KINDS.includes(s.kind ?? "")) return;
-    const all = [s.title ?? "", s.body ?? "", s.levels?.scaled ?? "", s.levels?.foundations ?? "", s.scaling ?? ""].join("\n");
+    const all = [s.title ?? "", s.body ?? "", ...Object.values(s.levels ?? {}).map((v) => v ?? ""), s.scaling ?? ""].join("\n");
     if (!has(all, terms)) return;
     const lines = (s.body ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
     const hit = lines.filter((l) => terms.some((opts) => opts.some((o) => norm(l).replace(/-/g, " ").includes(o))));
