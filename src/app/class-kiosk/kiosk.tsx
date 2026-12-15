@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/theme";
 import { buzz } from "@/components/phone-helpers";
-import { AddPerson, WaiverFix, useResumeAfterWaiver } from "@/components/roster";
-import { checkIn, undoCheckIn, searchPeople, type BookResult } from "@/lib/booking-actions";
+import { WaiverFix, useResumeAfterWaiver } from "@/components/roster";
+import { checkIn, undoCheckIn, searchPeople, bookClass, type BookResult } from "@/lib/booking-actions";
 import { logScore, deleteScore } from "@/lib/workout-actions";
 import { kioskPrs, type KioskPr } from "./actions";
 import { sectionLabel, formatLine, levelOptions, cappedParts, liftLabel, LIFTS, type LevelNames, type Section, type ScoreType } from "@/lib/workouts";
@@ -20,7 +20,7 @@ export type KioskClass = {
 };
 export type KioskScore = { id: string; person_id: string; section: number; display: string; division: string; note: string | null; is_pr: boolean; prev_display: string | null };
 export type KioskMode = "in" | "score" | "pr";
-type Msg = BookResult & { pid?: string; act?: "book" | "checkin" };
+type Msg = BookResult & { pid?: string; act?: "book" | "checkin" | "walkin" };
 type Person = { person_id: string; name: string; first_name: string; photo: string | null };
 type Panel = { kind: "score"; pid: string } | { kind: "pr"; person: Person | null } | { kind: "add" } | null;
 
@@ -236,7 +236,7 @@ export function CoachKiosk({ gymName, logo, tz, day, today, classes, selected, r
           {/* lens bar: changes with the dock */}
           <div className="min-h-12 flex flex-wrap items-center gap-2" data-testid="kiosk-lens">
             {mode === "in" && <>
-              <LensButton onClick={() => setPanel({ kind: "add" })} testId="kiosk-add"><UserPlus size={18} />Add walk-in</LensButton>
+              <LensButton onClick={() => setPanel({ kind: "add" })} testId="kiosk-add"><UserPlus size={18} />Add walk-ins</LensButton>
               {notYet.length > 1 && <LensButton onClick={checkAll} disabled={allBusy} testId="kiosk-check-all">{allBusy ? <Loader2 size={18} className="animate-spin" /> : <CheckCheck size={18} />}Check in all {notYet.length}</LensButton>}
               <p className="text-sm text-white/45 ml-auto hidden sm:block">Tap someone to check them in. Tap twice to undo.</p>
             </>}
@@ -282,7 +282,7 @@ export function CoachKiosk({ gymName, logo, tz, day, today, classes, selected, r
           {active.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-white/15 p-10 text-center text-white/55">
               <p className="text-lg">Nobody booked yet.</p>
-              <button type="button" onClick={() => setPanel({ kind: "add" })} className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#fff] text-black px-5 h-12 font-semibold"><UserPlus size={18} />Add a walk-in</button>
+              <button type="button" onClick={() => setPanel({ kind: "add" })} className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#fff] text-black px-5 h-12 font-semibold"><UserPlus size={18} />Add walk-ins</button>
             </div>
           ) : (
             <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3" data-testid="kiosk-roster">
@@ -403,14 +403,118 @@ export function CoachKiosk({ gymName, logo, tz, day, today, classes, selected, r
             {panel.kind === "pr" && <PrCard key={panel.person?.person_id ?? "find"} person={panel.person} known={panel.person ? prs[panel.person.person_id] : undefined} lift={lift} todayLift={todayLift} pcts={pcts}
               onPick={(p) => setPanel({ kind: "pr", person: p })} onClose={() => setPanel(null)} />}
             {panel.kind === "add" && selected && (
-              <div className="p-5 space-y-4">
-                <PanelHead title="Add a walk-in" onClose={() => setPanel(null)} />
-                <AddPerson sessionId={selected} extraParams={{ s: selected, d: day }} onDone={() => { setPanel(null); setToast({ text: "Added to the class" }); router.refresh(); }} />
-              </div>
+              <WalkIns sessionId={selected} extra={{ s: selected, d: day }} inClass={new Map(rows.map((r) => [r.person_id, statusOf(r)]))}
+                onAdded={() => router.refresh()} onClose={() => setPanel(null)} />
             )}
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+type Hit = { id: string; name: string; photo: string | null; status: string };
+type Added = { id: string; name: string; photo: string | null; state: "busy" | "in" | "error"; res?: BookResult };
+
+/**
+ * Walk-ins: type a name, press Enter (or tap the name) and they're booked AND checked in, since they're standing
+ * right there. The box clears and stays open for the next one; close it when everyone's in.
+ */
+function WalkIns({ sessionId, extra, inClass, onAdded, onClose }: {
+  sessionId: string; extra: Record<string, string>; inClass: Map<string, string>; onAdded: () => void; onClose: () => void;
+}) {
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<{ q: string; list: Hit[] }>({ q: "", list: [] });
+  const [sel, setSel] = useState(0);
+  const [added, setAdded] = useState<Added[]>([]);
+  const input = useRef<HTMLInputElement>(null);
+  const toHits = (r: Awaited<ReturnType<typeof searchPeople>>): Hit[] =>
+    r.map((x) => ({ id: x.id, name: `${x.preferred_name || x.first_name} ${x.last_name}`.trim(), photo: x.photo_url, status: x.status }));
+
+  useEffect(() => {
+    const t = q.trim();
+    const h = setTimeout(async () => setHits({ q: t, list: t.length >= 2 ? toHits(await searchPeople(t)) : [] }), 150);
+    return () => clearTimeout(h);
+  }, [q]);
+
+  const add = async (h: Hit) => {
+    setQ(""); setHits({ q: "", list: [] }); setSel(0);
+    input.current?.focus();
+    if (added.some((a) => a.id === h.id && a.state !== "error")) return;
+    setAdded((a) => [{ id: h.id, name: h.name, photo: h.photo, state: "busy" }, ...a.filter((x) => x.id !== h.id)]);
+    let r: BookResult = { ok: true };
+    if (inClass.get(h.id) !== "attended") {
+      r = await bookClass(sessionId, h.id, true);          // "already" booked is fine too
+      if (r.ok) r = await checkIn(h.id, sessionId, "coach");
+    }
+    setAdded((a) => a.map((x) => (x.id === h.id ? { ...x, state: r.ok ? "in" : "error", res: r } : x)));
+    if (r.ok) buzz();
+    onAdded();
+  };
+  const enter = async () => {
+    const t = q.trim();
+    if (t.length < 2) return;
+    const list = hits.q === t ? hits.list : toHits(await searchPeople(t));
+    const h = list[Math.min(sel, list.length - 1)];
+    if (h) await add(h);
+  };
+  const list = hits.list;
+  const done = added.filter((a) => a.state === "in").length;
+
+  return (
+    <div className="p-5 space-y-4" data-testid="kiosk-walkins">
+      <PanelHead title="Add walk-ins" sub={done ? `${done} checked in` : "They're booked and checked in"} onClose={onClose} />
+      <div className="relative">
+        <Search size={18} className="absolute left-4 top-[18px] text-white/40" />
+        <input ref={input} value={q} autoFocus onChange={(e) => { setQ(e.target.value); setSel(0); }} placeholder="Type a name, press Enter" aria-label="Walk-in name"
+          data-testid="walkin-search" autoComplete="off" enterKeyHint="go"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") { e.preventDefault(); void enter(); }
+            else if (e.key === "ArrowDown") { e.preventDefault(); setSel((n) => Math.min(n + 1, Math.max(list.length - 1, 0))); }
+            else if (e.key === "ArrowUp") { e.preventDefault(); setSel((n) => Math.max(n - 1, 0)); }
+            else if (e.key === "Escape") onClose();
+          }}
+          className="h-14 w-full rounded-2xl border border-white/10 bg-white/[0.04] pl-11 pr-3 text-lg outline-none focus:border-brand" />
+      </div>
+      {list.length > 0 && (
+        <ul className="rounded-2xl border border-white/10 bg-white/[0.03] overflow-hidden divide-y divide-white/[0.06]" data-testid="walkin-hits">
+          {list.slice(0, 6).map((h, i) => {
+            const there = inClass.get(h.id);
+            return (
+              <li key={h.id}>
+                <button type="button" onClick={() => void add(h)} onMouseEnter={() => setSel(i)} data-walkin-hit={h.id}
+                  className={cn("w-full flex items-center gap-3 px-3 py-2.5 text-left", i === sel ? "bg-brand/15" : "hover:bg-white/[0.04]")}>
+                  <BigAvatar name={h.name} src={h.photo} size={36} />
+                  <span className="flex-1 min-w-0 font-medium truncate">{h.name}</span>
+                  {there === "attended" ? <span className="text-xs text-[#6ee7b7]">Already here</span>
+                    : there ? <span className="text-xs text-white/50">Booked</span>
+                    : h.status === "lead" ? <span className="text-xs text-white/50">Lead</span> : null}
+                  {i === sel && <span className="hidden sm:inline text-[11px] rounded-md border border-white/15 px-1.5 py-0.5 text-white/50">Enter</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {q.trim().length >= 2 && hits.q === q.trim() && !list.length && <p className="text-sm text-white/50">No one by that name. Add new people from People first.</p>}
+
+      {added.length > 0 && (
+        <ul className="space-y-2" data-testid="walkin-added">
+          {added.map((a) => (
+            <li key={a.id} data-walkin-added={a.id} data-state={a.state}
+              className={cn("kiosk-fade rounded-2xl border px-3 py-2.5", a.state === "in" ? "border-emerald-400/40 bg-emerald-400/[0.08]" : a.state === "error" ? "border-[#f87171]/40 bg-red-500/10" : "border-white/10 bg-white/[0.03]")}>
+              <span className="flex items-center gap-3">
+                <BigAvatar name={a.name} src={a.photo} size={32} />
+                <span className="flex-1 min-w-0 font-medium truncate">{a.name}</span>
+                {a.state === "busy" && <Loader2 size={18} className="animate-spin text-white/50" />}
+                {a.state === "in" && <span className="kiosk-pop h-7 w-7 rounded-full bg-emerald-400 text-black grid place-items-center"><Check size={16} strokeWidth={3.5} /></span>}
+              </span>
+              {a.state === "error" && a.res && <p className="mt-1.5 text-sm text-[#fee2e2]">{a.res.message}<WaiverFix res={a.res} personId={a.id} act="walkin" extra={extra} /></p>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <button type="button" onClick={onClose} className="w-full h-14 rounded-2xl bg-[#fff] text-black font-semibold" data-testid="walkin-done">Done</button>
     </div>
   );
 }

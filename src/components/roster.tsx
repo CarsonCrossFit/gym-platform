@@ -95,7 +95,7 @@ export function Roster({ sessionId, rows, profileBase, canWaive, started }: { se
         {menu && <RowMenu r={menu} canWaive={canWaive} profile={`${profileBase}/${menu.person_id}`} onDone={(m) => { setMenu(null); setMsg(m); router.refresh(); }} sessionId={sessionId} />}
       </Sheet>
       <Sheet open={adding} onClose={() => setAdding(false)} title="Add someone to this class">
-        <AddPerson sessionId={sessionId} onDone={(m) => { setAdding(false); setMsg(m); router.refresh(); }} />
+        <AddPerson sessionId={sessionId} checkInToo={started} onDone={(m) => { setAdding(false); setMsg(m); router.refresh(); }} />
       </Sheet>
     </div>
   );
@@ -132,7 +132,7 @@ function RowMenu({ r, canWaive, profile, onDone, sessionId }: { r: RosterRow; ca
  * A "Sign the waiver" link from a staff screen: after signing, come back to THIS screen (not the member schedule)
  * and finish what was started for that person (book them in, check them in).
  */
-export function goSignWaiver(href: string, personId: string, act: "book" | "checkin", extra: Record<string, string> = {}) {
+export function goSignWaiver(href: string, personId: string, act: "book" | "checkin" | "walkin", extra: Record<string, string> = {}) {
   if (!href.startsWith("/sign/")) { window.location.href = href; return; }
   const here = new URL(window.location.href);
   for (const [k, v] of Object.entries(extra)) here.searchParams.set(k, v);
@@ -143,13 +143,13 @@ export function goSignWaiver(href: string, personId: string, act: "book" | "chec
 }
 
 /** The link shown under a "sign the waiver first" message on staff screens. */
-export function WaiverFix({ res, personId, act, extra }: { res: BookResult; personId: string | null; act: "book" | "checkin"; extra?: Record<string, string> }) {
+export function WaiverFix({ res, personId, act, extra }: { res: BookResult; personId: string | null; act: "book" | "checkin" | "walkin"; extra?: Record<string, string> }) {
   if (!res.fix_href) return null;
   if (!personId || !res.fix_href.startsWith("/sign/")) return <> <Link className="underline font-medium" href={res.fix_href}>{res.fix_label}</Link></>;
   return <> <button type="button" data-testid="waiver-fix" className="underline font-medium" onClick={() => goSignWaiver(res.fix_href!, personId, act, extra)}>{res.fix_label ?? "Sign the waiver"}</button></>;
 }
 
-/** Back from signing a waiver (?resume=<person>): book them into the class (and check them in once it has started). */
+/** Back from signing a waiver (?resume=<person>): book them into the class (and check them in for a walk-in or once it has started). */
 export function useResumeAfterWaiver(sessionId: string | null, started: boolean, done: (m: BookResult | null) => void) {
   const router = useRouter();
   const ran = useRef(false);
@@ -167,14 +167,15 @@ export function useResumeAfterWaiver(sessionId: string | null, started: boolean,
     (async () => {
       let r: BookResult = { ok: true };
       if (act !== "checkin") r = await bookClass(sessionId, pid, true);
-      if (r.ok && (act === "checkin" || started)) r = await checkIn(pid, sessionId, "coach");
+      // walk-ins (and anyone once class has started) are checked in too: they're standing right there
+      if (r.ok && (act === "checkin" || act === "walkin" || started)) r = await checkIn(pid, sessionId, "coach");
       if (r.ok) buzz();
       cb.current(r.ok ? null : r);
     })();
   }, [sessionId, started, router]);
 }
 
-export function AddPerson({ sessionId, onDone, extraParams }: { sessionId: string; onDone: (m: BookResult | null) => void; extraParams?: Record<string, string> }) {
+export function AddPerson({ sessionId, onDone, extraParams, checkInToo = false }: { sessionId: string; onDone: (m: BookResult | null) => void; extraParams?: Record<string, string>; checkInToo?: boolean }) {
   const [q, setQ] = useState("");
   const [list, setList] = useState<{ id: string; first_name: string; last_name: string; photo_url: string | null; status: string }[]>([]);
   const [pending, start] = useTransition();
@@ -187,11 +188,11 @@ export function AddPerson({ sessionId, onDone, extraParams }: { sessionId: strin
   return (
     <div className="space-y-3">
       <div className="relative"><Search size={16} className="absolute left-3 top-3.5 text-muted" /><Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, email or last 4 of phone" className="pl-9" /></div>
-      {err && !err.ok && <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-900">{err.message}<WaiverFix res={err} personId={err.pid ?? null} act="book" extra={extraParams} /></div>}
+      {err && !err.ok && <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-900">{err.message}<WaiverFix res={err} personId={err.pid ?? null} act={checkInToo ? "walkin" : "book"} extra={extraParams} /></div>}
       <ul className="divide-y divide-line">
         {list.map((p) => (
           <li key={p.id}>
-            <button disabled={pending} onClick={() => start(async () => { const r = await bookClass(sessionId, p.id, true); if (r.ok) onDone(null); else setErr({ ...r, pid: p.id }); })}
+            <button disabled={pending} onClick={() => start(async () => { let r = await bookClass(sessionId, p.id, true); if (r.ok && checkInToo) r = await checkIn(p.id, sessionId, "coach"); if (r.ok) onDone(null); else setErr({ ...r, pid: p.id }); })}
               className="w-full flex items-center gap-3 py-2.5 text-left">
               <Avatar name={`${p.first_name} ${p.last_name}`} src={p.photo_url} size={36} />
               <span className="flex-1 font-medium">{p.first_name} {p.last_name}</span>
