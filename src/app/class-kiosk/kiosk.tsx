@@ -13,7 +13,7 @@ import { sectionLabel, formatLine, levelOptions, cappedParts, liftLabel, parseSc
 import { fmtYmd, addDays } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import type { RosterRow } from "@/lib/roster";
-import { Check, ChevronLeft, ChevronRight, LogOut, RefreshCw, Trophy, UserPlus, UserCheck, Gauge, Loader2, CheckCheck, Search, X, Delete, Sparkles, ArrowRight, ListOrdered, Eye, EyeOff } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, LogOut, RefreshCw, Trophy, UserPlus, UserCheck, Gauge, Loader2, CheckCheck, Search, X, Delete, Sparkles, ArrowRight, ListOrdered, Eye, EyeOff, Maximize2 } from "lucide-react";
 
 export type KioskClass = {
   id: string; name: string; starts_at: string; ends_at: string; program: string; programName: string;
@@ -87,7 +87,8 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
   };
   const [, start] = useTransition();
   const panelOpen = useRef(false);
-  useEffect(() => { panelOpen.current = !!panel; }, [panel]);
+  // the full-screen leaderboard keeps refreshing (it's up on the screen for the class); side panels don't
+  useEffect(() => { panelOpen.current = !!panel && panel.kind !== "board"; }, [panel]);
 
   const scored = (workout?.sections ?? []).map((s, i) => ({ s, i })).filter(({ s }) => s.score !== "none");
   const [part, setPart] = useState<number | null>(null);
@@ -113,6 +114,7 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
   // 1 / 2 / 3 switch the dock from a keyboard
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPanel((p) => (p?.kind === "board" ? null : p));
       if (panelOpen.current || (e.target as HTMLElement)?.closest?.("input,textarea,select")) return;
       if (e.key === "1") setMode("in"); else if (e.key === "2") setMode("score"); else if (e.key === "3") setMode("pr");
     };
@@ -248,10 +250,10 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
   const board = [...mineOnBoard, ...othersOnBoard]
     .sort((x, y) => (DIV_RANK[x.division] ?? 3) - (DIV_RANK[y.division] ?? 3) || (scoringPart?.score === "time" ? x.value - y.value : y.value - x.value));
   const boardSkipped = partIdx == null ? [] : order.flatMap((r) => { const sk = skipOf(r.person_id, partIdx); return sk ? [{ r, sk }] : []; });
-  const boardEl = (inPanel: boolean) => scoringPart && (
-    <Board part={scoringPart} entries={board} skipped={boardSkipped} names={names} inPanel={inPanel} current={scorePerson?.person_id ?? null}
+  const boardEl = (wide: boolean) => scoringPart && (
+    <Board part={scoringPart} entries={board} skipped={boardSkipped} names={names} wide={wide} current={scorePerson?.person_id ?? null}
       scope={scope} onScope={setScope} classLabel={current ? fmt(current.starts_at) : ""}
-      onPick={(pid) => setPanel({ kind: "score", pid })} />
+      onPick={(pid) => setPanel({ kind: "score", pid })} onExpand={() => setPanel({ kind: "board" })} />
   );
 
   return (
@@ -345,7 +347,7 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
                   </button>
                 ))}
               </div>
-              <LensButton onClick={() => setPanel({ kind: "board" })} testId="kiosk-board-open" className="lg:hidden"><ListOrdered size={17} />Leaderboard</LensButton>
+              <LensButton onClick={() => setPanel({ kind: "board" })} testId="kiosk-board-open"><ListOrdered size={17} />Leaderboard</LensButton>
               <div className="ml-auto flex items-center gap-3 text-sm text-muted" data-testid="kiosk-score-progress">
                 <span className="tabular-nums"><b className="text-ink">{doneCount}</b> / {order.length} scored</span>
                 <span className="h-1.5 w-28 rounded-full bg-subtle overflow-hidden"><span className="block h-full bg-brand rounded-full transition-[width] duration-500" style={{ width: `${order.length ? (doneCount / order.length) * 100 : 0}%` }} /></span>
@@ -497,8 +499,24 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
         </div>
       )}
 
+      {/* full-screen leaderboard: Rx / Scaled / Foundations side by side, big enough to show the class */}
+      {panel?.kind === "board" && scoringPart && current && (
+        <div className="kiosk-fade fixed inset-0 z-40 bg-bg overflow-y-auto" role="dialog" aria-modal="true" aria-label="Leaderboard" data-testid="kiosk-bigboard">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5">
+            <div className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight truncate">{sectionLabel(scoringPart)}{formatLine(scoringPart) ? <span className="text-muted"> · {formatLine(scoringPart)}</span> : null}</h2>
+                <p className="text-muted truncate">{scope === "day" ? `Everyone in ${current.programName} today` : `${current.name} ${fmt(current.starts_at)}`}</p>
+              </div>
+              <button type="button" onClick={() => setPanel(null)} className="h-12 w-12 grid place-items-center rounded-full bg-subtle hover:bg-line" aria-label="Close leaderboard" data-testid="bigboard-close"><X size={22} /></button>
+            </div>
+            <div className="mt-4">{boardEl(true)}</div>
+          </div>
+        </div>
+      )}
+
       {/* side panel (bottom sheet on phones) */}
-      {panel && (
+      {panel && panel.kind !== "board" && (
         <div className="fixed inset-0 z-40" role="dialog" aria-modal="true">
           <button type="button" className="kiosk-fade absolute inset-0 bg-black/40 backdrop-blur-sm" aria-label="Close" onClick={() => setPanel(null)} />
           {/* while scoring on a tablet, the leaderboard floats beside the number pad and updates as each score goes in */}
@@ -517,12 +535,6 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
                 }}
                 onSkip={(reason) => { skipScore(scorePerson, partIdx, reason); advance(scorePerson, true, `${scorePerson.first_name}: ${SKIP_LABEL[reason]}`); }}
                 onClear={(close) => { clearScore(scorePerson, partIdx); if (close) setPanel(null); }} />
-            )}
-            {panel.kind === "board" && (
-              <div className="p-5 space-y-4">
-                <PanelHead title="Leaderboard" sub={scoringPart ? sectionLabel(scoringPart) : undefined} onClose={() => setPanel(null)} />
-                {boardEl(true)}
-              </div>
             )}
             {panel.kind === "pr" && <PrCard key={panel.person?.person_id ?? "find"} person={panel.person} known={panel.person ? prs[panel.person.person_id] : undefined} lift={lift} todayLift={todayLift} pcts={pcts}
               onPick={(p) => setPanel({ kind: "pr", person: p })} onClose={() => setPanel(null)} />}
@@ -846,55 +858,65 @@ function ScorePad({ person, section, existing, skip, names, next, onClose, onSav
 
 /* ---------- Side leaderboard: the part being scored, updating as scores go in ---------- */
 
-function Board({ part, entries, skipped, names, inPanel, current, scope, onScope, classLabel, onPick }: {
-  part: Section; entries: BoardEntry[]; skipped: { r: RosterRow; sk: SkipReason }[]; names: LevelNames; inPanel: boolean; current: string | null;
-  scope: "class" | "day"; onScope: (s: "class" | "day") => void; classLabel: string; onPick: (pid: string) => void;
+function Board({ part, entries, skipped, names, wide, current, scope, onScope, classLabel, onPick, onExpand }: {
+  part: Section; entries: BoardEntry[]; skipped: { r: RosterRow; sk: SkipReason }[]; names: LevelNames; wide: boolean; current: string | null;
+  scope: "class" | "day"; onScope: (s: "class" | "day") => void; classLabel: string; onPick: (pid: string) => void; onExpand: () => void;
 }) {
   const levels = part.score !== "load";
   const opts = levelOptions(names);
-  const groups = levels ? opts.map((o) => ({ key: o.key, label: o.label, list: entries.filter((e) => e.division === o.key) })).filter((g) => g.list.length)
+  // full screen shows every level as its own column (even an empty one); the side strip only lists levels with scores
+  const groups = levels ? opts.map((o) => ({ key: o.key, label: o.label, list: entries.filter((e) => e.division === o.key) })).filter((g) => wide || g.list.length)
     : [{ key: "all", label: "", list: entries }];
   const short = (name: string, first: string) => { const last = name.replace(/\([^)]*\)/g, " ").trim().split(/\s+/).slice(1).pop(); return last ? `${first} ${last[0].toUpperCase()}.` : first; };
   return (
-    <div data-testid="kiosk-board" data-scope={scope}>
-      {!inPanel && (
-        <div className="flex items-baseline gap-2">
+    <div data-testid="kiosk-board" data-scope={scope} data-wide={wide ? "1" : undefined}>
+      {!wide && (
+        <div className="flex items-center gap-2">
           <h2 className="text-xs uppercase tracking-[0.18em] text-muted">Leaderboard</h2>
           <span className="ml-auto text-xs text-muted truncate">{sectionLabel(part)}</span>
+          <button type="button" onClick={onExpand} className="-mr-1 h-8 w-8 shrink-0 grid place-items-center rounded-full text-muted hover:bg-subtle" aria-label="Full-screen leaderboard" title="Full screen" data-testid="board-expand"><Maximize2 size={15} /></button>
         </div>
       )}
       {/* this class only, or everyone who did the workout today */}
-      <div className={cn("grid grid-cols-2 rounded-full bg-subtle p-0.5", !inPanel && "mt-2")} role="radiogroup" aria-label="Whose scores">
+      <div className={cn("grid grid-cols-2 rounded-full bg-subtle p-0.5", wide ? "max-w-sm" : "mt-2")} role="radiogroup" aria-label="Whose scores">
         {([["class", classLabel ? `${classLabel} class` : "This class"], ["day", "All day"]] as const).map(([k, l]) => (
           <button key={k} type="button" role="radio" aria-checked={scope === k} onClick={() => onScope(k)} data-board-scope={k}
-            className={cn("h-9 rounded-full px-2 text-xs font-semibold truncate transition", scope === k ? "bg-surface text-ink shadow-sm" : "text-muted")}>{l}</button>
+            className={cn("rounded-full px-2 font-semibold truncate transition", wide ? "h-11 text-sm" : "h-9 text-xs", scope === k ? "bg-surface text-ink shadow-sm" : "text-muted")}>{l}</button>
         ))}
       </div>
-      {entries.length === 0 && <p className="mt-3 text-sm text-muted">{scope === "day" ? "No scores yet today." : "Scores show up here as you enter them."}</p>}
-      {groups.map((g) => (
-        <div key={g.key} className="mt-3">
-          {levels && <p className="text-[11px] font-semibold uppercase tracking-wider text-muted mb-1">{g.label}</p>}
-          <ol className="space-y-0.5">
-            {g.list.map((e, i) => (
-              <li key={e.pid} className="kiosk-fade">
-                <button type="button" onClick={() => e.inClass && onPick(e.pid)} data-board-row={e.pid} data-in-class={e.inClass ? "1" : "0"} aria-current={current === e.pid ? "true" : undefined}
-                  className={cn("w-full flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-left", current === e.pid ? "bg-brand-soft" : e.inClass ? "hover:bg-subtle" : "cursor-default")}>
-                  <span className={cn("h-6 w-6 shrink-0 grid place-items-center rounded-full text-xs font-bold tabular-nums", i === 0 ? "bg-brand text-brand-fg" : "bg-subtle text-muted")}>{i + 1}</span>
-                  <BigAvatar name={e.name} src={e.photo} size={28} />
-                  <span className="flex-1 min-w-0 truncate text-sm">
-                    <span className={e.inClass ? "font-medium" : "text-muted"}>{short(e.name, e.first)}</span>
-                    {scope === "day" && !e.inClass && e.at && <span className="ml-1.5 text-[11px] text-muted tabular-nums">{e.at}</span>}
-                  </span>
-                  {e.is_pr && <Trophy size={13} className="shrink-0 text-amber-600" aria-label="PR" />}
-                  <span className="shrink-0 text-sm font-semibold tabular-nums" data-board-score>{e.display.replace(/^Capped: /, "Cap ")}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </div>
-      ))}
+      {entries.length === 0 && !(wide && levels) && <p className="mt-3 text-sm text-muted">{scope === "day" ? "No scores yet today." : "Scores show up here as you enter them."}</p>}
+      <div className={cn(wide && (levels ? "mt-5 grid gap-x-6 gap-y-5 md:grid-cols-3" : "mt-5 md:columns-2 lg:columns-3 gap-x-6"))}>
+        {groups.map((g) => (
+          <div key={g.key} className={cn(wide ? "min-w-0" : "mt-3", wide && levels && "rounded-3xl border border-line bg-surface p-3")} data-board-col={g.key}>
+            {levels && (
+              <p className={cn("font-semibold uppercase tracking-wider text-muted", wide ? "flex items-baseline px-2 pt-1 pb-2 text-xs" : "mb-1 text-[11px]")}>
+                {g.label}{wide && <span className="ml-auto tabular-nums normal-case tracking-normal font-medium">{g.list.length || ""}</span>}
+              </p>
+            )}
+            {wide && levels && !g.list.length && <p className="px-2 pb-2 text-sm text-muted">No scores yet.</p>}
+            <ol className={wide ? "space-y-1" : "space-y-px"}>
+              {g.list.map((e, i) => (
+                <li key={e.pid} className="kiosk-fade break-inside-avoid">
+                  <button type="button" onClick={() => e.inClass && onPick(e.pid)} data-board-row={e.pid} data-in-class={e.inClass ? "1" : "0"} aria-current={current === e.pid ? "true" : undefined}
+                    className={cn("w-full flex items-center rounded-xl text-left", wide ? "gap-3 px-2 py-1.5" : "gap-2 px-1.5 py-1",
+                      current === e.pid ? "bg-brand-soft" : e.inClass ? "hover:bg-subtle" : "cursor-default")}>
+                    <span className={cn("shrink-0 grid place-items-center rounded-full font-bold tabular-nums", wide ? "h-8 w-8 text-sm" : "h-5 w-5 text-[11px]", i === 0 ? "bg-brand text-brand-fg" : "bg-subtle text-muted")}>{i + 1}</span>
+                    <BigAvatar name={e.name} src={e.photo} size={wide ? 36 : 24} />
+                    <span className={cn("flex-1 min-w-0 truncate", wide ? "text-base" : "text-sm")}>
+                      <span className={e.inClass ? "font-medium" : "text-muted"}>{short(e.name, e.first)}</span>
+                      {scope === "day" && !e.inClass && e.at && <span className="ml-1.5 text-[11px] text-muted tabular-nums">{e.at}</span>}
+                    </span>
+                    {e.is_pr && <Trophy size={wide ? 16 : 13} className="shrink-0 text-amber-600" aria-label="PR" />}
+                    <span className={cn("shrink-0 font-semibold tabular-nums", wide ? "text-lg" : "text-sm")} data-board-score>{e.display.replace(/^Capped: /, "Cap ")}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </div>
       {skipped.length > 0 && (
-        <p className="mt-3 border-t border-line pt-2 text-xs text-muted" data-testid="board-skipped">
+        <p className={cn("border-t border-line pt-2 text-muted", wide ? "mt-5 text-sm" : "mt-3 text-xs")} data-testid="board-skipped">
           Do not score: {skipped.map(({ r, sk }) => `${short(r.name, r.first_name)}${sk === "left_early" ? " (left early)" : ""}`).join(", ")}
         </p>
       )}
