@@ -7,6 +7,8 @@ import { addDays } from "@/lib/time";
 import { levelNames, liftLabel, type Section } from "@/lib/workouts";
 import { guessPart } from "@/lib/workout-smart";
 import { gymAppMeta } from "@/lib/app-meta";
+import { cookies } from "next/headers";
+import { THEME_COOKIE, themeOf } from "@/lib/app-tabs";
 import { CoachKiosk, type KioskClass, type KioskScore, type KioskMode } from "./kiosk";
 import type { KioskPr } from "./actions";
 
@@ -87,7 +89,7 @@ export default async function ClassKioskPage({ searchParams }: { searchParams: P
   return (
     <>
       <ThemeStyle accent={ctx.settings.brand.accent_color} />
-      <CoachKiosk key={picked?.id ?? day}
+      <CoachKiosk key={picked?.id ?? day} theme={themeOf((await cookies()).get(THEME_COOKIE)?.value)}
         gymName={ctx.gymName} logo={ctx.settings.brand.logo_url ?? null} tz={tz} day={day} today={today}
         classes={classes} selected={picked?.id ?? null} rows={rows} workout={workout} scores={scores} prs={prs} todayLift={todayLift} pcts={pcts} initialMode={mode}
         names={levelNames(ctx.settings.rules)} canWaive={DESK.includes(ctx.role)} exitHref={ctx.role === "coach" ? "/coach" : "/admin/schedule"}
