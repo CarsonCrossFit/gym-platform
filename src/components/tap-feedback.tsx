@@ -1,6 +1,6 @@
 "use client";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 /** Code that changes the page itself (router.push) calls this so the loading bar shows straight away. */
 export function startNav() {
@@ -17,7 +17,11 @@ export function TapFeedback() {
   return <Suspense fallback={null}><Inner /></Suspense>;
 }
 
+// Screens that must never load ahead of a tap (they change something just by opening).
+const NO_WARM = /^\/(api|auth|switch|logout|sign-out|u|r)(\/|$)/;
+
 function Inner() {
+  const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
   const key = `${pathname}?${search.toString()}`;
@@ -89,15 +93,42 @@ function Inner() {
       const form = (e.target as HTMLElement | null)?.closest?.("form");
       form?.querySelectorAll<HTMLButtonElement>("button[data-sent-at]").forEach((b) => b.removeAttribute("data-sent-at"));
     };
+    // Load a menu screen as soon as the pointer rests on it (or a finger touches it), so the tap opens it at once.
+    const warmed = new Map<string, number>();
+    let hover: number | undefined;
+    const warm = (a: HTMLAnchorElement | null) => {
+      if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download") || a.dataset.noNav !== undefined) return;
+      if (!a.closest("nav, [data-prefetch]")) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin || NO_WARM.test(url.pathname)) return;
+      const href = url.pathname + url.search;
+      if (href === location.pathname + location.search || Date.now() - (warmed.get(href) ?? 0) < 20000) return;
+      warmed.set(href, Date.now());
+      router.prefetch(href);
+    };
+    const linkOf = (e: Event) => (e.target as HTMLElement | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+    const onOver = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      const a = linkOf(e);
+      window.clearTimeout(hover);
+      if (a) hover = window.setTimeout(() => warm(a), 60);
+    };
+    const onDown = (e: PointerEvent) => { if (e.pointerType !== "mouse") warm(linkOf(e)); };
+    const onFocus = (e: FocusEvent) => warm(linkOf(e));
+    document.addEventListener("pointerover", onOver, { passive: true });
+    document.addEventListener("pointerdown", onDown, { passive: true, capture: true });
+    document.addEventListener("focusin", onFocus);
     window.addEventListener("gymos:nav-start", onNav);
     document.addEventListener("click", onClick, true);
     document.addEventListener("input", onEdit, true);
     document.addEventListener("change", onEdit, true);
     return () => {
+      window.clearTimeout(hover);
+      document.removeEventListener("pointerover", onOver); document.removeEventListener("pointerdown", onDown, { capture: true }); document.removeEventListener("focusin", onFocus);
       window.removeEventListener("gymos:nav-start", onNav); document.removeEventListener("click", onClick, true);
       document.removeEventListener("input", onEdit, true); document.removeEventListener("change", onEdit, true);
     };
-  }, []);
+  }, [router]);
 
   if (from === null) return null;
   return (

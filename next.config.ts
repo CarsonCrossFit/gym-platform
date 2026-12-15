@@ -15,6 +15,9 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     serverActions: { bodySizeLimit: "25mb" },
+    // Going back to a screen you opened in the last 30 seconds shows it at once (saving anything clears this),
+    // and a screen loaded ahead of a tap (pointer resting on a menu item) is used for up to a minute.
+    staleTimes: { dynamic: 30, static: 60 },
   },
 };
 
