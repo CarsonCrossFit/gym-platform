@@ -23,6 +23,7 @@ export const generateMetadata = () => gymAppMeta("Class kiosk", "coach", STAFF);
  */
 export default async function ClassKioskPage({ searchParams }: { searchParams: Promise<{ s?: string; d?: string }> }) {
   const ctx = await requireContext(STAFF);
+  const readAt = new Date().toISOString(); // live leaderboard: scores saved after this count as new
   const sp = await searchParams;
   const tz = tzOf(ctx);
   const today = todayFor(ctx);
@@ -109,7 +110,7 @@ export default async function ClassKioskPage({ searchParams }: { searchParams: P
   return (
     <>
       <ThemeStyle accent={ctx.settings.brand.accent_color} />
-      <CoachKiosk key={picked?.id ?? day} theme={themeOf((await cookies()).get(THEME_COOKIE)?.value)} showNotes={(await cookies()).get("kiosk_notes")?.value === "1"} minDay={addDays(today, -DAYS_BACK)}
+      <CoachKiosk key={picked?.id ?? day} theme={themeOf((await cookies()).get(THEME_COOKIE)?.value)} showNotes={(await cookies()).get("kiosk_notes")?.value === "1"} minDay={addDays(today, -DAYS_BACK)} readAt={readAt}
         gymName={ctx.gymName} logo={ctx.settings.brand.logo_url ?? null} tz={tz} day={day} today={today}
         classes={classes} selected={picked?.id ?? null} rows={rows} workout={workout} scores={scores} skips={skips} dayScores={dayScores} prs={prs} todayLift={todayLift} pcts={pcts} initialMode={mode}
         names={levelNames(ctx.settings.rules)} canWaive={DESK.includes(ctx.role)} exitHref={ctx.role === "coach" ? "/coach" : "/admin/schedule"}

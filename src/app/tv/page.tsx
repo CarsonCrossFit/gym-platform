@@ -5,6 +5,7 @@ import { ThemeStyle } from "@/components/theme";
 import { WorkoutView } from "@/components/workouts/workout-view";
 import { Leaderboard } from "@/components/workouts/leaderboard";
 import { AutoRefresh } from "./auto-refresh";
+import { LiveScores, LiveDot } from "@/components/workouts/live-scores";
 import { TvControls, TvClock } from "./tv-controls";
 import { TvBoard, type TvCard } from "./tv-board";
 import { localDate, fmtYmd } from "@/lib/time";
@@ -25,6 +26,7 @@ const DARK = { "--bg": "#0b0b0c", "--surface": "#17171a", "--ink": "#f4f4f5", "-
  */
 export default async function TvPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const ctx = await requireContext(STAFF);
+  const readAt = new Date().toISOString();
   const sp = await searchParams;
   const tz = ctx.settings.contact.timezone || "America/Los_Angeles";
   const today = localDate(new Date(), tz);
@@ -54,7 +56,7 @@ export default async function TvPage({ searchParams }: { searchParams: Promise<R
   const keys = sections.map((s) => { seen[s.kind] = (seen[s.kind] ?? 0) + 1; return `${s.kind}#${seen[s.kind]}`; });
   const cards: TvCard[] = shown.map((i) => ({ key: keys[i], kind: "part", label: sectionLabel(sections[i]), node: <WorkoutView sections={sections} only={[i]} big bare names={levelNames(ctx.settings.rules)} /> }));
   if (w && boardOn && main) cards.push({ key: "lb", kind: "board", label: "Leaderboard", node: (
-    <div><h2 className="text-[1em] font-bold mb-[0.3em]">Leaderboard · {sectionLabel(main.s)}</h2><Leaderboard workoutId={w.id} section={main.i} big names={levelNames(ctx.settings.rules)} levels={main.s.score !== "load"} /></div>
+    <div><h2 className="text-[1em] font-bold mb-[0.3em] flex items-center gap-[0.5em]">Leaderboard · {sectionLabel(main.s)}<LiveDot className="ml-auto" /></h2><Leaderboard workoutId={w.id} section={main.i} big names={levelNames(ctx.settings.rules)} levels={main.s.score !== "load"} /></div>
   ) });
   if (annOn && anns.length) cards.push({ key: "ann", kind: "ann", label: "Announcements", node: (
     <div data-testid="tv-announcements">
@@ -81,6 +83,7 @@ export default async function TvPage({ searchParams }: { searchParams: Promise<R
     <div className="h-dvh overflow-hidden bg-bg text-ink flex flex-col p-[1.6vmin] gap-[1.6vmin]" style={{ ...(dark ? DARK : {}), fontSize: `${zoom}%` }} data-dark={dark ? "1" : "0"}>
       <ThemeStyle accent={ctx.settings.brand.accent_color} />
       <AutoRefresh seconds={30} />
+      {w && boardOn && main && <LiveScores workoutIds={[w.id]} every={3000} since={readAt} />}
       <Suspense>
         <TvControls programs={programs.map((p) => ({ key: p.key, name: p.name }))} program={program?.key ?? ""} day={day} today={today}
           parts={sections.map((s, i) => ({ i, key: keys[i], label: sectionLabel(s), shown: shown.includes(i) }))}

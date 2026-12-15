@@ -8,6 +8,7 @@ import { myFamily } from "@/lib/member";
 import { Badge, Card } from "@/components/ui";
 import { WorkoutView } from "@/components/workouts/workout-view";
 import { Leaderboard } from "@/components/workouts/leaderboard";
+import { LiveScores, LiveDot } from "@/components/workouts/live-scores";
 import { localDate, addDays, fmtYmd, weekStart, DAY_SHORT } from "@/lib/time";
 import { workoutPrograms, levelNames, type Section } from "@/lib/workouts";
 import { cn } from "@/lib/utils";
@@ -19,6 +20,7 @@ export const metadata = { title: "Workout" };
 
 export default async function WorkoutPage({ searchParams }: { searchParams: Promise<{ day?: string; program?: string; who?: string }> }) {
   const ctx = await requireContext();
+  const readAt = new Date().toISOString();
   const sp = await searchParams;
   const supabase = await supabaseServer();
   const names = levelNames(ctx.settings.rules);
@@ -127,12 +129,13 @@ export default async function WorkoutPage({ searchParams }: { searchParams: Prom
               <div className="mt-3 pt-3 border-t border-line space-y-3">
                 <ScoreLogger key={`${w.id}:${i}:${who.id}`} workoutId={w.id} section={i} score={s.score} personId={who.id} mine={mine.get(i) ?? null} canLog={day <= today} who={who.isMe ? null : who.first_name} names={names} />
                 <details className="group" open={!!mine.get(i)}>
-                  <summary className="text-sm font-semibold cursor-pointer select-none">Leaderboard</summary>
-                  <div><Leaderboard workoutId={w.id} section={i} social names={names} levels={s.score !== "load"} /></div>
+                  <summary className="text-sm font-semibold cursor-pointer select-none">Leaderboard <LiveDot className="ml-1" /></summary>
+                  <div data-live-board><Leaderboard workoutId={w.id} section={i} social names={names} levels={s.score !== "load"} /></div>
                 </details>
               </div>
             )}
           </WorkoutView>
+          {who && <LiveScores workoutIds={[w.id]} every={5000} watch="[data-live-board]" since={readAt} />}
         </>
       )}
       <Link href="/app/lifts" className="block">

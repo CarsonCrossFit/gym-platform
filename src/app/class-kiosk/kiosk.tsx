@@ -11,6 +11,7 @@ import { checkIn, undoCheckIn, searchPeople, bookClass, type BookResult } from "
 import { kioskPrs, kioskScore, kioskSkip, kioskClear, type KioskPr, type SkipReason } from "./actions";
 import { sectionLabel, formatLine, levelOptions, cappedParts, liftLabel, parseScore, LIFTS, type LevelNames, type Section, type ScoreType } from "@/lib/workouts";
 import { fmtYmd, addDays } from "@/lib/time";
+import { useLiveScores, LiveDot } from "@/components/workouts/live-scores";
 import { cn } from "@/lib/utils";
 import type { RosterRow } from "@/lib/roster";
 import { Check, ChevronLeft, ChevronRight, LogOut, RefreshCw, Trophy, UserPlus, UserCheck, Gauge, Loader2, CheckCheck, Search, X, Delete, Sparkles, ArrowRight, ListOrdered, Eye, EyeOff, Maximize2, CalendarDays } from "lucide-react";
@@ -25,7 +26,7 @@ export type KioskSkip = { person_id: string; section: number; reason: SkipReason
 export type KioskDayScore = { person_id: string; section: number; value: number; display: string; division: string; is_pr: boolean; name: string; first_name: string; photo: string | null; at: string | null };
 type BoardEntry = { pid: string; name: string; first: string; photo: string | null; value: number; display: string; division: string; is_pr: boolean; at: string | null; inClass: boolean };
 /** What the coach just entered, shown at once while it saves (seq tells a late answer from an old save apart). */
-type Local = { score: KioskScore | null; skip: SkipReason | null; seq: number; saving?: boolean };
+type Local = { score: KioskScore | null; skip: SkipReason | null; seq: number; saving?: boolean; seen?: number };
 type Saved = { error?: string; ok?: boolean; id?: string; pr?: boolean };
 /** Flags anyone in the room may see; the rest (at risk, payment, pain, waiver...) only show with the coach's notes on. */
 const PUBLIC_FLAG = /^(First class|New member|Birthday)/;
@@ -59,11 +60,11 @@ function maxOf(prs: KioskPr[] | undefined | null, lift: string | null): { w: num
  * Check in (tap = in, tap twice = undo), Scores (tap = number pad, Save & next walks the class),
  * PRs (every tile shows that athlete's max and working weight for today's lift; tap = their PR card).
  */
-export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, classes, selected, rows, workout, scores, skips, dayScores = [], showNotes = false, minDay, prs, todayLift, pcts, initialMode, names, exitHref }: {
+export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, classes, selected, rows, workout, scores, skips, dayScores = [], showNotes = false, minDay, readAt, prs, todayLift, pcts, initialMode, names, exitHref }: {
   theme?: ThemePref; gymName: string; logo: string | null; tz: string; day: string; today: string;
   classes: KioskClass[]; selected: string | null; rows: RosterRow[];
   workout: { id: string; title: string | null; sections: Section[] } | null;
-  scores: KioskScore[]; skips: KioskSkip[]; dayScores?: KioskDayScore[]; showNotes?: boolean; minDay: string; prs: Record<string, KioskPr[]>; todayLift: string | null; pcts: number[]; initialMode: KioskMode;
+  scores: KioskScore[]; skips: KioskSkip[]; dayScores?: KioskDayScore[]; showNotes?: boolean; minDay: string; readAt?: string; prs: Record<string, KioskPr[]>; todayLift: string | null; pcts: number[]; initialMode: KioskMode;
   names: LevelNames; canWaive: boolean; exitHref: string;
 }) {
   const router = useRouter();
@@ -142,6 +143,37 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
     const l = local[keyOf(pid, section)];
     return l ? l.skip : skips.find((s) => s.person_id === pid && s.section === section)?.reason ?? null;
   };
+  // fresh scores from the server (live updates): drop what this tablet entered once the server agrees, or after it has
+  // had a second look (so a member fixing their own score on their phone shows here too); saves still in flight stay
+  const [seenData, setSeenData] = useState({ scores, skips });
+  if (seenData.scores !== scores || seenData.skips !== skips) {
+    setSeenData({ scores, skips });
+    setLocal((m) => {
+      let changed = false;
+      const n: Record<string, Local> = {};
+      for (const [k, l] of Object.entries(m)) {
+        if (l.saving) { n[k] = l; continue; }
+        const [pid, sec] = [k.slice(0, k.lastIndexOf(":")), Number(k.slice(k.lastIndexOf(":") + 1))];
+        const srv = scores.find((x) => x.person_id === pid && x.section === sec) ?? null;
+        const srvSkip = skips.find((x) => x.person_id === pid && x.section === sec)?.reason ?? null;
+        const agrees = (l.score ? srv?.display === l.score.display && srv?.division === l.score.division : !srv) && (l.skip ?? null) === (srv ? null : srvSkip);
+        changed = true;
+        if (agrees || (l.seen ?? 0) >= 1) continue;
+        n[k] = { ...l, seen: (l.seen ?? 0) + 1 };
+      }
+      return changed ? n : m;
+    });
+  }
+  // live leaderboard: a score saved anywhere (members' phones, another coach) shows here within a few seconds.
+  // Not under the walk-in or PR panels, and not while this tablet is still saving one.
+  const savingNow = useRef(false);
+  useEffect(() => { savingNow.current = Object.values(local).some((l) => l.saving); }, [local]);
+  const panelKind = useRef<string | null>(null);
+  useEffect(() => { panelKind.current = panel?.kind ?? null; }, [panel]);
+  useLiveScores(workout ? [workout.id] : [], 3000, () => {
+    if (savingNow.current || panelKind.current === "add" || panelKind.current === "pr") return false;
+    router.refresh();
+  }, { since: readAt });
   const doneFor = (pid: string) => partIdx != null && (!!scoreOf(pid, partIdx) || !!skipOf(pid, partIdx));
   // scoring walks people who are here first, then anyone else booked
   const order = [...here, ...notYet];
@@ -284,7 +316,9 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
               <span className="text-sm font-medium whitespace-nowrap min-w-12 text-center" data-testid="kiosk-day">{shownDay === today ? "Today" : fmtYmd(shownDay)}</span>
               <input type="date" value={shownDay} min={minDay} max={today} aria-label="Pick a date" data-testid="kiosk-date"
                 onChange={(e) => { const v = e.target.value; if (/^\d{4}-\d{2}-\d{2}$/.test(v) && v !== day) go({ d: v }); }}
-                className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+                onClick={(e) => openPicker(e.currentTarget)}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPicker(e.currentTarget); } }}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer" />
             </label>
             <button type="button" onClick={() => go({ d: addDays(shownDay, 1) })} disabled={shownDay >= today} className="h-11 w-11 grid place-items-center rounded-full hover:bg-subtle active:bg-line disabled:opacity-30" aria-label="Next day" data-testid="kiosk-day-next"><ChevronRight size={20} /></button>
             <span className="ml-3 hidden md:inline text-3xl font-semibold tabular-nums tracking-tight">{clock}</span>
@@ -522,7 +556,7 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
                 <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight truncate">{sectionLabel(scoringPart)}{formatLine(scoringPart) ? <span className="text-muted"> · {formatLine(scoringPart)}</span> : null}</h2>
-                <p className="text-muted truncate">{scope === "day" ? `Everyone in ${current.programName} today` : `${current.name} ${fmt(current.starts_at)}`}</p>
+                <p className="text-muted truncate flex items-center gap-2"><span className="truncate">{scope === "day" ? `Everyone in ${current.programName} today` : `${current.name} ${fmt(current.starts_at)}`}</span><LiveDot className="text-sm shrink-0" /></p>
               </div>
               <button type="button" onClick={() => setPanel(null)} className="h-12 w-12 grid place-items-center rounded-full bg-subtle hover:bg-line" aria-label="Close leaderboard" data-testid="bigboard-close"><X size={22} /></button>
             </div>
@@ -889,6 +923,7 @@ function Board({ part, entries, skipped, names, wide, current, scope, onScope, c
       {!wide && (
         <div className="flex items-center gap-2">
           <h2 className="text-xs uppercase tracking-[0.18em] text-muted">Leaderboard</h2>
+          <LiveDot className="text-xs normal-case tracking-normal" />
           <span className="ml-auto text-xs text-muted truncate">{sectionLabel(part)}</span>
           <button type="button" onClick={onExpand} className="-mr-1 h-8 w-8 shrink-0 grid place-items-center rounded-full text-muted hover:bg-subtle" aria-label="Full-screen leaderboard" title="Full screen" data-testid="board-expand"><Maximize2 size={15} /></button>
         </div>
@@ -1037,6 +1072,14 @@ function PrCard({ person, known, lift, todayLift, pcts, onPick, onClose }: {
       )}
     </div>
   );
+}
+
+
+/* A tap on the date opens the calendar. Desktop and tablet Chrome only open it from the
+   small calendar icon, so ask the browser for the picker directly; phones that open it
+   on tap anyway just ignore the second request. */
+function openPicker(el: HTMLInputElement) {
+  try { el.showPicker?.(); } catch { el.focus(); }
 }
 
 const KIOSK_CSS = `

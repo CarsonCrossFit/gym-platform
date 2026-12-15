@@ -10,6 +10,7 @@ import { WorkoutView } from "./workout-view";
 import { WorkoutEditor, type EditorHistory } from "./workout-editor";
 import { movesIn, modalities } from "@/lib/workout-smart";
 import { Leaderboard } from "./leaderboard";
+import { LiveScores, LiveDot } from "./live-scores";
 import { ImportCard, PublishWeekButton } from "./import-card";
 import { ChevronLeft, ChevronRight, Plus, Tv, Megaphone, Trophy } from "lucide-react";
 import type { Template } from "@/lib/workout-actions";
@@ -76,6 +77,7 @@ export async function WorkoutWeek({ ctx, base, sp }: { ctx: GymContext; base: st
 
 /** One day's workout: editor + preview for staff. */
 export async function WorkoutDay({ ctx, base, day, sp }: { ctx: GymContext; base: string; day: string; sp: { program?: string; edit?: string } }) {
+  const readAt = new Date().toISOString();
   const supabase = await supabaseServer();
   const tz = ctx.settings.contact.timezone || "America/Los_Angeles";
   const programs = workoutPrograms(ctx.settings.programs);
@@ -125,10 +127,11 @@ export async function WorkoutDay({ ctx, base, day, sp }: { ctx: GymContext; base
         <div className="space-y-4">
           {scored.map(({ s, i }) => (
             <Card key={i} className="p-4">
-              <h2 className="font-semibold mb-2">Scores: {sectionLabel(s)}</h2>
-              <Leaderboard workoutId={w.id} section={i} social names={levelNames(ctx.settings.rules)} levels={s.score !== "load"} />
+              <h2 className="font-semibold mb-2 flex items-center gap-2">Scores: {sectionLabel(s)}<LiveDot className="ml-auto text-xs" /></h2>
+              <div data-live-board><Leaderboard workoutId={w.id} section={i} social names={levelNames(ctx.settings.rules)} levels={s.score !== "load"} /></div>
             </Card>
           ))}
+          {scored.length > 0 && <LiveScores workoutIds={[w.id]} every={4000} watch="[data-live-board]" since={readAt} />}
         </div>
       </div>
     </>
