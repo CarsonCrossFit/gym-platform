@@ -917,7 +917,7 @@ function Board({ part, entries, skipped, names, wide, current, scope, onScope, c
       </div>
       {skipped.length > 0 && (
         <p className={cn("border-t border-line pt-2 text-muted", wide ? "mt-5 text-sm" : "mt-3 text-xs")} data-testid="board-skipped">
-          Do not score: {skipped.map(({ r, sk }) => `${short(r.name, r.first_name)}${sk === "left_early" ? " (left early)" : ""}`).join(", ")}
+          Did not score: {skipped.map(({ r }) => short(r.name, r.first_name)).join(", ")}
         </p>
       )}
     </div>
