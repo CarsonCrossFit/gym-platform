@@ -9,7 +9,7 @@ import { guessPart } from "@/lib/workout-smart";
 import { gymAppMeta } from "@/lib/app-meta";
 import { cookies } from "next/headers";
 import { THEME_COOKIE, themeOf } from "@/lib/app-tabs";
-import { CoachKiosk, type KioskClass, type KioskScore, type KioskSkip, type KioskMode } from "./kiosk";
+import { CoachKiosk, type KioskClass, type KioskScore, type KioskSkip, type KioskMode, type KioskDayScore } from "./kiosk";
 import type { KioskPr } from "./actions";
 
 export const generateMetadata = () => gymAppMeta("Class kiosk", "coach", STAFF);
@@ -42,8 +42,9 @@ export default async function ClassKioskPage({ searchParams }: { searchParams: P
 
   let rows: RosterRow[] = [];
   let workout: { id: string; title: string | null; sections: Section[] } | null = null;
-  let scores: KioskScore[] = [];
+  const scores: KioskScore[] = [];
   let skips: KioskSkip[] = [];
+  const dayScores: KioskDayScore[] = [];
   const prs: Record<string, KioskPr[]> = {};
   let todayLift: string | null = null;
   let pcts: number[] = [];
@@ -55,15 +56,28 @@ export default async function ClassKioskPage({ searchParams }: { searchParams: P
     ]);
     rows = roster?.rows ?? [];
     const ids = rows.map((r) => r.person_id);
-    const [{ data: sc }, { data: sk }, { data: logs }] = await Promise.all([
-      w && ids.length ? supabase.from("workout_scores").select("id, person_id, section, value, display, division, note, is_pr, prev_display").eq("workout_id", w.id).in("person_id", ids) : Promise.resolve({ data: [] }),
+    // the same program's other classes today, for the All day leaderboard
+    const sameDay = sessions.filter((s) => s.program_key === picked.program_key && s.local_date === picked.local_date && s.id !== picked.id);
+    const [{ data: sc }, { data: sk }, { data: logs }, { data: bk }] = await Promise.all([
+      w ? supabase.from("workout_scores").select("id, person_id, section, value, display, division, note, is_pr, prev_display, people!workout_scores_person_id_fkey(first_name, last_name, preferred_name, photo_url)").eq("workout_id", w.id).limit(2000) : Promise.resolve({ data: [] }),
       w && ids.length ? supabase.from("workout_score_skips").select("person_id, section, reason").eq("workout_id", w.id).in("person_id", ids) : Promise.resolve({ data: [] }),
       ids.length ? supabase.from("lift_logs").select("person_id, lift, reps, weight_lb, on_date").eq("gym_id", ctx.gymId).in("person_id", ids).limit(5000) : Promise.resolve({ data: [] }),
+      w && sameDay.length ? supabase.from("bookings").select("person_id, session_id").in("session_id", sameDay.map((s) => s.id)).in("status", ["attended", "booked"]) : Promise.resolve({ data: [] }),
     ]);
     if (w) {
       const sections = (w.sections ?? []) as Section[];
       workout = { id: w.id, title: w.title, sections };
-      scores = ((sc ?? []) as KioskScore[]).map((x) => ({ ...x, value: Number(x.value) }));
+      type Row = KioskScore & { people: { first_name: string; last_name: string; preferred_name: string | null; photo_url: string | null } | null };
+      const inClass = new Set(ids);
+      const startOf = new Map(sameDay.map((s) => [s.id, s.starts_at]));
+      const at = new Map(((bk ?? []) as { person_id: string; session_id: string }[]).map((b) => [b.person_id, startOf.get(b.session_id) ?? null]));
+      for (const x of (sc ?? []) as unknown as Row[]) {
+        const { people: who, ...score } = x;
+        if (inClass.has(x.person_id)) { scores.push({ ...score, value: Number(x.value) }); continue; }
+        const first = who?.preferred_name?.trim() || who?.first_name || "Member";
+        dayScores.push({ person_id: x.person_id, section: x.section, value: Number(x.value), display: x.display, division: x.division, is_pr: x.is_pr,
+          name: `${first} ${who?.last_name ?? ""}`.trim(), first_name: first, photo: who?.photo_url ?? null, at: at.get(x.person_id) ?? null });
+      }
       skips = (sk ?? []) as KioskSkip[];
       // today's lift: a part tagged with a lift, else a strength part whose text names one ("Back squat 5x5 @ 75%")
       const strength = sections.find((x) => x.lift) ?? sections.find((x) => x.kind === "strength" && guessPart(`${x.title}\n${x.body}`, "strength").lift);
@@ -92,9 +106,9 @@ export default async function ClassKioskPage({ searchParams }: { searchParams: P
   return (
     <>
       <ThemeStyle accent={ctx.settings.brand.accent_color} />
-      <CoachKiosk key={picked?.id ?? day} theme={themeOf((await cookies()).get(THEME_COOKIE)?.value)}
+      <CoachKiosk key={picked?.id ?? day} theme={themeOf((await cookies()).get(THEME_COOKIE)?.value)} showNotes={(await cookies()).get("kiosk_notes")?.value === "1"}
         gymName={ctx.gymName} logo={ctx.settings.brand.logo_url ?? null} tz={tz} day={day} today={today}
-        classes={classes} selected={picked?.id ?? null} rows={rows} workout={workout} scores={scores} skips={skips} prs={prs} todayLift={todayLift} pcts={pcts} initialMode={mode}
+        classes={classes} selected={picked?.id ?? null} rows={rows} workout={workout} scores={scores} skips={skips} dayScores={dayScores} prs={prs} todayLift={todayLift} pcts={pcts} initialMode={mode}
         names={levelNames(ctx.settings.rules)} canWaive={DESK.includes(ctx.role)} exitHref={ctx.role === "coach" ? "/coach" : "/admin/schedule"}
       />
     </>

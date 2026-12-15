@@ -13,7 +13,7 @@ import { sectionLabel, formatLine, levelOptions, cappedParts, liftLabel, parseSc
 import { fmtYmd, addDays } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import type { RosterRow } from "@/lib/roster";
-import { Check, ChevronLeft, ChevronRight, LogOut, RefreshCw, Trophy, UserPlus, UserCheck, Gauge, Loader2, CheckCheck, Search, X, Delete, Sparkles, ArrowRight, ListOrdered } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, LogOut, RefreshCw, Trophy, UserPlus, UserCheck, Gauge, Loader2, CheckCheck, Search, X, Delete, Sparkles, ArrowRight, ListOrdered, Eye, EyeOff } from "lucide-react";
 
 export type KioskClass = {
   id: string; name: string; starts_at: string; ends_at: string; program: string; programName: string;
@@ -21,9 +21,15 @@ export type KioskClass = {
 };
 export type KioskScore = { id: string; person_id: string; section: number; value: number; display: string; division: string; note: string | null; is_pr: boolean; prev_display: string | null };
 export type KioskSkip = { person_id: string; section: number; reason: SkipReason };
+/** A score from someone in another class of the same program that day (All day leaderboard). */
+export type KioskDayScore = { person_id: string; section: number; value: number; display: string; division: string; is_pr: boolean; name: string; first_name: string; photo: string | null; at: string | null };
+type BoardEntry = { pid: string; name: string; first: string; photo: string | null; value: number; display: string; division: string; is_pr: boolean; at: string | null; inClass: boolean };
 /** What the coach just entered, shown at once while it saves (seq tells a late answer from an old save apart). */
 type Local = { score: KioskScore | null; skip: SkipReason | null; seq: number; saving?: boolean };
 type Saved = { error?: string; ok?: boolean; id?: string; pr?: boolean };
+/** Flags anyone in the room may see; the rest (at risk, payment, pain, waiver...) only show with the coach's notes on. */
+const PUBLIC_FLAG = /^(First class|New member|Birthday)/;
+const NOTES_COOKIE = "kiosk_notes";
 const SKIP_LABEL: Record<SkipReason, string> = { no_score: "No score", left_early: "Left early" };
 const DIV_RANK: Record<string, number> = { rx: 0, scaled: 1, foundations: 2 };
 export type KioskMode = "in" | "score" | "pr";
@@ -52,11 +58,11 @@ function maxOf(prs: KioskPr[] | undefined | null, lift: string | null): { w: num
  * Check in (tap = in, tap twice = undo), Scores (tap = number pad, Save & next walks the class),
  * PRs (every tile shows that athlete's max and working weight for today's lift; tap = their PR card).
  */
-export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, classes, selected, rows, workout, scores, skips, prs, todayLift, pcts, initialMode, names, exitHref }: {
+export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, classes, selected, rows, workout, scores, skips, dayScores = [], showNotes = false, prs, todayLift, pcts, initialMode, names, exitHref }: {
   theme?: ThemePref; gymName: string; logo: string | null; tz: string; day: string; today: string;
   classes: KioskClass[]; selected: string | null; rows: RosterRow[];
   workout: { id: string; title: string | null; sections: Section[] } | null;
-  scores: KioskScore[]; skips: KioskSkip[]; prs: Record<string, KioskPr[]>; todayLift: string | null; pcts: number[]; initialMode: KioskMode;
+  scores: KioskScore[]; skips: KioskSkip[]; dayScores?: KioskDayScore[]; showNotes?: boolean; prs: Record<string, KioskPr[]>; todayLift: string | null; pcts: number[]; initialMode: KioskMode;
   names: LevelNames; canWaive: boolean; exitHref: string;
 }) {
   const router = useRouter();
@@ -71,6 +77,14 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
   const [msg, setMsg] = useState<Msg | null>(null);
   const [toast, setToast] = useState<{ text: string; pr?: boolean } | null>(null);
   const [allBusy, setAllBusy] = useState(false);
+  const [scope, setScope] = useState<"class" | "day">("class");
+  // private member notes (at risk, payment, pain...) are hidden unless the coach turns them on; this tablet remembers
+  const [notes, setNotes] = useState(showNotes);
+  const toggleNotes = () => {
+    const on = !notes;
+    setNotes(on);
+    document.cookie = `${NOTES_COOKIE}=${on ? "1" : "0"}; path=/class-kiosk; max-age=31536000; samesite=lax`;
+  };
   const [, start] = useTransition();
   const panelOpen = useRef(false);
   useEffect(() => { panelOpen.current = !!panel; }, [panel]);
@@ -225,11 +239,18 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
   const scorePerson = panel?.kind === "score" ? active.find((x) => x.person_id === panel.pid) ?? null : null;
   // the side leaderboard for the part being scored: level first, then best score
   const showBoard = mode === "score" && !!workout && partIdx != null && active.length > 0;
-  const board = partIdx == null ? [] : order.flatMap((r) => { const sc = scoreOf(r.person_id, partIdx); return sc ? [{ r, sc }] : []; })
-    .sort((x, y) => (DIV_RANK[x.sc.division] ?? 3) - (DIV_RANK[y.sc.division] ?? 3) || (scoringPart?.score === "time" ? x.sc.value - y.sc.value : y.sc.value - x.sc.value));
+  const mineOnBoard: BoardEntry[] = partIdx == null ? [] : order.flatMap((r) => {
+    const sc = scoreOf(r.person_id, partIdx);
+    return sc ? [{ pid: r.person_id, name: r.name, first: r.first_name, photo: r.photo, value: sc.value, display: sc.display, division: sc.division, is_pr: sc.is_pr, at: null, inClass: true }] : [];
+  });
+  const othersOnBoard: BoardEntry[] = scope === "day" && partIdx != null ? dayScores.filter((d) => d.section === partIdx)
+    .map((d) => ({ pid: d.person_id, name: d.name, first: d.first_name, photo: d.photo, value: d.value, display: d.display, division: d.division, is_pr: d.is_pr, at: d.at ? fmt(d.at) : null, inClass: false })) : [];
+  const board = [...mineOnBoard, ...othersOnBoard]
+    .sort((x, y) => (DIV_RANK[x.division] ?? 3) - (DIV_RANK[y.division] ?? 3) || (scoringPart?.score === "time" ? x.value - y.value : y.value - x.value));
   const boardSkipped = partIdx == null ? [] : order.flatMap((r) => { const sk = skipOf(r.person_id, partIdx); return sk ? [{ r, sk }] : []; });
   const boardEl = (inPanel: boolean) => scoringPart && (
     <Board part={scoringPart} entries={board} skipped={boardSkipped} names={names} inPanel={inPanel} current={scorePerson?.person_id ?? null}
+      scope={scope} onScope={setScope} classLabel={current ? fmt(current.starts_at) : ""}
       onPick={(pid) => setPanel({ kind: "score", pid })} />
   );
 
@@ -250,7 +271,11 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
             <span className="text-sm font-medium whitespace-nowrap min-w-14 text-center" data-testid="kiosk-day">{day === today ? "Today" : fmtYmd(day)}</span>
             {day < today && <button type="button" onClick={() => go({ d: addDays(day, 1) })} className="h-11 w-11 grid place-items-center rounded-full hover:bg-subtle" aria-label="Next day"><ChevronRight size={20} /></button>}
             <span className="ml-3 hidden md:inline text-3xl font-semibold tabular-nums tracking-tight">{clock}</span>
-            <button type="button" onClick={() => router.refresh()} className="ml-2 h-11 w-11 grid place-items-center rounded-full text-muted hover:bg-subtle" aria-label="Refresh" title="Refresh"><RefreshCw size={18} /></button>
+            <button type="button" onClick={toggleNotes} aria-pressed={notes} data-testid="kiosk-notes" title={notes ? "Hide private notes (at risk, payment, pain)" : "Show private notes (at risk, payment, pain)"}
+              className={cn("ml-2 h-11 rounded-full px-3 inline-flex items-center gap-1.5 text-sm font-medium transition", notes ? "bg-brand-soft text-brand-strong" : "text-muted hover:bg-subtle")}>
+              {notes ? <Eye size={18} /> : <EyeOff size={18} />}<span className="hidden sm:inline">{notes ? "Notes on" : "Notes off"}</span>
+            </button>
+            <button type="button" onClick={() => router.refresh()} className="h-11 w-11 grid place-items-center rounded-full text-muted hover:bg-subtle" aria-label="Refresh" title="Refresh"><RefreshCw size={18} /></button>
             <Link href={exitHref} className="h-11 w-11 grid place-items-center rounded-full text-muted hover:bg-subtle" aria-label="Exit kiosk" title="Exit kiosk"><LogOut size={18} /></Link>
           </div>
         </div>
@@ -264,7 +289,7 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
             const live = nowMs > 0 && st <= nowMs && nowMs <= en;
             return (
               <button key={c.id} type="button" onClick={() => go({ s: c.id })} data-kiosk-class={c.id} aria-current={on ? "true" : undefined}
-                className={cn("relative shrink-0 rounded-2xl px-4 py-2 text-left min-w-[124px] border transition",
+                className={cn("relative shrink-0 rounded-2xl px-3.5 py-1.5 text-left min-w-[116px] border transition",
                   on ? "border-transparent bg-brand text-brand-fg" : "border-line bg-surface hover:bg-subtle", !on && past && "opacity-50")}>
                 <span className="flex items-center gap-1.5 text-base font-semibold leading-tight">
                   {live && <span className={cn("kiosk-live h-2 w-2 rounded-full", on ? "bg-brand-fg" : "bg-brand")} aria-label="Live" />}{fmt(c.starts_at)}
@@ -278,17 +303,19 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
       </header>
 
       {current ? (
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 space-y-5">
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 space-y-3.5">
           {/* hero: class, time state, here ring */}
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-4">
             <div className="min-w-0 flex-1">
-              {timeState && (
-                <p className={cn("inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider", timeState.live ? "bg-brand-soft text-brand-strong" : "bg-subtle text-muted")} data-testid="kiosk-time">
-                  {timeState.live && <span className="kiosk-live h-1.5 w-1.5 rounded-full bg-brand" />}{timeState.label}
-                </p>
-              )}
-              <h1 className="mt-2 text-[28px] sm:text-5xl font-semibold tracking-tight leading-tight sm:leading-none">{current.name} <span className="text-muted whitespace-nowrap">{fmt(current.starts_at)}</span></h1>
-              <p className="mt-2 text-muted">{current.coach ? `Coach ${current.coach}` : "No coach"}{waiting.length ? ` · ${waiting.length} on the waitlist` : ""}</p>
+              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight leading-tight truncate">{current.name} <span className="text-muted">{fmt(current.starts_at)}</span></h1>
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+                {timeState && (
+                  <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider", timeState.live ? "bg-brand-soft text-brand-strong" : "bg-subtle text-muted")} data-testid="kiosk-time">
+                    {timeState.live && <span className="kiosk-live h-1.5 w-1.5 rounded-full bg-brand" />}{timeState.label}
+                  </span>
+                )}
+                <span>{current.coach ? `Coach ${current.coach}` : "No coach"}{waiting.length ? ` · ${waiting.length} on the waitlist` : ""}</span>
+              </p>
             </div>
             <Ring value={ring} here={here.length} total={active.length} />
           </div>
@@ -353,8 +380,9 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
               <button type="button" onClick={() => setPanel({ kind: "add" })} className="mt-3 inline-flex items-center gap-2 rounded-full bg-brand text-brand-fg px-5 h-12 font-semibold"><UserPlus size={18} />Add walk-ins</button>
             </div>
           ) : (
-            <div className={cn(showBoard && "lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-5 lg:items-start")}>
-            <ul className={cn("grid grid-cols-2 sm:grid-cols-3 gap-3", showBoard ? "lg:grid-cols-3 xl:grid-cols-4" : "lg:grid-cols-4 xl:grid-cols-5")} data-testid="kiosk-roster">
+            <div className={cn(showBoard && "lg:grid lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-5 lg:items-start")}>
+            {/* wide, short cards so a whole class fits on one tablet screen */}
+            <ul className="grid gap-2.5 grid-cols-[repeat(auto-fill,minmax(160px,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]" data-testid="kiosk-roster">
               {active.map((r) => {
                 const inn = statusOf(r) === "attended";
                 const sc = mode === "score" && partIdx != null ? scoreOf(r.person_id, partIdx) : null;
@@ -362,48 +390,56 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
                 const saving = mode === "score" && partIdx != null && !!local[keyOf(r.person_id, partIdx)]?.saving;
                 const mx = mode === "pr" ? maxOf(prs[r.person_id], lift) : null;
                 const dim = mode !== "in" && !inn;
+                const flags = notes ? r.flags : r.flags.filter((f) => PUBLIC_FLAG.test(f.label));
                 return (
                   <li key={r.booking_id}>
                     <button type="button" onClick={() => tap(r)} disabled={mode === "in" && busy === r.booking_id}
                       data-kiosk-person={r.person_id} data-here={inn ? "1" : "0"} data-arming={arm === r.booking_id ? "1" : undefined}
                       aria-pressed={mode === "in" ? inn : undefined}
-                      className={cn("kiosk-tile relative w-full h-full min-h-[176px] rounded-3xl p-4 flex flex-col items-center text-center border transition-all duration-300 active:scale-[0.97]",
+                      className={cn("kiosk-tile relative w-full h-full rounded-2xl px-3 pt-2.5 pb-2 flex flex-col text-left border transition-all duration-300 active:scale-[0.98]",
                         mode === "in" && inn ? "kiosk-in border-brand bg-brand-soft" : "border-line bg-surface hover:bg-subtle",
                         arm === r.booking_id && "border-amber-400 bg-amber-50", dim && "opacity-55")}>
-                      {saving && <span className="kiosk-live absolute top-3 right-3 h-2 w-2 rounded-full bg-brand" data-saving aria-label="Saving" />}
-                      <span className="relative">
-                        <span className={cn("absolute -inset-1 rounded-full transition", mode === "in" && inn ? "ring-2 ring-brand" : "ring-1 ring-line")} />
-                        <BigAvatar name={r.name} src={r.photo} />
-                        {mode === "in" && inn && <span className="kiosk-pop absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-brand text-brand-fg grid place-items-center ring-4 ring-surface"><Check size={16} strokeWidth={3.5} /></span>}
-                      </span>
-                      <span className="mt-3 font-semibold leading-tight line-clamp-2 break-words text-[15px]">{r.name}</span>
-                      {r.flags.length > 0 && (
-                        <span className="mt-1.5 flex flex-wrap justify-center gap-1">
-                          {r.flags.slice(0, 2).map((f) => <span key={f.label} className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium leading-4", FLAG[f.tone] ?? FLAG.gray)}>{f.label}</span>)}
+                      {saving && <span className="kiosk-live absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-brand" data-saving aria-label="Saving" />}
+                      <span className="flex items-center gap-3 min-w-0">
+                        <span className="relative shrink-0">
+                          <span className={cn("absolute -inset-0.5 rounded-full transition", mode === "in" && inn ? "ring-2 ring-brand" : "ring-1 ring-line")} />
+                          <BigAvatar name={r.name} src={r.photo} size={40} />
+                          {mode === "in" && inn && <span className="kiosk-pop absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-brand text-brand-fg grid place-items-center ring-2 ring-surface"><Check size={12} strokeWidth={3.5} /></span>}
                         </span>
-                      )}
-                      <span className="mt-auto pt-3 w-full">
-                        {mode === "in" && (busy === r.booking_id ? <Loader2 size={18} className="mx-auto animate-spin text-muted" />
-                          : arm === r.booking_id ? <span className="text-xs font-semibold text-amber-800">Tap again to undo</span>
-                          : inn ? <span className="text-xs font-semibold uppercase tracking-wider text-brand-strong">Checked in</span>
-                          : <span className="text-xs text-muted">Tap to check in</span>)}
-                        {mode === "score" && (sc ? (
-                          <span className="block">
-                            <span className="block text-2xl font-bold tabular-nums tracking-tight" data-score-display>{sc.display}</span>
-                            <span className="flex items-center justify-center gap-1 text-[11px] text-muted">{sc.is_pr && <span className="inline-flex items-center gap-0.5 text-amber-700 font-semibold"><Trophy size={11} />PR</span>}{scoringPart?.score !== "load" && levelOptions(names).find((d) => d.key === sc.division)?.label}</span>
-                          </span>
-                        ) : sk ? (
-                          <span className="block" data-skip={sk}>
-                            <span className="inline-flex items-center rounded-full bg-subtle text-muted px-3 h-8 text-xs font-semibold">{SKIP_LABEL[sk]}</span>
-                            <span className="block mt-0.5 text-[11px] text-muted">Do not score</span>
-                          </span>
-                        ) : <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-line-strong px-3 h-8 text-xs font-semibold text-muted">+ Score</span>)}
-                        {mode === "pr" && (mx ? (
-                          <span className="block" data-pr-tile>
-                            <span className="block text-2xl font-bold tabular-nums tracking-tight">{mx.est ? "≈" : ""}{+mx.w.toFixed(1)}<span className="text-sm font-medium text-muted"> lb</span></span>
-                            {pct !== 100 && <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-brand-soft text-brand-strong px-2.5 py-0.5 text-xs font-bold tabular-nums">{pct}% · {round5((mx.w * pct) / 100)}</span>}
-                          </span>
-                        ) : <span className="text-xs text-muted">No {liftLabel(lift).toLowerCase() || "lift"} yet</span>)}
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-semibold leading-tight truncate text-[15px]" title={r.name}>{r.name}</span>
+                          {flags.length > 0 && (
+                            <span className="mt-0.5 flex items-center gap-1 min-w-0" data-flags>
+                              <span className={cn("rounded-full px-1.5 py-px text-[11px] font-medium leading-4 truncate min-w-0", FLAG[flags[0].tone] ?? FLAG.gray)}>{flags[0].label}</span>
+                              {flags.length > 1 && <span className="shrink-0 text-[11px] text-muted" title={flags.slice(1).map((f) => f.label).join(", ")}>+{flags.length - 1}</span>}
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                      {/* the result line, set off by a rule */}
+                      <span className="flex-1 min-h-2" aria-hidden />
+                      <span className={cn("pt-1.5 w-full border-t", mode === "in" && inn ? "border-brand/30" : "border-line")} data-tile-foot>
+                        <span className="flex items-center gap-2 min-h-7">
+                          {mode === "in" && (busy === r.booking_id ? <Loader2 size={18} className="animate-spin text-muted" />
+                            : arm === r.booking_id ? <span className="text-xs font-semibold text-amber-800">Tap again to undo</span>
+                            : inn ? <span className="text-xs font-semibold uppercase tracking-wider text-brand-strong">Checked in</span>
+                            : <span className="text-xs text-muted">Tap to check in</span>)}
+                          {mode === "score" && (sc ? (<>
+                            <span className="min-w-0 truncate text-lg font-bold tabular-nums tracking-tight" data-score-display>{sc.display}</span>
+                            <span className="ml-auto shrink-0 flex items-center gap-1 text-[11px] text-muted">{sc.is_pr && <span className="inline-flex items-center gap-0.5 text-amber-700 font-semibold"><Trophy size={11} />PR</span>}{scoringPart?.score !== "load" && levelOptions(names).find((d) => d.key === sc.division)?.label}</span>
+                          </>) : sk ? (
+                            <span className="flex items-center gap-2" data-skip={sk}>
+                              <span className="inline-flex items-center rounded-full bg-subtle text-muted px-2.5 h-7 text-xs font-semibold whitespace-nowrap">{SKIP_LABEL[sk]}</span>
+                              <span className="hidden sm:inline text-[11px] text-muted whitespace-nowrap">Do not score</span>
+                            </span>
+                          ) : <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-line-strong px-3 h-7 text-xs font-semibold text-muted">+ Score</span>)}
+                          {mode === "pr" && (mx ? (
+                            <span className="flex w-full items-center gap-2" data-pr-tile>
+                              <span className="text-lg font-bold tabular-nums tracking-tight">{mx.est ? "≈" : ""}{+mx.w.toFixed(1)}<span className="text-sm font-medium text-muted"> lb</span></span>
+                              {pct !== 100 && <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-brand-soft text-brand-strong px-2.5 py-0.5 text-xs font-bold tabular-nums">{pct}% · {round5((mx.w * pct) / 100)}</span>}
+                            </span>
+                          ) : <span className="text-xs text-muted">No {liftLabel(lift).toLowerCase() || "lift"} yet</span>)}
+                        </span>
                       </span>
                     </button>
                   </li>
@@ -644,15 +680,15 @@ function BigAvatar({ name, src, size = 72 }: { name: string; src: string | null;
 function Ring({ value, here, total }: { value: number; here: number; total: number }) {
   const r = 44, c = 2 * Math.PI * r;
   return (
-    <div className="relative shrink-0 h-[108px] w-[108px] sm:h-[124px] sm:w-[124px]" data-testid="kiosk-counts">
+    <div className="relative shrink-0 h-[68px] w-[68px] sm:h-[76px] sm:w-[76px]" data-testid="kiosk-counts">
       <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden>
         <circle cx="50" cy="50" r={r} fill="none" stroke="var(--line)" strokeWidth="7" />
         <circle cx="50" cy="50" r={r} fill="none" stroke="var(--brand)" strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - value)} className="transition-[stroke-dashoffset] duration-700 ease-out" />
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">
         <div>
-          <p className="text-3xl sm:text-4xl font-bold tabular-nums leading-none"><span data-count="here">{here}</span><span className="text-muted text-lg sm:text-xl font-semibold">/<span data-count="booked">{total}</span></span></p>
-          <p className="mt-1 text-[10px] uppercase tracking-[0.2em] text-muted">Here</p>
+          <p className="text-xl sm:text-2xl font-bold tabular-nums leading-none"><span data-count="here">{here}</span><span className="text-muted text-lg sm:text-xl font-semibold">/<span data-count="booked">{total}</span></span></p>
+          <p className="mt-0.5 text-[9px] uppercase tracking-[0.2em] text-muted">Here</p>
         </div>
       </div>
     </div>
@@ -810,37 +846,47 @@ function ScorePad({ person, section, existing, skip, names, next, onClose, onSav
 
 /* ---------- Side leaderboard: the part being scored, updating as scores go in ---------- */
 
-function Board({ part, entries, skipped, names, inPanel, current, onPick }: {
-  part: Section; entries: { r: RosterRow; sc: KioskScore }[]; skipped: { r: RosterRow; sk: SkipReason }[]; names: LevelNames; inPanel: boolean; current: string | null;
-  onPick: (pid: string) => void;
+function Board({ part, entries, skipped, names, inPanel, current, scope, onScope, classLabel, onPick }: {
+  part: Section; entries: BoardEntry[]; skipped: { r: RosterRow; sk: SkipReason }[]; names: LevelNames; inPanel: boolean; current: string | null;
+  scope: "class" | "day"; onScope: (s: "class" | "day") => void; classLabel: string; onPick: (pid: string) => void;
 }) {
   const levels = part.score !== "load";
   const opts = levelOptions(names);
-  const groups = levels ? opts.map((o) => ({ key: o.key, label: o.label, list: entries.filter((e) => e.sc.division === o.key) })).filter((g) => g.list.length)
+  const groups = levels ? opts.map((o) => ({ key: o.key, label: o.label, list: entries.filter((e) => e.division === o.key) })).filter((g) => g.list.length)
     : [{ key: "all", label: "", list: entries }];
-  const short = (r: RosterRow) => { const last = r.name.replace(/\([^)]*\)/g, " ").trim().split(/\s+/).slice(1).pop(); return last ? `${r.first_name} ${last[0].toUpperCase()}.` : r.first_name; };
+  const short = (name: string, first: string) => { const last = name.replace(/\([^)]*\)/g, " ").trim().split(/\s+/).slice(1).pop(); return last ? `${first} ${last[0].toUpperCase()}.` : first; };
   return (
-    <div data-testid="kiosk-board">
+    <div data-testid="kiosk-board" data-scope={scope}>
       {!inPanel && (
         <div className="flex items-baseline gap-2">
           <h2 className="text-xs uppercase tracking-[0.18em] text-muted">Leaderboard</h2>
           <span className="ml-auto text-xs text-muted truncate">{sectionLabel(part)}</span>
         </div>
       )}
-      {entries.length === 0 && <p className={cn("text-sm text-muted", !inPanel && "mt-3")}>Scores show up here as you enter them.</p>}
+      {/* this class only, or everyone who did the workout today */}
+      <div className={cn("grid grid-cols-2 rounded-full bg-subtle p-0.5", !inPanel && "mt-2")} role="radiogroup" aria-label="Whose scores">
+        {([["class", classLabel ? `${classLabel} class` : "This class"], ["day", "All day"]] as const).map(([k, l]) => (
+          <button key={k} type="button" role="radio" aria-checked={scope === k} onClick={() => onScope(k)} data-board-scope={k}
+            className={cn("h-9 rounded-full px-2 text-xs font-semibold truncate transition", scope === k ? "bg-surface text-ink shadow-sm" : "text-muted")}>{l}</button>
+        ))}
+      </div>
+      {entries.length === 0 && <p className="mt-3 text-sm text-muted">{scope === "day" ? "No scores yet today." : "Scores show up here as you enter them."}</p>}
       {groups.map((g) => (
-        <div key={g.key} className={cn(!inPanel || g !== groups[0] ? "mt-3" : "")}>
+        <div key={g.key} className="mt-3">
           {levels && <p className="text-[11px] font-semibold uppercase tracking-wider text-muted mb-1">{g.label}</p>}
           <ol className="space-y-0.5">
-            {g.list.map(({ r, sc }, i) => (
-              <li key={r.person_id} className="kiosk-fade">
-                <button type="button" onClick={() => onPick(r.person_id)} data-board-row={r.person_id} aria-current={current === r.person_id ? "true" : undefined}
-                  className={cn("w-full flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-left", current === r.person_id ? "bg-brand-soft" : "hover:bg-subtle")}>
+            {g.list.map((e, i) => (
+              <li key={e.pid} className="kiosk-fade">
+                <button type="button" onClick={() => e.inClass && onPick(e.pid)} data-board-row={e.pid} data-in-class={e.inClass ? "1" : "0"} aria-current={current === e.pid ? "true" : undefined}
+                  className={cn("w-full flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-left", current === e.pid ? "bg-brand-soft" : e.inClass ? "hover:bg-subtle" : "cursor-default")}>
                   <span className={cn("h-6 w-6 shrink-0 grid place-items-center rounded-full text-xs font-bold tabular-nums", i === 0 ? "bg-brand text-brand-fg" : "bg-subtle text-muted")}>{i + 1}</span>
-                  <BigAvatar name={r.name} src={r.photo} size={28} />
-                  <span className="flex-1 min-w-0 truncate text-sm font-medium">{short(r)}</span>
-                  {sc.is_pr && <Trophy size={13} className="shrink-0 text-amber-600" aria-label="PR" />}
-                  <span className="shrink-0 text-sm font-semibold tabular-nums" data-board-score>{sc.display.replace(/^Capped: /, "Cap ")}</span>
+                  <BigAvatar name={e.name} src={e.photo} size={28} />
+                  <span className="flex-1 min-w-0 truncate text-sm">
+                    <span className={e.inClass ? "font-medium" : "text-muted"}>{short(e.name, e.first)}</span>
+                    {scope === "day" && !e.inClass && e.at && <span className="ml-1.5 text-[11px] text-muted tabular-nums">{e.at}</span>}
+                  </span>
+                  {e.is_pr && <Trophy size={13} className="shrink-0 text-amber-600" aria-label="PR" />}
+                  <span className="shrink-0 text-sm font-semibold tabular-nums" data-board-score>{e.display.replace(/^Capped: /, "Cap ")}</span>
                 </button>
               </li>
             ))}
@@ -849,7 +895,7 @@ function Board({ part, entries, skipped, names, inPanel, current, onPick }: {
       ))}
       {skipped.length > 0 && (
         <p className="mt-3 border-t border-line pt-2 text-xs text-muted" data-testid="board-skipped">
-          Do not score: {skipped.map(({ r, sk }) => `${short(r)}${sk === "left_early" ? " (left early)" : ""}`).join(", ")}
+          Do not score: {skipped.map(({ r, sk }) => `${short(r.name, r.first_name)}${sk === "left_early" ? " (left early)" : ""}`).join(", ")}
         </p>
       )}
     </div>
