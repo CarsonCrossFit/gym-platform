@@ -62,7 +62,7 @@ export function SegmentEditor({ id, name: n0, filter: f0, plans, stages, sources
   });
 
   return (
-    <div className="grid lg:grid-cols-[1fr_320px] gap-4 items-start">
+    <div className="grid lg:grid-cols-[1fr_320px] 2xl:grid-cols-[1fr_400px] gap-4 items-start">
       <Card>
         <div className="p-5 space-y-5">
           <Field label="Segment name"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Active members who haven't visited in 10 days" /></Field>

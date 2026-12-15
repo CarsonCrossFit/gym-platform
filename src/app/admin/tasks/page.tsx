@@ -56,7 +56,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const total = taskRows.length + freshRows.length + (intros?.length ?? 0) + atRisk.length + payments.length;
 
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader title="My tasks today" subtitle={total === 0 ? "You're all caught up." : `${total} thing${total === 1 ? "" : "s"} to do${overdue ? ` · ${overdue} overdue` : ""}`}
         actions={<div className="inline-flex rounded-xl border border-line bg-surface p-1 text-sm">
           <Link href="/admin/tasks" className={cn("px-3 h-8 rounded-lg inline-flex items-center font-medium", !everyone && "bg-ink text-white")}>Mine</Link>

@@ -26,7 +26,7 @@ export default async function CoachLayout({ children }: { children: React.ReactN
     <>
       <ThemeStyle accent={ctx.settings.brand.accent_color} />
       <GymHint id={ctx.gymId} />
-      <MobileShell gymName={ctx.gymName} logo={ctx.settings.brand.logo_url} tabs={tabs} theme={themeOf(jar.get(THEME_COOKIE)?.value)}
+      <MobileShell gymName={ctx.gymName} logo={ctx.settings.brand.logo_url} tabs={tabs} theme={themeOf(jar.get(THEME_COOKIE)?.value)} width="coach"
         right={<span className="flex items-center gap-1"><Link href="/coach/help" className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-muted">Help</Link><Link href="/app" aria-label="Switch to the member app" title="Member app" data-testid="to-member-app" className="grid h-11 w-11 place-items-center rounded-lg text-ink hover:bg-black/5"><Smartphone size={21} aria-hidden /></Link><Link href="/coach/settings" aria-label="Settings" className="grid h-11 w-11 place-items-center rounded-lg text-ink hover:bg-black/5"><Settings size={21} aria-hidden /></Link>{ctx.role !== "coach" && <Link href="/admin" className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-muted">Admin</Link>}</span>}>
         {children}
       </MobileShell>

@@ -24,7 +24,7 @@ export default async function SegmentPage({ params }: { params: Promise<{ id: st
   ]);
   const tags = [...new Set((tagRows ?? []).flatMap((r) => r.tags as string[]))].sort();
   return (
-    <div className="max-w-5xl">
+    <div>
       {seg && <SetCrumb id={seg.id} label={seg.name} />}
       <PageHeader title={seg ? seg.name : "New segment"} subtitle="Pick who's in it. The count updates as you go." />
       <SegmentEditor id={seg?.id ?? null} name={seg?.name ?? ""} filter={(seg?.filter ?? { status: ["active"] }) as SegmentFilter}

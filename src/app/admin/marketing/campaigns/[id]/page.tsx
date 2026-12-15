@@ -35,7 +35,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
       ["Not sent", s.not_sent ?? 0, "no consent or contact info"],
     ];
     return (
-      <div className="max-w-5xl space-y-4">
+      <div className="space-y-4">
         <SetCrumb id={c.id} label={c.name} />
         <PageHeader title={c.name} subtitle={`${channelLabel(c.channel)} sent ${fmtDateTime(c.sent_at, tz)} to ${describeFilter(c.filter as SegmentFilter)}`} />
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -74,7 +74,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   }
 
   return (
-    <div className="max-w-5xl">
+    <div>
       <SetCrumb id={c.id} label={c.name} />
       <PageHeader title={c.status === "scheduled" ? "Scheduled campaign" : "New campaign"} subtitle="Pick who, write it, send yourself a test, then send or schedule." />
       <CampaignEditor id={c.id} status={c.status} sendAt={c.send_at} tz={tz} me={ctx.personId}

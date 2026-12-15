@@ -27,10 +27,10 @@ export default async function LandingPageAdmin({ params }: { params: Promise<{ i
     : { data: [] as { id: string; first_name: string; last_name: string; created_at: string; status: string }[] };
   const tz = ctx.settings.contact.timezone || "America/Los_Angeles";
   return (
-    <div className="max-w-5xl">
+    <div>
       {pg && <SetCrumb id={pg.id} label={pg.title} />}
       <PageHeader title={pg ? pg.title : "New landing page"} subtitle="A simple sign-up page for an offer or event. Everyone who signs up becomes a lead." />
-      <div className="grid xl:grid-cols-[1fr_320px] gap-4 items-start">
+      <div className="grid xl:grid-cols-[1fr_320px] 2xl:grid-cols-[1fr_400px] gap-4 items-start">
         <PageEditor id={pg?.id ?? null} gymSlug={ctx.gymSlug} base={siteUrl()} events={events ?? []} initial={{
           slug: pg?.slug ?? "", title: pg?.title ?? "", headline: pg?.headline ?? "", subhead: pg?.subhead ?? "", bullets: (pg?.bullets as string[] | undefined) ?? [],
           details: pg?.details ?? "", image_url: pg?.image_url ?? "", cta_label: pg?.cta_label ?? "Save my spot", success_message: pg?.success_message ?? "",

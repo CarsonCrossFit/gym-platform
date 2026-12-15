@@ -202,7 +202,7 @@ export function AdminShell({ gymName, logo, role, userName, children, locked = [
           </div>
         </div>
       </header>
-      <main className="px-4 lg:px-8 py-5 lg:py-7 max-w-[1400px]"><CrumbProvider>{banner}<Breadcrumbs className="mb-3" />{children}</CrumbProvider></main>
+      <main className="min-w-0 px-4 lg:px-8 py-5 lg:py-7"><CrumbProvider>{banner}<Breadcrumbs className="mb-3" />{children}</CrumbProvider></main>
       {palette && <CommandPalette role={role} onClose={() => setPalette(false)} go={(href) => { leaveSheetTo(router, href); setPalette(false); }} />}
     </div>
   );

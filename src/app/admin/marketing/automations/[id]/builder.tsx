@@ -60,7 +60,7 @@ export function AutomationBuilder({ id, enabled, prebuilt, me, draft: d0, stages
   const save = () => start(async () => { const r = await saveAutomation(id, d); setRes(r); if (!r.error) setDirty(false); router.refresh(); });
 
   return (
-    <div className="grid xl:grid-cols-[1fr_340px] gap-4 items-start">
+    <div className="grid xl:grid-cols-[1fr_340px] 2xl:grid-cols-[1fr_420px] gap-4 items-start">
       <div className="space-y-3">
         <Card className="p-5 space-y-4">
           <div className="flex items-start gap-3">

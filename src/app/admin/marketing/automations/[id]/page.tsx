@@ -26,7 +26,7 @@ export default async function AutomationPage({ params }: { params: Promise<{ id:
   ]);
   const tags = [...new Set((tagRows ?? []).flatMap((r) => r.tags as string[]))].sort();
   return (
-    <div className="max-w-6xl space-y-4">
+    <div className="space-y-4">
       <SetCrumb id={a.id} label={a.name} />
       <PageHeader title={a.name} subtitle={a.key ? "Pre-built automation. Edit anything, then test it before turning it on." : "Your automation"} />
       <AutomationBuilder id={a.id} enabled={a.enabled} prebuilt={!!a.key} me={ctx.personId}

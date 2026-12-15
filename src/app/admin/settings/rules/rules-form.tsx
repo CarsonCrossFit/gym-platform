@@ -25,6 +25,8 @@ export function RulesForm({ rules: r }: { rules: Rules }) {
   const [state, action] = useActionState(saveRules, null);
   return (
     <form action={action} className="space-y-6">
+      {/* side by side on big screens, so each box stays close to its label */}
+      <div className="space-y-6 2xl:grid 2xl:grid-cols-2 2xl:items-start 2xl:gap-6 2xl:space-y-0">
       <Card>
         <CardHeader title="Class booking" subtitle="Used when class booking goes live in Phase 3." />
         <div className="divide-y divide-line">
@@ -43,6 +45,7 @@ export function RulesForm({ rules: r }: { rules: Rules }) {
           <div className="px-5 py-3"><Toggle name="foundations_required" defaultChecked={!!r.foundations_required} label="New members must finish Foundations before regular classes" hint="Coaches can mark someone exempt." /></div>
         </div>
       </Card>
+      <div className="space-y-6">
       <Card>
         <CardHeader title="Billing" subtitle="Used when payments go live in Phase 2." />
         <div className="divide-y divide-line">
@@ -67,6 +70,8 @@ export function RulesForm({ rules: r }: { rules: Rules }) {
           </div>
         </div>
       </Card>
+      </div>
+      </div>
       <FormActions state={state}><SubmitButton>Save rules</SubmitButton></FormActions>
     </form>
   );

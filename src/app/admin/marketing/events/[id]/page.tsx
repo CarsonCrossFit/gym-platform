@@ -34,7 +34,7 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
     stats = s.data as Stats; guests = (g.data ?? []) as unknown as Guest[]; pages = p.data ?? [];
   }
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="space-y-4">
       {ev && <SetCrumb id={ev.id} label={ev.name} />}
       <PageHeader title={ev ? ev.name : "New event"} subtitle="Members invite friends while it's on. Each friend becomes a lead credited to the member." />
       {stats && (
@@ -46,7 +46,7 @@ export default async function EventAdmin({ params }: { params: Promise<{ id: str
           <Stat label="Joined" value={stats.joined} />
         </div>
       )}
-      <div className="grid lg:grid-cols-[1fr_360px] gap-4 items-start">
+      <div className="grid lg:grid-cols-[1fr_360px] 2xl:grid-cols-[1fr_420px] gap-4 items-start">
         <div className="space-y-4">
           <EventEditor id={ev?.id ?? null} initial={{
             name: ev?.name ?? "", description: ev?.description ?? "", starts_on: ev?.starts_on ?? addDays(today, 14), ends_on: ev?.ends_on ?? addDays(today, 20),

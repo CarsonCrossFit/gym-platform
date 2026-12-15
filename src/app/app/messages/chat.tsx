@@ -52,13 +52,13 @@ export function MemberChat({ initial, tz, linked }: { initial: M[]; tz: string; 
         <div ref={end} />
       </div>
       <div className="fixed inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-20 bg-bg/95 backdrop-blur border-t border-line">
-        <div className="max-w-xl mx-auto px-4 py-2.5 flex items-end gap-2">
+        <div className="max-w-xl md:max-w-3xl mx-auto px-4 py-2.5 flex items-end gap-2">
           <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={1} placeholder="Message the gym…" aria-label="Message" className="min-h-11 max-h-32 resize-none" />
           <Button size="lg" aria-label="Send" disabled={!body.trim() || pending} onClick={send} className="shrink-0">
             {pending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
           </Button>
         </div>
-        {err && <p role="alert" className="max-w-xl mx-auto px-4 pb-2 text-sm text-red-600">{err}</p>}
+        {err && <p role="alert" className="max-w-xl md:max-w-3xl mx-auto px-4 pb-2 text-sm text-red-600">{err}</p>}
       </div>
     </>
   );

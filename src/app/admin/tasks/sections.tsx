@@ -6,9 +6,12 @@ import { cn } from "@/lib/utils";
  * On a phone, My tasks shows one group at a time with a row of chips (with counts) to switch,
  * so the page stays about one screen long. On a tablet or computer every group shows.
  */
+// one column; side by side on big screens so the page uses the whole window
+const SECS = "space-y-6 2xl:grid 2xl:grid-cols-2 2xl:items-start 2xl:gap-6 2xl:space-y-0";
+
 export function TaskSections({ tabs, children }: { tabs: { key: string; label: string; count: number }[]; children: React.ReactNode }) {
   const [pick, setPick] = useState(tabs[0]?.key ?? "");
-  if (tabs.length < 2) return <div className="space-y-6">{children}</div>;
+  if (tabs.length < 2) return <div className={SECS}>{children}</div>;
   return (
     <>
       <div role="tablist" aria-label="Task groups" data-testid="task-tabs"
@@ -22,7 +25,7 @@ export function TaskSections({ tabs, children }: { tabs: { key: string; label: s
         ))}
       </div>
       <style>{`@media (max-width: 639px) { [data-task-secs] > [data-sec]:not([data-sec="${pick.replace(/[^a-z]/g, "")}"]) { display: none; } }`}</style>
-      <div className="space-y-6" data-task-secs>{children}</div>
+      <div className={SECS} data-task-secs>{children}</div>
     </>
   );
 }

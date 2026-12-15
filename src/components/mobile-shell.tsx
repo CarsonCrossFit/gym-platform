@@ -27,7 +27,11 @@ export function useAppTheme(theme: ThemePref) {
   }, [theme]);
 }
 
-export function MobileShell({ gymName, logo, tabs, children, right, theme = "light" }: { gymName: string; logo?: string | null; tabs: Tab[]; children: React.ReactNode; right?: React.ReactNode; theme?: ThemePref }) {
+// phone first, but tablets and computers get a wider column (coach screens wider still) instead of a narrow strip in the middle
+const WIDTH = { app: "max-w-xl md:max-w-3xl", coach: "max-w-xl md:max-w-3xl lg:max-w-5xl" } as const;
+
+export function MobileShell({ gymName, logo, tabs, children, right, theme = "light", width = "app" }: { gymName: string; logo?: string | null; tabs: Tab[]; children: React.ReactNode; right?: React.ReactNode; theme?: ThemePref; width?: keyof typeof WIDTH }) {
+  const w = WIDTH[width];
   const path = usePathname();
   useAppTheme(theme);
   // a tab tap shows the loading outline straight away, even on a slow connection; it clears when the new screen arrives
@@ -38,15 +42,15 @@ export function MobileShell({ gymName, logo, tabs, children, right, theme = "lig
   return (
     <div className={cn("min-h-dvh bg-bg text-ink", theme === "dark" && "app-dark", theme === "auto" && "app-auto")}>
       <header className="sticky top-0 z-20 bg-surface/90 backdrop-blur border-b border-line pt-safe">
-        <div className="max-w-xl mx-auto flex items-center gap-3 pl-4 pr-2 min-h-14">
+        <div className={cn(w, "mx-auto flex items-center gap-3 pl-4 pr-2 min-h-14")}>
           <Logo name={gymName} logo={logo} size={30} />
           <span className="min-w-0 flex-1 font-semibold truncate">{gymName}</span>
           <div className="ml-auto shrink-0">{right}</div>
         </div>
       </header>
-      <main className="max-w-xl mx-auto px-4 pt-3 pb-[calc(var(--bottom-bar)+1rem)]"><CrumbProvider>{loading ? <PageSkeleton tiles={2} rows={4} /> : <><Breadcrumbs hideOn={tabs.map((t) => t.href)} className="mb-3" />{children}</>}</CrumbProvider></main>
+      <main className={cn(w, "mx-auto px-4 pt-3 pb-[calc(var(--bottom-bar)+1rem)]")}><CrumbProvider>{loading ? <PageSkeleton tiles={2} rows={4} /> : <><Breadcrumbs hideOn={tabs.map((t) => t.href)} className="mb-3" />{children}</>}</CrumbProvider></main>
       <nav data-tabbar className="fixed bottom-0 inset-x-0 z-20 bg-surface/95 backdrop-blur border-t border-line pb-safe">
-        <div className="max-w-xl mx-auto grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+        <div className={cn(w, "mx-auto grid")} style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
           {tabs.map((t) => {
             const Icon = ICONS[t.icon];
             const active = !t.external && (t.href === path || (t.href !== tabs[0].href && path.startsWith(t.href)));
