@@ -51,7 +51,11 @@ export type Contact = {
 
 export type Rules = Record<string, number | boolean | string>;
 
-export type Program = { key: string; name: string; enabled: boolean; coming_soon?: boolean };
+/** A class type or a service (see src/lib/event-types.ts). Optional fields are set on Settings > Class & appointment types. */
+export type Program = {
+  key: string; name: string; enabled: boolean; coming_soon?: boolean;
+  color?: string | null; blurb?: string | null; custom?: boolean; type?: "class" | "appointment"; workouts?: boolean;
+};
 
 export type Settings = {
   gym_id: string;

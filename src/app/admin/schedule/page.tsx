@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { requireContext, DESK } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
-import { PageHeader, Card, Tabs, Badge, Empty } from "@/components/ui";
+import { PageHeader, Card, Tabs, Empty, ButtonLink } from "@/components/ui";
 import { StatCard, type SparkPoint } from "@/components/stat-card";
 import { ensureSessions, sessionsBetween, getCoaches, coachNames, programColor, todayFor, tzOf, programName, type Session } from "@/lib/schedule";
 import { addDays, weekStart, fmtYmd, fmtTime, DAY_SHORT, hhmmLabel, fmtDay } from "@/lib/time";
 import { cn } from "@/lib/utils";
-import { ScheduleToolbar, TemplateRow, ResourceEditor, SubRequestRow, RemoveClosure } from "./client";
-import { CalendarDays, ChevronLeft, ChevronRight, Ban, Users } from "lucide-react";
+import { ScheduleToolbar, TemplateRow, SubRequestRow, RemoveClosure } from "./client";
+import { CalendarDays, ChevronLeft, ChevronRight, Ban, Users, CalendarPlus } from "lucide-react";
 
 export const metadata = { title: "Schedule" };
 
@@ -32,11 +32,11 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
       <Tabs base="/admin/schedule" active={tab} tabs={[
         { key: "week", label: "Week" },
         { key: "templates", label: "Weekly classes" },
-        { key: "appointments", label: "Recovery Room & appointments" },
+        { key: "appointments", label: "Appointments" },
       ]} />
       <div className="mt-5">
         {tab === "templates" ? <Templates isAdmin={isAdmin} coaches={coaches} />
-          : tab === "appointments" ? <Appointments isAdmin={isAdmin} coaches={coaches} />
+          : tab === "appointments" ? <Appointments isAdmin={isAdmin} />
           : <Week sp={sp} coaches={coaches} />}
       </div>
     </div>
@@ -165,7 +165,7 @@ async function Week({ sp, coaches }: { sp: Sp; coaches: Awaited<ReturnType<typeo
                   </div>
                 )}
                 <div className="space-y-1.5">
-                  {list.map((s) => <SessionChip key={s.id} s={s} tz={tz} coaches={coaches} />)}
+                  {list.map((s) => <SessionChip key={s.id} s={s} tz={tz} coaches={coaches} color={programColor(s.program_key, ctx.settings.programs)} />)}
                 </div>
               </div>
             );
@@ -177,13 +177,13 @@ async function Week({ sp, coaches }: { sp: Sp; coaches: Awaited<ReturnType<typeo
   );
 }
 
-function SessionChip({ s, tz, coaches }: { s: Session; tz: string; coaches: Awaited<ReturnType<typeof getCoaches>> }) {
+function SessionChip({ s, tz, coaches, color }: { s: Session; tz: string; coaches: Awaited<ReturnType<typeof getCoaches>>; color: string }) {
   const pct = Math.min(100, Math.round((s.booked_count / s.capacity) * 100));
   const off = s.status === "cancelled";
   return (
     <Link href={`/admin/schedule/session/${s.id}`}
       className={cn("block rounded-xl border border-line bg-surface px-2.5 py-2 hover:border-zinc-300 transition", off && "opacity-55")}
-      style={{ borderLeft: `3px solid ${programColor(s.program_key)}` }}>
+      style={{ borderLeft: `3px solid ${color}` }}>
       <p className={cn("text-xs font-semibold tabular-nums", off && "line-through")}>{fmtTime(s.starts_at, tz)}</p>
       <p className={cn("text-xs font-medium leading-tight", off && "line-through")}>{s.name}</p>
       {off ? <p className="text-xs text-red-700 mt-0.5">Cancelled</p> : <>
@@ -219,7 +219,7 @@ async function Templates({ isAdmin, coaches }: { isAdmin: boolean; coaches: Awai
             </div>
             <ul className="divide-y divide-line">
               {list.map((t) => (
-                <TemplateRow key={t.id} t={{ ...t, start_label: hhmmLabel(t.start_time.slice(0, 5)) }} color={programColor(t.program_key)}
+                <TemplateRow key={t.id} t={{ ...t, start_label: hhmmLabel(t.start_time.slice(0, 5)) }} color={programColor(t.program_key, ctx.settings.programs)}
                   program={programName(ctx, t.program_key)} coachLabel={coachNames(t.coach_ids, coaches) || "No coach"} coaches={coaches} isAdmin={isAdmin} />
               ))}
             </ul>
@@ -231,39 +231,55 @@ async function Templates({ isAdmin, coaches }: { isAdmin: boolean; coaches: Awai
 }
 
 /* ------------------------------------------------------------------ */
-async function Appointments({ isAdmin, coaches }: { isAdmin: boolean; coaches: Awaited<ReturnType<typeof getCoaches>> }) {
+async function Appointments({ isAdmin }: { isAdmin: boolean }) {
   const ctx = await requireContext(DESK);
   const supabase = await supabaseServer();
   const tz = tzOf(ctx);
   const [{ data: resources }, { data: appts }] = await Promise.all([
-    supabase.from("resources").select("*").eq("gym_id", ctx.gymId).order("sort_order").order("name"),
-    supabase.from("appointments").select("id, starts_at, ends_at, status, kind, person_id, resource_id, people(first_name, last_name), resources(name)")
+    supabase.from("resources").select("id, name, color, plan_key, booking, slot_minutes, is_active").eq("gym_id", ctx.gymId).order("sort_order").order("name"),
+    supabase.from("appointments").select("id, starts_at, ends_at, status, kind, person_id, resource_id, people(first_name, last_name)")
       .eq("gym_id", ctx.gymId).eq("status", "booked").gte("ends_at", new Date().toISOString()).order("starts_at").limit(60),
   ]);
+  const types = new Map((resources ?? []).map((r) => [r.id, { ...r, color: r.color || (r.plan_key ? programColor(r.plan_key, ctx.settings.programs) : "#64748b") }]));
   return (
-    <div className="grid lg:grid-cols-[1fr_380px] gap-5 items-start">
+    <div className="grid lg:grid-cols-[1fr_340px] gap-5 items-start">
       <Card>
-        <div className="px-5 pt-4 pb-2"><p className="font-semibold">Coming up</p><p className="text-sm text-muted">Recovery Room, personal training and intro sessions.</p></div>
-        {!appts?.length ? <p className="px-5 pb-5 text-sm text-muted">Nothing booked yet. Members book from the app under Schedule → Recovery Room &amp; appointments.</p> : (
+        <div className="px-5 pt-4 pb-2 flex flex-wrap items-start justify-between gap-3">
+          <div><p className="font-semibold">Coming up</p><p className="text-sm text-muted">Personal training, intros, the Recovery Room and your other appointment types.</p></div>
+          <ButtonLink href="/admin/schedule/book" size="sm" data-testid="desk-book"><CalendarPlus size={16} />Book for someone</ButtonLink>
+        </div>
+        {!appts?.length ? <p className="px-5 pb-5 text-sm text-muted">Nothing booked yet. Members book from the app under Schedule, and you can book for them here.</p> : (
           <ul className="divide-y divide-line">
             {appts.map((a) => {
               const p = a.people as unknown as { first_name: string; last_name: string };
-              const r = a.resources as unknown as { name: string };
+              const r = types.get(a.resource_id);
               return (
-                <li key={a.id} className="px-5 py-2.5 flex items-center gap-3 text-sm">
+                <li key={a.id} className="px-5 py-2.5 flex items-center gap-3 text-sm" data-appt={a.id}>
                   <span className="w-28 shrink-0 tabular-nums text-muted">{fmtDay(a.starts_at, tz)}<br />{fmtTime(a.starts_at, tz)}</span>
-                  <span className="flex-1"><Link href={`/admin/people/${a.person_id}`} className="font-medium hover:underline">{p.first_name} {p.last_name}</Link><br /><span className="text-muted">{r.name}</span></span>
-                  <Badge tone={a.kind === "recovery" ? "yellow" : a.kind === "intro" ? "blue" : "violet"}>{a.kind === "recovery" ? "Recovery" : a.kind === "intro" ? "Intro" : "PT"}</Badge>
+                  <span className="h-8 w-1 rounded-full shrink-0" style={{ background: r?.color ?? "#64748b" }} />
+                  <span className="flex-1 min-w-0"><Link href={`/admin/people/${a.person_id}`} className="font-medium hover:underline">{p.first_name} {p.last_name}</Link><br /><span className="text-muted">{r?.name ?? "Appointment"}</span></span>
                 </li>
               );
             })}
           </ul>
         )}
       </Card>
-      <div className="space-y-3">
-        {(resources ?? []).map((r) => <ResourceEditor key={r.id} r={r} coaches={coaches} isAdmin={isAdmin} />)}
-        {isAdmin && <ResourceEditor r={null} coaches={coaches} isAdmin />}
-      </div>
+      <Card>
+        <div className="px-5 pt-4 pb-2 flex items-center justify-between gap-3">
+          <p className="font-semibold">Appointment types</p>
+          {isAdmin && <Link href="/admin/settings/types?tab=appointments" className="text-sm text-brand-strong font-medium hover:underline">Edit</Link>}
+        </div>
+        <ul className="divide-y divide-line pb-1">
+          {[...types.values()].map((r) => (
+            <li key={r.id} className="px-5 py-2.5 flex items-center gap-3 text-sm">
+              <span className="h-3 w-3 rounded-full shrink-0" style={{ background: r.color }} />
+              <span className="flex-1 min-w-0 truncate">{r.name}</span>
+              <span className="text-xs text-muted whitespace-nowrap">{r.is_active ? `${r.slot_minutes} min` : "Off"}</span>
+            </li>
+          ))}
+          {!types.size && <li className="px-5 py-3 text-sm text-muted">None yet.{isAdmin ? " Add them under Settings." : ""}</li>}
+        </ul>
+      </Card>
     </div>
   );
 }

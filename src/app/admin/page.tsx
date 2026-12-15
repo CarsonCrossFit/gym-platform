@@ -280,7 +280,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   return (
                     <li key={c.id}>
                       <Link href={`/admin/schedule/session/${c.id}`} className={`flex items-center gap-3 rounded-lg px-2 min-h-11 hover:bg-subtle ${done ? "text-muted" : ""}`}>
-                        <span className="h-6 w-1 rounded-full" style={{ background: programColor(c.program_key) }} />
+                        <span className="h-6 w-1 rounded-full" style={{ background: programColor(c.program_key, ctx.settings.programs) }} />
                         <span className="w-[4.5rem] text-sm tabular-nums font-medium whitespace-nowrap">{fmtTime(c.starts_at, tz)}</span>
                         <span className="flex-1 text-sm truncate">{c.name}</span>
                         <span className="text-xs tabular-nums text-muted">{done ? `${c.attended_count} came` : `${c.booked_count}/${c.capacity}`}{c.waitlist_count ? ` +${c.waitlist_count}` : ""}</span>

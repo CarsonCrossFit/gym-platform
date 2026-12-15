@@ -82,12 +82,6 @@ export async function saveRules(_: R, fd: FormData): Promise<R> {
 export async function savePrograms(_: R, fd: FormData): Promise<R> {
   const ctx = await requireContext(ADMIN);
   const supabase = await supabaseServer();
-  const programs = ctx.settings.programs.map((p) => ({
-    ...p,
-    name: String(fd.get(`name_${p.key}`) || p.name),
-    enabled: fd.get(`enabled_${p.key}`) === "on",
-    coming_soon: fd.get(`soon_${p.key}`) === "on",
-  }));
   const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
   const hours = Object.fromEntries(days.map((d) => [d, { open: String(fd.get(`open_${d}`) || "05:00"), close: String(fd.get(`close_${d}`) || "20:00"), closed: fd.get(`closed_${d}`) === "on" }]));
   const rules: Record<string, unknown> = { ...ctx.settings.rules };
@@ -95,7 +89,7 @@ export async function savePrograms(_: R, fd: FormData): Promise<R> {
     const v = String(fd.get(`level_${k}`) ?? "").trim().slice(0, 24);
     if (fd.has(`level_${k}`)) { if (v) rules[`level_${k}`] = v; else delete rules[`level_${k}`]; }
   }
-  const { error } = await supabase.from("gym_settings").update({ programs, hours, rules }).eq("gym_id", ctx.gymId);
+  const { error } = await supabase.from("gym_settings").update({ hours, rules }).eq("gym_id", ctx.gymId);
   if (error) return { error: error.message };
   revalidatePath("/admin/settings/programs");
   return { ok: "Saved" };

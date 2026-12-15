@@ -1,29 +1,19 @@
 "use client";
 import { useActionState } from "react";
+import Link from "next/link";
 import { Card, CardHeader, Field, Input } from "@/components/ui";
 import { SubmitButton, Result, FormActions } from "@/components/form-bits";
 import { savePrograms } from "../actions";
-import type { Program, Settings } from "@/lib/types";
+import type { Settings } from "@/lib/types";
 import type { LevelNames } from "@/lib/workouts";
 
 const DAYS: [string, string][] = [["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]];
 
-export function ProgramsForm({ programs, hours, levels }: { programs: Program[]; hours: Settings["hours"]; levels: LevelNames }) {
+export function ProgramsForm({ hours, levels }: { hours: Settings["hours"]; levels: LevelNames }) {
   const [state, action] = useActionState(savePrograms, null);
   return (
     <form action={action} className="space-y-6">
-      <Card>
-        <CardHeader title="Programs" subtitle="Turn programs on or off, rename them, or show them as Coming soon in the member app." />
-        <div className="divide-y divide-line">
-          {programs.map((p) => (
-            <div key={p.key} className="flex flex-wrap items-center gap-3 px-5 py-3">
-              <Input name={`name_${p.key}`} defaultValue={p.name} aria-label={`${p.name}: name`} className="h-10 flex-1 min-w-40" />
-              <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" name={`enabled_${p.key}`} defaultChecked={p.enabled} /> On</label>
-              <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" name={`soon_${p.key}`} defaultChecked={p.coming_soon} /> Coming soon</label>
-            </div>
-          ))}
-        </div>
-      </Card>
+      <p className="text-sm text-muted">Class types, appointment types and services are on <Link href="/admin/settings/types" className="underline">Class &amp; appointment types</Link>.</p>
       <Card data-testid="level-names">
         <CardHeader title="Workout levels" subtitle="What your gym calls its three workout levels. Members pick one when they log a score, and leaderboards group by it." />
         <div className="grid gap-3 px-5 pb-5 sm:grid-cols-3">

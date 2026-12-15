@@ -28,7 +28,8 @@ export const NAV_MORE: typeof NAV_MAIN = [
 export const SETTINGS_GROUPS: { title: string; items: { href: string; label: string; owner?: boolean; words?: string }[] }[] = [
   { title: "Your gym", items: [
     { href: "/admin/settings", label: "Gym & branding", words: "name logo color accent address" },
-    { href: "/admin/settings/programs", label: "Programs, levels & hours", words: "classes open hours rx scaled advanced intermediate beginner levels" },
+    { href: "/admin/settings/types", label: "Class & appointment types", words: "programs events class types appointment types personal training pt intro recovery services colors kilo" },
+    { href: "/admin/settings/programs", label: "Workout levels & hours", words: "open hours rx scaled advanced intermediate beginner levels" },
     { href: "/admin/settings/rules", label: "Booking & billing rules", words: "cancel window late fee" },
     { href: "/admin/settings/waivers", label: "Waiver", words: "liability sign" },
     { href: "/admin/settings/website", label: "Website & widgets", words: "embed schedule widget" },

@@ -24,7 +24,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
     <div className="max-w-5xl">
       <SetCrumb id={id} label={`${s.name} · ${fmtDay(s.starts_at, tz)} ${fmtTime(s.starts_at, tz)}`} />
       <PageHeader
-        title={<span className="flex items-center gap-2"><span className="h-3 w-3 rounded-full" style={{ background: programColor(s.program_key) }} />{s.name}</span>}
+        title={<span className="flex items-center gap-2"><span className="h-3 w-3 rounded-full" style={{ background: programColor(s.program_key, ctx.settings.programs) }} />{s.name}</span>}
         subtitle={`${fmtDay(s.starts_at, tz)} · ${fmtTime(s.starts_at, tz)}–${fmtTime(s.ends_at, tz)} · ${coachNames(s.coach_ids, coaches, false) || "No coach"}`} />
       {s.status === "cancelled" && <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"><b>Cancelled.</b> {s.cancel_reason}</div>}
       <div className="grid lg:grid-cols-[1fr_320px] gap-5 items-start">

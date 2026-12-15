@@ -37,7 +37,7 @@ export default async function MemberHome() {
     me ? supabase.from("check_ins").select("id", { count: "exact", head: true }).eq("person_id", me.id) : none,
     me ? supabase.from("check_ins").select("checked_in_at, class_name").eq("person_id", me.id).order("checked_in_at", { ascending: false }).limit(1).maybeSingle() : none,
     // "Add to your training": programs their membership doesn't include yet, plus ones coming soon (Foundations is onboarding, not an add-on)
-    coveredPrograms(ctx.gymId, me?.id ?? null, ctx.settings.programs.map((p) => p.key)),
+    coveredPrograms(ctx.gymId, me?.id ?? null, ctx.settings.programs),
     me ? supabase.from("memberships").select("id, booking_locked").eq("person_id", me.id).eq("status", "past_due").limit(1).maybeSingle() : none,
     supabase.from("workouts").select("id, program_key, title, sections, benchmark").eq("gym_id", ctx.gymId).eq("day", today),
     supabase.rpc("member_shoutouts", { p_gym: ctx.gymId }),
@@ -217,7 +217,7 @@ export default async function MemberHome() {
             {programs.map((p) => (
               <Link key={p.key} href={`/app/programs/${p.key}`} data-program={p.key} className="shrink-0 w-40 rounded-xl border border-line bg-surface p-3 active:bg-bg">
                 <p className="text-sm font-semibold truncate">{p.name}</p>
-                <p className="mt-0.5 text-xs text-muted line-clamp-2 min-h-8">{PROGRAM_BLURB[p.key] ?? "Tap to learn more."}</p>
+                <p className="mt-0.5 text-xs text-muted line-clamp-2 min-h-8">{p.blurb || PROGRAM_BLURB[p.key] || "Tap to learn more."}</p>
                 <p className="mt-2 text-xs font-medium">{p.coming_soon ? <Badge tone="violet">Coming soon</Badge> : <span className="text-brand-strong">{covered ? "Ask about adding" : "Learn more"}</span>}</p>
               </Link>
             ))}

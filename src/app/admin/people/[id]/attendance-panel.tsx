@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
-import { Card, CardHeader, Badge, Empty } from "@/components/ui";
+import { Card, CardHeader, Badge, Empty, ButtonLink } from "@/components/ui";
 import { fmtDay, fmtTime } from "@/lib/time";
 import { fmtDateTime } from "@/lib/utils";
 import { FoundationsButtons, BookForPerson } from "./attendance-client";
-import { CalendarCheck2 } from "lucide-react";
+import { CalendarCheck2, CalendarClock } from "lucide-react";
 
 const ST: Record<string, { label: string; tone: "green" | "blue" | "yellow" | "red" | "gray" }> = {
   attended: { label: "Attended", tone: "green" }, booked: { label: "Booked", tone: "blue" }, waitlisted: { label: "Waitlist", tone: "yellow" },
@@ -40,7 +40,7 @@ export async function AttendancePanel({ personId, gymId, tz, foundations, isStaf
           <Card className="p-4"><p className="text-xs text-muted">Late cancels</p><p className={`text-3xl font-semibold mt-1 ${n("late_cancelled") ? "text-amber-700" : ""}`}>{n("late_cancelled")}</p></Card>
         </div>
         <Card>
-          <CardHeader title="Upcoming" action={isStaff ? <BookForPerson personId={personId} /> : undefined} />
+          <CardHeader title="Upcoming" action={isStaff ? <span className="flex flex-wrap gap-2"><BookForPerson personId={personId} /><ButtonLink size="sm" variant="outline" href={`/admin/schedule/book?person=${personId}`} data-testid="book-appt-for"><CalendarClock size={14} />Appointment</ButtonLink></span> : undefined} />
           {upcoming.length === 0 ? <p className="px-5 pb-4 text-sm text-muted">Nothing booked.</p> : (
             <ul className="divide-y divide-line text-sm">
               {upcoming.map((r) => (

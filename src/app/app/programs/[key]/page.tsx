@@ -17,7 +17,7 @@ export default async function ProgramPage({ params }: { params: Promise<{ key: s
   const p = ctx.settings.programs.find((x) => x.key === key && (x.enabled || x.coming_soon));
   if (!p) notFound();
   const { me } = await myFamily(ctx);
-  const covered = await coveredPrograms(ctx.gymId, me?.id ?? null, ctx.settings.programs.map((x) => x.key));
+  const covered = await coveredPrograms(ctx.gymId, me?.id ?? null, ctx.settings.programs);
   const has = !p.coming_soon && !!covered?.has(p.key);
   const soon = !!p.coming_soon;
   return (
@@ -26,7 +26,7 @@ export default async function ProgramPage({ params }: { params: Promise<{ key: s
       <Link href="/app" className="inline-flex items-center gap-1 text-sm text-muted -mb-2"><ChevronLeft size={16} />Home</Link>
       <div className="flex items-center gap-2"><h1 className="text-2xl font-bold tracking-tight">{p.name}</h1>{soon ? <Badge tone="violet">Coming soon</Badge> : has ? <Badge tone="green">In your membership</Badge> : null}</div>
       <Card className="p-5 space-y-4" data-testid="program-page" data-state={soon ? "soon" : has ? "has" : "add"}>
-        <p>{PROGRAM_BLURB[p.key] ?? `${p.name} at ${ctx.gymName}.`}</p>
+        <p>{p.blurb || PROGRAM_BLURB[p.key] || `${p.name} at ${ctx.gymName}.`}</p>
         {has ? (
           <ButtonLink href={`/app/schedule?program=${p.key}`} size="lg" className="w-full">See {p.name} classes</ButtonLink>
         ) : (

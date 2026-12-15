@@ -5,18 +5,18 @@ import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Dialog } from "@/components/dialog";
-import { Button, Input, Select, Field, Toggle, Textarea, Badge, Card } from "@/components/ui";
+import { Button, Input, Select, Field, Badge } from "@/components/ui";
 import { SubmitButton, Result, FormActions } from "@/components/form-bits";
 import { parseTimes, hhmmLabel, DAY_SHORT } from "@/lib/time";
-import { cn } from "@/lib/utils";
-import { addTemplates, updateTemplate, endTemplate, addOneOff, addClosure, removeClosure, coverSub, saveResource, copyDay } from "./actions";
-import { Plus, CalendarPlus, Ban, Copy, Pencil, Trash2, ChevronDown, MonitorSmartphone } from "lucide-react";
+import { classTypes } from "@/lib/event-types";
+import { addTemplates, updateTemplate, endTemplate, addOneOff, addClosure, removeClosure, coverSub, copyDay } from "./actions";
+import { Plus, CalendarPlus, Ban, Copy, Pencil, Trash2, MonitorSmartphone } from "lucide-react";
 
 type R = { error?: string; ok?: string } | null;
 type Coach = { id: string; name: string; first: string };
 type Program = { key: string; name: string; coming_soon?: boolean };
 
-const CLASS_PROGRAMS = (ps: Program[]) => ps.filter((p) => !["pt", "recovery", "nutrition"].includes(p.key));
+const CLASS_PROGRAMS = (ps: Program[]) => classTypes(ps);
 
 function CoachPicker({ coaches, selected = [] }: { coaches: Coach[]; selected?: string[] }) {
   return (
@@ -242,53 +242,3 @@ export function SubRequestRow({ id, title, who, coaches, href }: { id: string; t
   );
 }
 
-/* ---------------- Appointment types (Recovery Room, PT, intro) ---------------- */
-type Res = { id: string; kind: string; name: string; description: string | null; staff_person_id: string | null; slot_minutes: number; buffer_minutes: number; min_notice_minutes: number; max_per_day: number; hours: Record<string, string[][]> | null; is_active: boolean };
-const KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-export function ResourceEditor({ r, coaches, isAdmin }: { r: Res | null; coaches: Coach[]; isAdmin: boolean }) {
-  const [open, setOpen] = useState(!r ? false : false);
-  const [state, action] = useActionState(saveResource.bind(null, r?.id ?? null), null);
-  const [gymHours, setGymHours] = useState(!r || !r.hours);
-  const hrs = (k: string) => (r?.hours?.[k] ?? []).map((w) => `${hhmmLabel(w[0])}-${hhmmLabel(w[1])}`.replace(/:00/g, "").replace(/ /g, "").toLowerCase()).join(", ");
-  if (!r && !open) return <Button variant="outline" className="w-full" onClick={() => setOpen(true)}><Plus size={16} />Add an appointment type</Button>;
-  return (
-    <Card>
-      <button type="button" onClick={() => setOpen(!open)} className="w-full px-4 py-3 flex items-center gap-3 text-left">
-        <span className="flex-1">
-          <span className="block font-medium">{r?.name ?? "New appointment type"}</span>
-          {r && <span className="block text-xs text-muted">{r.slot_minutes}-min slots{r.buffer_minutes ? ` + ${r.buffer_minutes} min reset` : ""} · {r.hours ? "custom hours" : "gym hours"}{r.is_active ? "" : " · off"}</span>}
-        </span>
-        {r && <Badge tone={r.kind === "recovery" ? "yellow" : r.kind === "intro" ? "blue" : "violet"}>{r.kind === "recovery" ? "Recovery" : r.kind === "intro" ? "Intro" : "PT"}</Badge>}
-        <ChevronDown size={16} className={cn("text-muted transition", open && "rotate-180")} />
-      </button>
-      {open && (
-        <form action={action} className="px-4 pb-4 space-y-3 border-t border-line pt-3">
-          <fieldset disabled={!isAdmin} className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Type"><Select name="kind" defaultValue={r?.kind ?? "recovery"}><option value="recovery">Recovery Room</option><option value="pt">Personal training</option><option value="intro">Intro session</option></Select></Field>
-              <Field label="Name"><Input name="name" defaultValue={r?.name ?? ""} placeholder="Infrared sauna" /></Field>
-            </div>
-            <Field label="Description (members see it)"><Textarea name="description" defaultValue={r?.description ?? ""} className="min-h-16" /></Field>
-            <Field label="Coach (PT and intros)"><Select name="staff_person_id" defaultValue={r?.staff_person_id ?? ""}><option value="">None</option>{coaches.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Slot length (min)"><Input name="slot_minutes" type="number" defaultValue={r?.slot_minutes ?? 30} /></Field>
-              <Field label="Reset time after (min)" hint="Cleaning, sauna cool-down"><Input name="buffer_minutes" type="number" defaultValue={r?.buffer_minutes ?? 0} /></Field>
-              <Field label="Book at least (min) ahead"><Input name="min_notice_minutes" type="number" defaultValue={r?.min_notice_minutes ?? 60} /></Field>
-              <Field label="Max per person per day"><Input name="max_per_day" type="number" defaultValue={r?.max_per_day ?? 1} /></Field>
-            </div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="use_gym_hours" checked={gymHours} onChange={(e) => setGymHours(e.target.checked)} />Available whenever the gym is open</label>
-            {!gymHours && (
-              <div className="space-y-1.5">
-                {KEYS.map((k, i) => (
-                  <div key={k} className="flex items-center gap-2"><span className="w-10 text-sm text-muted">{DAY_SHORT[i]}</span><Input name={`hours_${k}`} defaultValue={hrs(k)} placeholder="6am-10am, 4pm-7pm" className="h-9 text-sm" /></div>
-                ))}
-              </div>
-            )}
-            <Toggle name="is_active" defaultChecked={r?.is_active ?? true} label="Members can book this" />
-          </fieldset>
-          {isAdmin && <FormActions state={state}><SubmitButton>Save</SubmitButton></FormActions>}
-        </form>
-      )}
-    </Card>
-  );
-}

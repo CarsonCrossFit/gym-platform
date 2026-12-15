@@ -74,14 +74,14 @@ export default async function CoachToday({ searchParams }: { searchParams: Promi
       <section>
         <h2 className="font-semibold mb-2">Today</h2>
         {todays.length === 0 ? <Card className="p-4 text-sm text-muted">{showAll ? "No more classes today." : "You're not coaching today."}</Card> : (
-          <div className="space-y-2">{todays.map((s) => <ClassCard key={s.id} s={s} tz={tz} coach={coachNames(s.coach_ids, coaches)} big />)}</div>
+          <div className="space-y-2">{todays.map((s) => <ClassCard key={s.id} s={s} tz={tz} color={programColor(s.program_key, ctx.settings.programs)} coach={coachNames(s.coach_ids, coaches)} big />)}</div>
         )}
       </section>
 
       {later.length > 0 && (
         <section>
           <h2 className="font-semibold mb-2">This week</h2>
-          <Card className="overflow-hidden"><ShowMore as="div" className="divide-y divide-line" first={3} step={10} noun="classes">{later.slice(0, 30).map((s) => <ClassCard key={s.id} s={s} tz={tz} coach={coachNames(s.coach_ids, coaches)} day flat />)}</ShowMore></Card>
+          <Card className="overflow-hidden"><ShowMore as="div" className="divide-y divide-line" first={3} step={10} noun="classes">{later.slice(0, 30).map((s) => <ClassCard key={s.id} s={s} tz={tz} color={programColor(s.program_key, ctx.settings.programs)} coach={coachNames(s.coach_ids, coaches)} day flat />)}</ShowMore></Card>
         </section>
       )}
 
@@ -93,11 +93,11 @@ export default async function CoachToday({ searchParams }: { searchParams: Promi
   );
 }
 
-function ClassCard({ s, tz, coach, big, day, flat }: { s: Session; tz: string; coach: string; big?: boolean; day?: boolean; flat?: boolean }) {
+function ClassCard({ s, tz, color, coach, big, day, flat }: { s: Session; tz: string; color: string; coach: string; big?: boolean; day?: boolean; flat?: boolean }) {
   const now = Date.now(), live = new Date(s.starts_at).getTime() - 15 * 60000 < now && new Date(s.ends_at).getTime() > now;
   return (
     <Link href={`/coach/class/${s.id}`} className="block">
-      <Card className={cn("flex items-center gap-3 px-4 transition", big ? "py-4" : "py-2.5", flat && "rounded-none border-0 hover:bg-subtle")} style={{ borderLeft: `4px solid ${programColor(s.program_key)}` }}>
+      <Card className={cn("flex items-center gap-3 px-4 transition", big ? "py-4" : "py-2.5", flat && "rounded-none border-0 hover:bg-subtle")} style={{ borderLeft: `4px solid ${color}` }}>
         <div className="w-24 max-sm:w-auto max-sm:min-w-[4.5rem] shrink-0">
           {day && <p className="text-xs text-muted whitespace-nowrap">{fmtYmd(s.local_date, { weekday: "short", month: "short", day: "numeric" })}</p>}
           <p className={cn("font-semibold tabular-nums whitespace-nowrap", big && "text-lg")}>{fmtTime(s.starts_at, tz)}</p>

@@ -182,34 +182,6 @@ export async function coverSub(id: string, coachPersonId?: string): Promise<R> {
   return done("Covered. The class now shows the new coach.");
 }
 
-/** Appointment types: Recovery Room, PT, intros. */
-export async function saveResource(id: string | null, _: R | null, fd: FormData): Promise<R> {
-  const ctx = await requireContext(ADMIN);
-  const supabase = await supabaseServer();
-  const hours: Record<string, string[][]> = {};
-  let custom = false, badDay = "";
-  for (const k of ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]) {
-    const raw = String(fd.get(`hours_${k}`) || "").trim();
-    if (!raw) { hours[k] = []; continue; }
-    custom = true;
-    const wins = raw.split(",").map((w) => w.trim()).filter(Boolean).map((w) => w.split(/\s*(?:-|–|to)\s*/).map((x) => parseTimes(x).times[0]));
-    if (wins.some((w) => w.length !== 2 || !w[0] || !w[1] || w[0] >= w[1])) badDay = k;
-    hours[k] = wins as string[][];
-  }
-  if (badDay) return { error: `Hours for ${badDay} should look like "6am-10am, 4pm-7pm".` };
-  const row = {
-    gym_id: ctx.gymId, kind: String(fd.get("kind")), name: String(fd.get("name") || "").trim(),
-    description: String(fd.get("description") || "").trim() || null,
-    staff_person_id: String(fd.get("staff_person_id") || "") || null,
-    slot_minutes: num(fd.get("slot_minutes"), 30), buffer_minutes: Math.max(0, Number(fd.get("buffer_minutes")) || 0),
-    min_notice_minutes: Math.max(0, Number(fd.get("min_notice_minutes")) || 0), max_per_day: num(fd.get("max_per_day"), 1),
-    hours: fd.get("use_gym_hours") === "on" || !custom ? null : hours, is_active: fd.get("is_active") === "on",
-  };
-  if (!row.name) return { error: "Give it a name." };
-  const { error } = id ? await supabase.from("resources").update(row).eq("id", id).eq("gym_id", ctx.gymId) : await supabase.from("resources").insert(row);
-  return error ? { error: error.message } : done("Saved.");
-}
-
 export async function setFoundations(personId: string, status: "required" | "complete" | "exempt" | "not_required"): Promise<R> {
   await requireContext(STAFF);
   const supabase = await supabaseServer();

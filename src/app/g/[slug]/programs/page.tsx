@@ -37,7 +37,7 @@ export default async function ProgramsPage({ params }: { params: Promise<{ slug:
               <p className="font-bold text-xl flex-1">{p.name}</p>
               {p.coming_soon && <span className="rounded-full bg-violet-50 text-violet-700 text-xs font-semibold px-2.5 py-1">Coming soon</span>}
             </div>
-            <p className="text-muted mt-2">{p.description || BLURB[p.key] || ""}</p>
+            <p className="text-muted mt-2">{p.blurb || p.description || BLURB[p.key] || ""}</p>
           </div>
         ))}
       </div>

@@ -11,7 +11,7 @@ import { PartyPopper } from "lucide-react";
 
 type Slot = { starts_at: string; available: boolean; reason: string | null };
 
-export function SlotPicker({ resourceId, personId, name, tz, slots }: { resourceId: string; personId: string; name: string; tz: string; slots: Slot[] }) {
+export function SlotPicker({ resourceId, personId, name, tz, slots, doneText = "Booked! It's on your list under Appointments." }: { resourceId: string; personId: string; name: string; tz: string; slots: Slot[]; doneText?: string }) {
   const router = useRouter();
   const [pick, setPick] = useState<Slot | null>(null);
   const [res, setRes] = useState<BookResult | null>(null);
@@ -20,7 +20,7 @@ export function SlotPicker({ resourceId, personId, name, tz, slots }: { resource
   if (!shown.length) return <div className="rounded-2xl border border-dashed border-line p-8 text-center text-sm text-muted">No open times this day. Try another day.</div>;
   return (
     <>
-      {res?.ok && <div role="status" className="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-900 flex gap-2"><PartyPopper size={18} />Booked! It&apos;s on your list under Recovery Room &amp; appointments.</div>}
+      {res?.ok && <div role="status" className="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-900 flex gap-2"><PartyPopper size={18} />{doneText}</div>}
       <div className="grid grid-cols-3 gap-2">
         {shown.map((s) => (
           <button key={s.starts_at} disabled={!s.available} onClick={() => { setRes(null); setPick(s); }}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { memberCanSee, asBooking } from "@/lib/event-types";
 import { requireContext } from "@/lib/context";
 import { supabaseServer, supabaseAdmin } from "@/lib/supabase/server";
 import { myFamily } from "@/lib/member";
@@ -34,7 +35,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     Promise.all([
       ensureSessions(ctx).then(() => (searching ? base.in("local_date", days) : base.eq("local_date", day)).order("starts_at")),
       getCoaches(ctx),
-      supabase.from("resources").select("id").eq("gym_id", ctx.gymId).eq("is_active", true).limit(1),
+      supabase.from("resources").select("id, name, booking").eq("gym_id", ctx.gymId).eq("is_active", true).order("sort_order"),
     ]),
   ]);
   const who = family.find((f) => f.id === sp.for) ?? family[0] ?? null;
@@ -91,7 +92,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
   const items: ClassItem[] = list.map((s) => {
     const b = byS.get(s.id);
     return {
-      id: s.id, name: s.name, starts_at: s.starts_at, ends_at: s.ends_at, color: programColor(s.program_key), coach: coachNames(s.coach_ids, coaches),
+      id: s.id, name: s.name, starts_at: s.starts_at, ends_at: s.ends_at, color: programColor(s.program_key, ctx.settings.programs), coach: coachNames(s.coach_ids, coaches),
       room: s.room, note: s.note, capacity: s.capacity, booked: s.booked_count, waiting: s.waitlist_count, cancelled: s.status === "cancelled", cancel_reason: s.cancel_reason,
       going: rosterOn ? going.get(s.id) ?? [] : undefined,
       booking: b && ["booked", "waitlisted", "attended"].includes(b.status) ? { id: b.id, status: b.status, position: positions.get(b.id) ?? null } : null,
@@ -116,6 +117,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     return `/app/schedule?${u}`;
   };
   const isMember = me && !["lead", "former", "cancelled"].includes(me.status);
+  const bookable = ((resources ?? []) as { id: string; name: string; booking: string }[]).filter((r) => memberCanSee(asBooking(r.booking), !!isMember));
   const today = todayFor(ctx);
 
   return (
@@ -169,7 +171,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
           <Link href={q({ program: null })} className={cn("h-8 px-3 shrink-0 rounded-full text-sm grid place-items-center border", !program ? "bg-ink text-white border-ink" : "border-line bg-surface")}>All</Link>
           {programKeys.map((k) => (
             <Link key={k} href={q({ program: k })} className={cn("h-8 px-3 shrink-0 rounded-full text-sm grid place-items-center border gap-1.5 inline-flex items-center", program === k ? "bg-ink text-white border-ink" : "border-line bg-surface")}>
-              <span className="h-2 w-2 rounded-full" style={{ background: programColor(k) }} />{progName(k)}
+              <span className="h-2 w-2 rounded-full" style={{ background: programColor(k, ctx.settings.programs) }} />{progName(k)}
             </Link>
           ))}
         </>}
@@ -185,9 +187,9 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         </Link>
       )}
 
-      {(resources?.length ?? 0) > 0 && (
-        <Link href="/app/book" className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4">
-          <div className="flex-1"><p className="font-semibold">{isMember ? "Recovery Room & appointments" : "Book an intro"}</p><p className="text-sm text-muted">{isMember ? "Sauna, compression boots, personal training" : "Meet a coach, try a workout, no pressure"}</p></div>
+      {bookable.length > 0 && (
+        <Link href="/app/book" className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4" data-testid="appointments-link">
+          <div className="flex-1 min-w-0"><p className="font-semibold">{isMember ? "Appointments" : "Book an intro"}</p><p className="text-sm text-muted truncate">{isMember ? bookable.slice(0, 3).map((r) => r.name).join(", ") + (bookable.length > 3 ? "…" : "") : "Meet a coach, try a workout, no pressure"}</p></div>
           <ChevronRight className="text-muted" />
         </Link>
       )}

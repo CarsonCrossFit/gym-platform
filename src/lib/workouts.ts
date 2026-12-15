@@ -191,8 +191,11 @@ export function percentTable(max: number, pcts = [50, 60, 65, 70, 75, 80, 85, 90
 }
 
 /** Programs that get workouts (classes, not appointments). */
-export function workoutPrograms(programs: { key: string; name: string; enabled?: boolean; coming_soon?: boolean }[]) {
-  return programs.filter((p) => p.enabled !== false && !["pt", "recovery", "nutrition", "open_gym"].includes(p.key));
+/** Class types with daily programming (Settings > Class & appointment types > "Has daily workouts"). */
+export function workoutPrograms<T extends { key: string; name: string; enabled?: boolean; coming_soon?: boolean; type?: "class" | "appointment"; workouts?: boolean }>(programs: T[]) {
+  // same rule as hasWorkouts() in event-types.ts (kept here because unit tests load this file on its own)
+  const service = (p: T) => (p.type ?? (["pt", "recovery", "nutrition"].includes(p.key) ? "appointment" : "class")) === "appointment";
+  return programs.filter((p) => p.enabled !== false && !service(p) && (p.workouts ?? p.key !== "open_gym"));
 }
 
 export function emptySection(kind: SectionKind = "wod"): Section {

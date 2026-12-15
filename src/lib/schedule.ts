@@ -2,6 +2,8 @@ import "server-only";
 import { supabaseServer, supabaseAdmin } from "./supabase/server";
 import type { GymContext } from "./context";
 import { localDate, addDays } from "./time";
+import type { Program } from "./types";
+import { colorFor } from "./event-types";
 
 export type Session = {
   id: string; gym_id: string; template_id: string | null; local_date: string; program_key: string; name: string;
@@ -56,12 +58,8 @@ export type Coach = Awaited<ReturnType<typeof getCoaches>>[number];
 export const coachNames = (ids: string[], coaches: Coach[], first = true) =>
   ids.map((id) => coaches.find((c) => c.id === id)).filter(Boolean).map((c) => (first ? c!.first.replace(/ \(sample\)$/, "") : c!.name)).join(" & ");
 
-/** Program colors for calendar chips (identity only; text stays in ink colors). */
-export const PROGRAM_COLOR: Record<string, string> = {
-  crossfit: "#2563eb", open_gym: "#64748b", oly: "#9333ea", bootcamp: "#ea580c", youth: "#059669",
-  foundations: "#db2777", pt: "#0891b2", recovery: "#ca8a04", nutrition: "#65a30d",
-};
-export const programColor = (k: string) => PROGRAM_COLOR[k] ?? "#6b7280";
+/** Class type colors for calendar chips (identity only; text stays in ink colors). The gym can pick its own. */
+export const programColor = (k: string, programs?: Program[] | null) => colorFor(k, programs);
 export const programName = (ctx: GymContext, k: string) => ctx.settings.programs.find((p) => p.key === k)?.name ?? k;
 
 /** Booking-window days for the member date strip. */

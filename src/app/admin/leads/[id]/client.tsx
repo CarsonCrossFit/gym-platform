@@ -169,7 +169,7 @@ export function IntroPanel({ personId, firstName, tz, today, resources, intro }:
       </div>
     );
   }
-  if (!resources.length) return <p className="text-sm text-muted">Add an intro appointment type under Schedule &gt; Recovery Room &amp; appointments (kind: Intro) to book intros here.</p>;
+  if (!resources.length) return <p className="text-sm text-muted">Add an appointment type that anyone can book (Settings &gt; Class &amp; appointment types) to book intros here.</p>;
   return (
     <div className="space-y-3">
       <p className="text-sm">{intro?.status === "no_show" ? `${firstName} missed their intro. Book a new time:` : `Book ${firstName}'s free intro:`}</p>
