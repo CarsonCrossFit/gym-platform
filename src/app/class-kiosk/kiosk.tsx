@@ -8,23 +8,28 @@ import type { ThemePref } from "@/lib/app-tabs";
 import { buzz } from "@/components/phone-helpers";
 import { WaiverFix, useResumeAfterWaiver } from "@/components/roster";
 import { checkIn, undoCheckIn, searchPeople, bookClass, type BookResult } from "@/lib/booking-actions";
-import { logScore, deleteScore } from "@/lib/workout-actions";
-import { kioskPrs, type KioskPr } from "./actions";
-import { sectionLabel, formatLine, levelOptions, cappedParts, liftLabel, LIFTS, type LevelNames, type Section, type ScoreType } from "@/lib/workouts";
+import { kioskPrs, kioskScore, kioskSkip, kioskClear, type KioskPr, type SkipReason } from "./actions";
+import { sectionLabel, formatLine, levelOptions, cappedParts, liftLabel, parseScore, LIFTS, type LevelNames, type Section, type ScoreType } from "@/lib/workouts";
 import { fmtYmd, addDays } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import type { RosterRow } from "@/lib/roster";
-import { Check, ChevronLeft, ChevronRight, LogOut, RefreshCw, Trophy, UserPlus, UserCheck, Gauge, Loader2, CheckCheck, Search, X, Delete, Sparkles, ArrowRight } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, LogOut, RefreshCw, Trophy, UserPlus, UserCheck, Gauge, Loader2, CheckCheck, Search, X, Delete, Sparkles, ArrowRight, ListOrdered } from "lucide-react";
 
 export type KioskClass = {
   id: string; name: string; starts_at: string; ends_at: string; program: string; programName: string;
   booked: number; here: number; capacity: number; coach: string; mine: boolean;
 };
-export type KioskScore = { id: string; person_id: string; section: number; display: string; division: string; note: string | null; is_pr: boolean; prev_display: string | null };
+export type KioskScore = { id: string; person_id: string; section: number; value: number; display: string; division: string; note: string | null; is_pr: boolean; prev_display: string | null };
+export type KioskSkip = { person_id: string; section: number; reason: SkipReason };
+/** What the coach just entered, shown at once while it saves (seq tells a late answer from an old save apart). */
+type Local = { score: KioskScore | null; skip: SkipReason | null; seq: number; saving?: boolean };
+type Saved = { error?: string; ok?: boolean; id?: string; pr?: boolean };
+const SKIP_LABEL: Record<SkipReason, string> = { no_score: "No score", left_early: "Left early" };
+const DIV_RANK: Record<string, number> = { rx: 0, scaled: 1, foundations: 2 };
 export type KioskMode = "in" | "score" | "pr";
 type Msg = BookResult & { pid?: string; act?: "book" | "checkin" | "walkin" };
 type Person = { person_id: string; name: string; first_name: string; photo: string | null };
-type Panel = { kind: "score"; pid: string } | { kind: "pr"; person: Person | null } | { kind: "add" } | null;
+type Panel = { kind: "score"; pid: string } | { kind: "pr"; person: Person | null } | { kind: "add" } | { kind: "board" } | null;
 
 const FLAG: Record<string, string> = {
   red: "bg-red-50 text-red-700", yellow: "bg-amber-50 text-amber-800", green: "bg-emerald-50 text-emerald-800",
@@ -47,11 +52,11 @@ function maxOf(prs: KioskPr[] | undefined | null, lift: string | null): { w: num
  * Check in (tap = in, tap twice = undo), Scores (tap = number pad, Save & next walks the class),
  * PRs (every tile shows that athlete's max and working weight for today's lift; tap = their PR card).
  */
-export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, classes, selected, rows, workout, scores, prs, todayLift, pcts, initialMode, names, exitHref }: {
+export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, classes, selected, rows, workout, scores, skips, prs, todayLift, pcts, initialMode, names, exitHref }: {
   theme?: ThemePref; gymName: string; logo: string | null; tz: string; day: string; today: string;
   classes: KioskClass[]; selected: string | null; rows: RosterRow[];
   workout: { id: string; title: string | null; sections: Section[] } | null;
-  scores: KioskScore[]; prs: Record<string, KioskPr[]>; todayLift: string | null; pcts: number[]; initialMode: KioskMode;
+  scores: KioskScore[]; skips: KioskSkip[]; prs: Record<string, KioskPr[]>; todayLift: string | null; pcts: number[]; initialMode: KioskMode;
   names: LevelNames; canWaive: boolean; exitHref: string;
 }) {
   const router = useRouter();
@@ -105,15 +110,27 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
   const waiting = rows.filter((r) => r.status === "waitlisted");
   const here = active.filter((r) => statusOf(r) === "attended");
   const notYet = active.filter((r) => statusOf(r) !== "attended");
-  const scoreOf = (pid: string, section: number) => scores.find((s) => s.person_id === pid && s.section === section) ?? null;
+  // scores: what the server sent, with anything the coach just entered on top (shown at once, saved in the background)
+  const [local, setLocal] = useState<Record<string, Local>>({});
+  const seq = useRef(0);
+  const keyOf = (pid: string, section: number) => `${pid}:${section}`;
+  const scoreOf = (pid: string, section: number): KioskScore | null => {
+    const l = local[keyOf(pid, section)];
+    return l ? l.score : scores.find((s) => s.person_id === pid && s.section === section) ?? null;
+  };
+  const skipOf = (pid: string, section: number): SkipReason | null => {
+    const l = local[keyOf(pid, section)];
+    return l ? l.skip : skips.find((s) => s.person_id === pid && s.section === section)?.reason ?? null;
+  };
+  const doneFor = (pid: string) => partIdx != null && (!!scoreOf(pid, partIdx) || !!skipOf(pid, partIdx));
   // scoring walks people who are here first, then anyone else booked
   const order = [...here, ...notYet];
-  const doneCount = partIdx == null ? 0 : order.filter((r) => scoreOf(r.person_id, partIdx)).length;
+  const doneCount = order.filter((r) => doneFor(r.person_id)).length;
   const nextAfter = (pid: string) => {
     if (partIdx == null) return null;
     const i = order.findIndex((r) => r.person_id === pid);
     const rest = [...order.slice(i + 1), ...order.slice(0, Math.max(i, 0))];
-    return rest.find((r) => !scoreOf(r.person_id, partIdx)) ?? null;
+    return rest.find((r) => !doneFor(r.person_id)) ?? null;
   };
 
   const started = !!current && nowMs > 0 && new Date(current.starts_at).getTime() - 15 * 60000 < nowMs;
@@ -150,6 +167,45 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
       setTimeout(() => setOpt({}), 4000);
     });
   };
+  /** Shows a score change at once and saves it in the background; if the save fails it's put back and the coach is told. */
+  const commit = (who: RosterRow, sec: number, now: { score: KioskScore | null; skip: SkipReason | null }, run: () => Promise<Saved>, what: string) => {
+    const k = keyOf(who.person_id, sec);
+    const mine = ++seq.current;
+    const before = local[k];
+    setLocal((m) => ({ ...m, [k]: { ...now, seq: mine, saving: true } }));
+    run().catch((): Saved => ({ error: "The connection dropped." })).then((r) => {
+      if (r.error) {
+        setLocal((m) => { if (m[k]?.seq !== mine) return m; const n = { ...m }; if (before) n[k] = before; else delete n[k]; return n; });
+        setMsg({ ok: false, message: `${what} for ${who.first_name} didn't save: ${r.error} Tap ${who.first_name} to try again.` });
+        return;
+      }
+      setLocal((m) => (m[k]?.seq !== mine ? m : { ...m, [k]: { ...m[k], saving: false, score: m[k].score && { ...m[k].score, id: r.id || m[k].score.id, is_pr: !!r.pr } } }));
+      if (r.pr) { buzz(); setToast({ text: `New PR for ${who.first_name}! ${now.score?.display ?? ""}`, pr: true }); }
+    });
+  };
+  const saveScore = (who: RosterRow, sec: number, raw: string, division: string) => {
+    const type = workout?.sections[sec]?.score;
+    if (!workout || !type || type === "none") return null;
+    const p = parseScore(type, raw);
+    if ("error" in p) return null;
+    const prev = scoreOf(who.person_id, sec);
+    commit(who, sec, { score: { id: prev?.id ?? "", person_id: who.person_id, section: sec, value: p.value, display: p.display, division, note: prev?.note ?? null, is_pr: false, prev_display: null }, skip: null },
+      () => kioskScore(workout.id, sec, who.person_id, type, raw, division), "The score");
+    return p.display;
+  };
+  const skipScore = (who: RosterRow, sec: number, reason: SkipReason) =>
+    workout && commit(who, sec, { score: null, skip: reason }, () => kioskSkip(workout.id, sec, who.person_id, reason), "Do not score");
+  const clearScore = (who: RosterRow, sec: number) =>
+    workout && commit(who, sec, { score: null, skip: null }, () => kioskClear(workout.id, sec, who.person_id), "Clearing the score");
+  /** After a save: on to the next athlete without a score, or close when everyone's done. */
+  const advance = (who: RosterRow, goNext: boolean, text: string) => {
+    setToast({ text });
+    if (!goNext) { setPanel(null); return; }
+    const n = nextAfter(who.person_id);
+    if (n) setPanel({ kind: "score", pid: n.person_id });
+    else { setPanel(null); setToast({ text: "Everyone's scored. Nice work!" }); }
+  };
+
   const tap = (r: RosterRow) => {
     if (mode === "in") toggle(r);
     else if (mode === "score") { if (partIdx != null) setPanel({ kind: "score", pid: r.person_id }); }
@@ -167,6 +223,15 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
   const ring = active.length ? here.length / active.length : 0;
   const scoringPart = partIdx != null ? workout?.sections[partIdx] ?? null : null;
   const scorePerson = panel?.kind === "score" ? active.find((x) => x.person_id === panel.pid) ?? null : null;
+  // the side leaderboard for the part being scored: level first, then best score
+  const showBoard = mode === "score" && !!workout && partIdx != null && active.length > 0;
+  const board = partIdx == null ? [] : order.flatMap((r) => { const sc = scoreOf(r.person_id, partIdx); return sc ? [{ r, sc }] : []; })
+    .sort((x, y) => (DIV_RANK[x.sc.division] ?? 3) - (DIV_RANK[y.sc.division] ?? 3) || (scoringPart?.score === "time" ? x.sc.value - y.sc.value : y.sc.value - x.sc.value));
+  const boardSkipped = partIdx == null ? [] : order.flatMap((r) => { const sk = skipOf(r.person_id, partIdx); return sk ? [{ r, sk }] : []; });
+  const boardEl = (inPanel: boolean) => scoringPart && (
+    <Board part={scoringPart} entries={board} skipped={boardSkipped} names={names} inPanel={inPanel} current={scorePerson?.person_id ?? null}
+      onPick={(pid) => setPanel({ kind: "score", pid })} />
+  );
 
   return (
     <div className={cn("kiosk min-h-dvh bg-bg text-ink flex flex-col pb-32", theme === "dark" && "app-dark", theme === "auto" && "app-auto")} data-testid="class-kiosk">
@@ -253,6 +318,7 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
                   </button>
                 ))}
               </div>
+              <LensButton onClick={() => setPanel({ kind: "board" })} testId="kiosk-board-open" className="lg:hidden"><ListOrdered size={17} />Leaderboard</LensButton>
               <div className="ml-auto flex items-center gap-3 text-sm text-muted" data-testid="kiosk-score-progress">
                 <span className="tabular-nums"><b className="text-ink">{doneCount}</b> / {order.length} scored</span>
                 <span className="h-1.5 w-28 rounded-full bg-subtle overflow-hidden"><span className="block h-full bg-brand rounded-full transition-[width] duration-500" style={{ width: `${order.length ? (doneCount / order.length) * 100 : 0}%` }} /></span>
@@ -287,10 +353,13 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
               <button type="button" onClick={() => setPanel({ kind: "add" })} className="mt-3 inline-flex items-center gap-2 rounded-full bg-brand text-brand-fg px-5 h-12 font-semibold"><UserPlus size={18} />Add walk-ins</button>
             </div>
           ) : (
-            <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3" data-testid="kiosk-roster">
+            <div className={cn(showBoard && "lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-5 lg:items-start")}>
+            <ul className={cn("grid grid-cols-2 sm:grid-cols-3 gap-3", showBoard ? "lg:grid-cols-3 xl:grid-cols-4" : "lg:grid-cols-4 xl:grid-cols-5")} data-testid="kiosk-roster">
               {active.map((r) => {
                 const inn = statusOf(r) === "attended";
                 const sc = mode === "score" && partIdx != null ? scoreOf(r.person_id, partIdx) : null;
+                const sk = mode === "score" && partIdx != null && !sc ? skipOf(r.person_id, partIdx) : null;
+                const saving = mode === "score" && partIdx != null && !!local[keyOf(r.person_id, partIdx)]?.saving;
                 const mx = mode === "pr" ? maxOf(prs[r.person_id], lift) : null;
                 const dim = mode !== "in" && !inn;
                 return (
@@ -301,6 +370,7 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
                       className={cn("kiosk-tile relative w-full h-full min-h-[176px] rounded-3xl p-4 flex flex-col items-center text-center border transition-all duration-300 active:scale-[0.97]",
                         mode === "in" && inn ? "kiosk-in border-brand bg-brand-soft" : "border-line bg-surface hover:bg-subtle",
                         arm === r.booking_id && "border-amber-400 bg-amber-50", dim && "opacity-55")}>
+                      {saving && <span className="kiosk-live absolute top-3 right-3 h-2 w-2 rounded-full bg-brand" data-saving aria-label="Saving" />}
                       <span className="relative">
                         <span className={cn("absolute -inset-1 rounded-full transition", mode === "in" && inn ? "ring-2 ring-brand" : "ring-1 ring-line")} />
                         <BigAvatar name={r.name} src={r.photo} />
@@ -322,6 +392,11 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
                             <span className="block text-2xl font-bold tabular-nums tracking-tight" data-score-display>{sc.display}</span>
                             <span className="flex items-center justify-center gap-1 text-[11px] text-muted">{sc.is_pr && <span className="inline-flex items-center gap-0.5 text-amber-700 font-semibold"><Trophy size={11} />PR</span>}{scoringPart?.score !== "load" && levelOptions(names).find((d) => d.key === sc.division)?.label}</span>
                           </span>
+                        ) : sk ? (
+                          <span className="block" data-skip={sk}>
+                            <span className="inline-flex items-center rounded-full bg-subtle text-muted px-3 h-8 text-xs font-semibold">{SKIP_LABEL[sk]}</span>
+                            <span className="block mt-0.5 text-[11px] text-muted">Do not score</span>
+                          </span>
                         ) : <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-line-strong px-3 h-8 text-xs font-semibold text-muted">+ Score</span>)}
                         {mode === "pr" && (mx ? (
                           <span className="block" data-pr-tile>
@@ -335,6 +410,8 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
                 );
               })}
             </ul>
+            {showBoard && <aside className="hidden lg:block sticky top-36 rounded-3xl border border-line bg-surface p-4 max-h-[calc(100dvh-250px)] overflow-y-auto">{boardEl(false)}</aside>}
+            </div>
           )}
 
           {mode === "in" && waiting.length > 0 && (
@@ -388,19 +465,28 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
       {panel && (
         <div className="fixed inset-0 z-40" role="dialog" aria-modal="true">
           <button type="button" className="kiosk-fade absolute inset-0 bg-black/40 backdrop-blur-sm" aria-label="Close" onClick={() => setPanel(null)} />
+          {/* while scoring on a tablet, the leaderboard floats beside the number pad and updates as each score goes in */}
+          {panel.kind === "score" && showBoard && (
+            <aside className="kiosk-fade hidden lg:block absolute top-20 right-[456px] w-[280px] max-h-[calc(100dvh-100px)] overflow-y-auto rounded-3xl border border-line bg-surface p-4 shadow-2xl" data-testid="kiosk-board-float">
+              {boardEl(false)}
+            </aside>
+          )}
           <div className="kiosk-panel absolute inset-x-0 bottom-0 max-h-[92dvh] md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[440px] overflow-y-auto rounded-t-3xl md:rounded-none md:rounded-l-3xl bg-surface border-t md:border-t-0 md:border-l border-line shadow-2xl">
             {panel.kind === "score" && workout && partIdx != null && scorePerson && (
-              <ScorePad key={`${scorePerson.person_id}-${partIdx}`} person={scorePerson} section={workout.sections[partIdx]} sectionIdx={partIdx} workoutId={workout.id}
-                existing={scoreOf(scorePerson.person_id, partIdx)} names={names} next={nextAfter(scorePerson.person_id)} onClose={() => setPanel(null)}
-                onSaved={(res, goNext) => {
-                  const who = scorePerson;
-                  router.refresh();
-                  setToast(res.pr ? { text: `New PR for ${who.first_name}! ${res.display}`, pr: true } : { text: `${who.first_name}: ${res.display}` });
-                  if (!goNext) { setPanel(null); return; }
-                  const n = nextAfter(who.person_id);
-                  if (n) setPanel({ kind: "score", pid: n.person_id });
-                  else { setPanel(null); if (!res.pr) setToast({ text: "Everyone's scored. Nice work!" }); }
-                }} />
+              <ScorePad key={`${scorePerson.person_id}-${partIdx}`} person={scorePerson} section={workout.sections[partIdx]}
+                existing={scoreOf(scorePerson.person_id, partIdx)} skip={skipOf(scorePerson.person_id, partIdx)} names={names} next={nextAfter(scorePerson.person_id)} onClose={() => setPanel(null)}
+                onSave={(raw, division, goNext) => {
+                  const shown = saveScore(scorePerson, partIdx, raw, division);
+                  if (shown) advance(scorePerson, goNext, `${scorePerson.first_name}: ${shown}`);
+                }}
+                onSkip={(reason) => { skipScore(scorePerson, partIdx, reason); advance(scorePerson, true, `${scorePerson.first_name}: ${SKIP_LABEL[reason]}`); }}
+                onClear={(close) => { clearScore(scorePerson, partIdx); if (close) setPanel(null); }} />
+            )}
+            {panel.kind === "board" && (
+              <div className="p-5 space-y-4">
+                <PanelHead title="Leaderboard" sub={scoringPart ? sectionLabel(scoringPart) : undefined} onClose={() => setPanel(null)} />
+                {boardEl(true)}
+              </div>
             )}
             {panel.kind === "pr" && <PrCard key={panel.person?.person_id ?? "find"} person={panel.person} known={panel.person ? prs[panel.person.person_id] : undefined} lift={lift} todayLift={todayLift} pcts={pcts}
               onPick={(p) => setPanel({ kind: "pr", person: p })} onClose={() => setPanel(null)} />}
@@ -594,9 +680,9 @@ function timeOf(d: string) {
   return `${v.slice(0, -4)}:${v.slice(-4, -2)}:${v.slice(-2)}`;
 }
 
-function ScorePad({ person, section, sectionIdx, workoutId, existing, names, next, onClose, onSaved }: {
-  person: RosterRow; section: Section; sectionIdx: number; workoutId: string; existing: KioskScore | null; names: LevelNames; next: RosterRow | null;
-  onClose: () => void; onSaved: (r: { pr: boolean; display: string }, next: boolean) => void;
+function ScorePad({ person, section, existing, skip, names, next, onClose, onSave, onSkip, onClear }: {
+  person: RosterRow; section: Section; existing: KioskScore | null; skip: SkipReason | null; names: LevelNames; next: RosterRow | null;
+  onClose: () => void; onSave: (raw: string, division: string, next: boolean) => void; onSkip: (reason: SkipReason) => void; onClear: (close: boolean) => void;
 }) {
   const type = section.score;
   const [init] = useState(() => initialEntry(type, existing));
@@ -606,7 +692,6 @@ function ScorePad({ person, section, sectionIdx, workoutId, existing, names, nex
   const [cell, setCell] = useState<"a" | "b">("a");
   const [division, setDivision] = useState(existing?.division ?? "rx");
   const [err, setErr] = useState<string | null>(null);
-  const [pending, start] = useTransition();
   const two = type === "rounds_reps" || (type === "time" && capped);
   const levels = type !== "load";
   const raw = type === "time" ? (capped ? `cap${a || 0}+${b || 0}` : timeOf(a)) : type === "rounds_reps" ? `${a || 0}+${b || 0}` : a;
@@ -624,16 +709,13 @@ function ScorePad({ person, section, sectionIdx, workoutId, existing, names, nex
     });
   }, [cell, two, type, capped]);
 
+  // checks the entry here, then hands it over: the kiosk shows it and moves on while it saves
   const save = (goNext: boolean) => {
-    if (!ready || pending) return;
-    start(async () => {
-      const r = await logScore(workoutId, sectionIdx, person.person_id, type, raw, levels ? division : "rx");
-      if (r.error) { setErr(r.error); return; }
-      if (r.pr) buzz();
-      onSaved({ pr: !!r.pr, display: r.display ?? raw }, goNext);
-    });
+    if (!ready) return;
+    const p = parseScore(type, raw);
+    if ("error" in p) { setErr(p.error); return; }
+    onSave(raw, levels ? division : "rx", goNext);
   };
-  const remove = () => existing && start(async () => { const r = await deleteScore(existing.id); if (r.error) setErr(r.error); else onClose(); });
 
   // a keyboard works too: digits, Backspace, + / Tab to switch boxes, Enter = save & next, Esc = close
   const saveRef = useRef(save);
@@ -702,15 +784,74 @@ function ScorePad({ person, section, sectionIdx, workoutId, existing, names, nex
       </div>
 
       {err && <p className="rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-900" role="alert">{err}</p>}
-      {existing && <p className="text-sm text-muted">Now: <b className="text-ink">{existing.display}</b>{existing.is_pr ? " · PR" : ""} <button type="button" onClick={remove} className="ml-2 underline text-muted">Remove</button></p>}
+      {existing && <p className="text-sm text-muted">Now: <b className="text-ink">{existing.display}</b>{existing.is_pr ? " · PR" : ""} <button type="button" onClick={() => onClear(true)} className="ml-2 underline text-muted" data-testid="kiosk-remove">Remove</button></p>}
+      {skip && <p className="text-sm text-muted" data-testid="kiosk-skip-note">Marked do not score: <b className="text-ink">{SKIP_LABEL[skip]}</b> <button type="button" onClick={() => onClear(false)} className="ml-2 underline text-muted" data-testid="kiosk-skip-undo">Undo</button></p>}
 
       <div className="grid grid-cols-[1fr_1.7fr] gap-2 pt-1">
-        <button type="button" onClick={() => save(false)} disabled={!ready || pending} data-testid="kiosk-save" className="h-14 rounded-2xl border border-line-strong font-semibold disabled:opacity-40">Save</button>
-        <button type="button" onClick={() => save(true)} disabled={!ready || pending} data-testid="kiosk-save-next"
+        <button type="button" onClick={() => save(false)} disabled={!ready} data-testid="kiosk-save" className="h-14 rounded-2xl border border-line-strong font-semibold disabled:opacity-40">Save</button>
+        <button type="button" onClick={() => save(true)} disabled={!ready} data-testid="kiosk-save-next"
           className="h-14 rounded-2xl bg-brand text-brand-fg font-semibold flex items-center justify-center gap-2 disabled:opacity-40 min-w-0 px-2">
-          {pending ? <Loader2 size={18} className="animate-spin" /> : <><span className="truncate">{next ? `Save & next: ${next.first_name}` : "Save & finish"}</span><ArrowRight size={18} className="shrink-0" /></>}
+          <span className="truncate">{next ? `Save & next: ${next.first_name}` : "Save & finish"}</span><ArrowRight size={18} className="shrink-0" />
         </button>
       </div>
+      {/* no score to give (didn't do it, left early): mark it and move on */}
+      <div className="flex items-center gap-2" data-testid="kiosk-dns">
+        <span className="text-sm font-medium text-muted shrink-0 pr-1">Do not score</span>
+        {(Object.keys(SKIP_LABEL) as SkipReason[]).map((k) => (
+          <button key={k} type="button" onClick={() => onSkip(k)} data-dns={k} aria-pressed={skip === k}
+            className={cn("flex-1 h-11 rounded-xl border text-sm font-semibold transition", skip === k ? "border-line-strong bg-subtle text-ink" : "border-line text-muted hover:bg-subtle hover:text-ink")}>
+            {SKIP_LABEL[k]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Side leaderboard: the part being scored, updating as scores go in ---------- */
+
+function Board({ part, entries, skipped, names, inPanel, current, onPick }: {
+  part: Section; entries: { r: RosterRow; sc: KioskScore }[]; skipped: { r: RosterRow; sk: SkipReason }[]; names: LevelNames; inPanel: boolean; current: string | null;
+  onPick: (pid: string) => void;
+}) {
+  const levels = part.score !== "load";
+  const opts = levelOptions(names);
+  const groups = levels ? opts.map((o) => ({ key: o.key, label: o.label, list: entries.filter((e) => e.sc.division === o.key) })).filter((g) => g.list.length)
+    : [{ key: "all", label: "", list: entries }];
+  const short = (r: RosterRow) => { const last = r.name.replace(/\([^)]*\)/g, " ").trim().split(/\s+/).slice(1).pop(); return last ? `${r.first_name} ${last[0].toUpperCase()}.` : r.first_name; };
+  return (
+    <div data-testid="kiosk-board">
+      {!inPanel && (
+        <div className="flex items-baseline gap-2">
+          <h2 className="text-xs uppercase tracking-[0.18em] text-muted">Leaderboard</h2>
+          <span className="ml-auto text-xs text-muted truncate">{sectionLabel(part)}</span>
+        </div>
+      )}
+      {entries.length === 0 && <p className={cn("text-sm text-muted", !inPanel && "mt-3")}>Scores show up here as you enter them.</p>}
+      {groups.map((g) => (
+        <div key={g.key} className={cn(!inPanel || g !== groups[0] ? "mt-3" : "")}>
+          {levels && <p className="text-[11px] font-semibold uppercase tracking-wider text-muted mb-1">{g.label}</p>}
+          <ol className="space-y-0.5">
+            {g.list.map(({ r, sc }, i) => (
+              <li key={r.person_id} className="kiosk-fade">
+                <button type="button" onClick={() => onPick(r.person_id)} data-board-row={r.person_id} aria-current={current === r.person_id ? "true" : undefined}
+                  className={cn("w-full flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-left", current === r.person_id ? "bg-brand-soft" : "hover:bg-subtle")}>
+                  <span className={cn("h-6 w-6 shrink-0 grid place-items-center rounded-full text-xs font-bold tabular-nums", i === 0 ? "bg-brand text-brand-fg" : "bg-subtle text-muted")}>{i + 1}</span>
+                  <BigAvatar name={r.name} src={r.photo} size={28} />
+                  <span className="flex-1 min-w-0 truncate text-sm font-medium">{short(r)}</span>
+                  {sc.is_pr && <Trophy size={13} className="shrink-0 text-amber-600" aria-label="PR" />}
+                  <span className="shrink-0 text-sm font-semibold tabular-nums" data-board-score>{sc.display.replace(/^Capped: /, "Cap ")}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
+      {skipped.length > 0 && (
+        <p className="mt-3 border-t border-line pt-2 text-xs text-muted" data-testid="board-skipped">
+          Do not score: {skipped.map(({ r, sk }) => `${short(r)}${sk === "left_early" ? " (left early)" : ""}`).join(", ")}
+        </p>
+      )}
     </div>
   );
 }

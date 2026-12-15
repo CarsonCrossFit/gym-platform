@@ -9,7 +9,7 @@ import { guessPart } from "@/lib/workout-smart";
 import { gymAppMeta } from "@/lib/app-meta";
 import { cookies } from "next/headers";
 import { THEME_COOKIE, themeOf } from "@/lib/app-tabs";
-import { CoachKiosk, type KioskClass, type KioskScore, type KioskMode } from "./kiosk";
+import { CoachKiosk, type KioskClass, type KioskScore, type KioskSkip, type KioskMode } from "./kiosk";
 import type { KioskPr } from "./actions";
 
 export const generateMetadata = () => gymAppMeta("Class kiosk", "coach", STAFF);
@@ -43,6 +43,7 @@ export default async function ClassKioskPage({ searchParams }: { searchParams: P
   let rows: RosterRow[] = [];
   let workout: { id: string; title: string | null; sections: Section[] } | null = null;
   let scores: KioskScore[] = [];
+  let skips: KioskSkip[] = [];
   const prs: Record<string, KioskPr[]> = {};
   let todayLift: string | null = null;
   let pcts: number[] = [];
@@ -54,14 +55,16 @@ export default async function ClassKioskPage({ searchParams }: { searchParams: P
     ]);
     rows = roster?.rows ?? [];
     const ids = rows.map((r) => r.person_id);
-    const [{ data: sc }, { data: logs }] = await Promise.all([
-      w && ids.length ? supabase.from("workout_scores").select("id, person_id, section, display, division, note, is_pr, prev_display").eq("workout_id", w.id).in("person_id", ids) : Promise.resolve({ data: [] }),
+    const [{ data: sc }, { data: sk }, { data: logs }] = await Promise.all([
+      w && ids.length ? supabase.from("workout_scores").select("id, person_id, section, value, display, division, note, is_pr, prev_display").eq("workout_id", w.id).in("person_id", ids) : Promise.resolve({ data: [] }),
+      w && ids.length ? supabase.from("workout_score_skips").select("person_id, section, reason").eq("workout_id", w.id).in("person_id", ids) : Promise.resolve({ data: [] }),
       ids.length ? supabase.from("lift_logs").select("person_id, lift, reps, weight_lb, on_date").eq("gym_id", ctx.gymId).in("person_id", ids).limit(5000) : Promise.resolve({ data: [] }),
     ]);
     if (w) {
       const sections = (w.sections ?? []) as Section[];
       workout = { id: w.id, title: w.title, sections };
-      scores = (sc ?? []) as KioskScore[];
+      scores = ((sc ?? []) as KioskScore[]).map((x) => ({ ...x, value: Number(x.value) }));
+      skips = (sk ?? []) as KioskSkip[];
       // today's lift: a part tagged with a lift, else a strength part whose text names one ("Back squat 5x5 @ 75%")
       const strength = sections.find((x) => x.lift) ?? sections.find((x) => x.kind === "strength" && guessPart(`${x.title}\n${x.body}`, "strength").lift);
       if (strength) {
@@ -91,7 +94,7 @@ export default async function ClassKioskPage({ searchParams }: { searchParams: P
       <ThemeStyle accent={ctx.settings.brand.accent_color} />
       <CoachKiosk key={picked?.id ?? day} theme={themeOf((await cookies()).get(THEME_COOKIE)?.value)}
         gymName={ctx.gymName} logo={ctx.settings.brand.logo_url ?? null} tz={tz} day={day} today={today}
-        classes={classes} selected={picked?.id ?? null} rows={rows} workout={workout} scores={scores} prs={prs} todayLift={todayLift} pcts={pcts} initialMode={mode}
+        classes={classes} selected={picked?.id ?? null} rows={rows} workout={workout} scores={scores} skips={skips} prs={prs} todayLift={todayLift} pcts={pcts} initialMode={mode}
         names={levelNames(ctx.settings.rules)} canWaive={DESK.includes(ctx.role)} exitHref={ctx.role === "coach" ? "/coach" : "/admin/schedule"}
       />
     </>
