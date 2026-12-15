@@ -3,8 +3,8 @@ import type { GymContext } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Badge, ButtonLink, Card } from "@/components/ui";
 import { SetCrumb } from "@/components/breadcrumbs";
-import { localDate, addDays, weekStart, fmtYmd, DAY_SHORT } from "@/lib/time";
-import { workoutPrograms, sectionLabel, formatLine, levelNames, type Workout, type Section } from "@/lib/workouts";
+import { localDate, addDays, weekStart, fmtYmd } from "@/lib/time";
+import { workoutPrograms, sectionLabel, levelNames, type Section } from "@/lib/workouts";
 import { cn } from "@/lib/utils";
 import { WorkoutView } from "./workout-view";
 import { WorkoutEditor, type EditorHistory } from "./workout-editor";
@@ -13,7 +13,7 @@ import { Leaderboard } from "./leaderboard";
 import { LiveScores, LiveDot } from "./live-scores";
 import { ImportCard, PublishWeekButton } from "./import-card";
 import { WorkoutCalendar, type CalWorkout } from "./workout-calendar";
-import { ChevronLeft, ChevronRight, Plus, Tv, Megaphone, Trophy, CalendarDays, Rows3 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Tv, Megaphone, Trophy, CalendarDays, Rows3 } from "lucide-react";
 import type { Template } from "@/lib/workout-actions";
 
 const ymd = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null);
@@ -86,43 +86,26 @@ export async function WorkoutWeek({ ctx, base, sp }: { ctx: GymContext; base: st
   }
 
   const start = weekStart(focus);
-  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
-  const { data } = await supabase.from("workouts").select("id, day, title, sections, benchmark, is_published, visible_from")
-    .eq("gym_id", ctx.gymId).eq("program_key", program).gte("day", days[0]).lte("day", days[6]);
-  const byDay = new Map((data ?? []).map((w) => [w.day as string, w as unknown as Workout]));
+  const end = addDays(start, 6);
+  const { data } = await supabase.from("workouts").select("id, day, title, sections, benchmark, is_published, workout_scores(count)")
+    .eq("gym_id", ctx.gymId).eq("program_key", program).gte("day", start).lte("day", end);
+  const items: CalWorkout[] = (data ?? []).map((w) => ({
+    id: w.id as string, day: w.day as string, title: (w.title as string) ?? null, sections: (w.sections ?? []) as Section[], benchmark: (w.benchmark as string) ?? null,
+    draft: !w.is_published, scores: (w.workout_scores as unknown as { count: number }[])?.[0]?.count ?? 0,
+  }));
   const q = (o: Record<string, string>) => `${base}?${new URLSearchParams({ program, view: "week", week: start, ...o })}`;
   return (
     <div className="space-y-4">
       {topRow((p) => `${base}?program=${p}&view=week&week=${start}`)}
       <div className="flex flex-wrap items-center gap-2">
-        <ButtonLink href={q({ week: addDays(start, -7) })} variant="outline" size="sm" aria-label="Last week"><ChevronLeft size={16} /></ButtonLink>
-        <span className="font-semibold">{fmtYmd(days[0], { month: "short", day: "numeric" })} – {fmtYmd(days[6], { month: "short", day: "numeric" })}</span>
-        <ButtonLink href={q({ week: addDays(start, 7) })} variant="outline" size="sm" aria-label="Next week"><ChevronRight size={16} /></ButtonLink>
+        <ButtonLink href={q({ week: addDays(start, -7) })} variant="outline" size="sm" aria-label="Last week" data-testid="week-prev"><ChevronLeft size={16} /></ButtonLink>
+        <h2 className="font-semibold text-lg min-w-36 text-center" data-testid="week-title">{fmtYmd(start, { month: "short", day: "numeric" })} – {fmtYmd(end, { month: "short", day: "numeric" })}</h2>
+        <ButtonLink href={q({ week: addDays(start, 7) })} variant="outline" size="sm" aria-label="Next week" data-testid="week-next"><ChevronRight size={16} /></ButtonLink>
         {start !== weekStart(today) && <Link href={q({ week: weekStart(today) })} className="text-sm text-muted hover:underline">This week</Link>}
-        <span className="ml-auto inline-flex flex-wrap items-center gap-2"><PublishWeekButton program={program} weekStart={start} drafts={(data ?? []).filter((w) => !w.is_published).length} />{toggle}</span>
+        <span className="ml-auto inline-flex flex-wrap items-center gap-2"><PublishWeekButton program={program} weekStart={start} drafts={items.filter((w) => w.draft).length} />{toggle}</span>
       </div>
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        {days.map((d, i) => {
-          const w = byDay.get(d);
-          return (
-            <Link key={d} href={`${base}/${d}?program=${program}`} data-day={d}
-              className={cn("rounded-2xl border bg-surface p-4 hover:border-brand transition min-h-32 block", d === today ? "border-brand ring-2 ring-brand/20" : "border-line")}>
-              <div className="flex items-center gap-2 text-sm">
-                <span className="font-semibold">{DAY_SHORT[i]} {fmtYmd(d, { month: "numeric", day: "numeric" })}</span>
-                {d === today && <Badge tone="brand">Today</Badge>}
-                {w && !w.is_published && <Badge tone="yellow">Draft</Badge>}
-                {w?.benchmark && <Badge tone="violet">{w.benchmark}</Badge>}
-              </div>
-              {w ? (
-                <div className="mt-2 text-sm space-y-1">
-                  {w.title && <div className="font-semibold">{w.title}</div>}
-                  {(w.sections as Section[]).map((s, j) => <div key={j} className="text-muted truncate"><span className="text-ink font-medium">{sectionLabel(s)}:</span> {formatLine(s) ? `${formatLine(s)} · ` : ""}{s.body.split("\n")[0]}</div>)}
-                </div>
-              ) : <div className="mt-3 text-sm text-muted inline-flex items-center gap-1"><Plus size={14} />Add workout</div>}
-            </Link>
-          );
-        })}
-      </div>
+      <WorkoutCalendar key={`${program}:w${start}`} layout="week" base={base} program={program} programName={prog?.name ?? program} today={today} month={start.slice(0, 7)} gridStart={start} weeks={1}
+        items={items} names={levelNames(ctx.settings.rules)} initialDay={ymd(sp.d) ?? (today >= start && today <= end ? today : null)} />
     </div>
   );
 }

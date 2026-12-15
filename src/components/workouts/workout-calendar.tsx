@@ -81,7 +81,9 @@ function partsOf(text: string): Section[] {
  * days by headings like "Monday" and into parts by "Warm-up", "Strength", "WOD"... On a computer, drag a day onto
  * another to copy it, or drop text onto a day. Everything pasted is a draft until it's posted; Undo is in the toast.
  */
-export function WorkoutCalendar({ base, program, programName, today, month, gridStart, weeks, items, names = DEFAULT_LEVEL_NAMES, initialDay }: {
+export function WorkoutCalendar({ base, program, programName, today, month, gridStart, weeks, items, names = DEFAULT_LEVEL_NAMES, initialDay, layout = "month" }: {
+  /** "week": one row per day with a fuller preview of each part (same panel, copy and paste). */
+  layout?: "month" | "week";
   base: string; program: string; programName: string; today: string; month: string; gridStart: string; weeks: number;
   items: CalWorkout[]; names?: LevelNames; initialDay?: string | null;
 }) {
@@ -168,7 +170,7 @@ export function WorkoutCalendar({ base, program, programName, today, month, grid
     const key = (e: KeyboardEvent) => {
       if (!mine(e.target) || !selRef.current) return;
       const s = selRef.current, mod = e.metaKey || e.ctrlKey;
-      const move = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key as string];
+      const move = (layout === "week" ? { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 } : { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 })[e.key as string];
       if (move && !mod) {
         e.preventDefault();
         const to = addDays(s.b, move);
@@ -194,7 +196,7 @@ export function WorkoutCalendar({ base, program, programName, today, month, grid
     };
     document.addEventListener("keydown", key); document.addEventListener("copy", onCopy); document.addEventListener("paste", onPaste);
     return () => { document.removeEventListener("keydown", key); document.removeEventListener("copy", onCopy); document.removeEventListener("paste", onPaste); };
-  }, [pending, byDay, names, router]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pending, byDay, names, router, layout]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- drag a day onto another (computer) ----------
   const fine = useSyncExternalStore(finePointer.sub, finePointer.get, () => false);
@@ -210,68 +212,130 @@ export function WorkoutCalendar({ base, program, programName, today, month, grid
   const weekOf = first ? weekStart(first) : null;
   const weekDrafts = weekOf ? range(weekOf, addDays(weekOf, 6)).filter((d) => byDay.get(d)?.draft).length : 0;
 
-  return (
-    <div ref={root} className="grid gap-4 lg:grid-cols-[1fr_330px] items-start" data-testid="workout-calendar" aria-busy={busy || undefined}>
-      <div className="min-w-0">
-        <div className="grid grid-cols-[repeat(7,minmax(0,1fr))] md:grid-cols-[28px_repeat(7,minmax(0,1fr))] gap-1 md:gap-1.5" aria-label={`${programName} workouts, ${monthName}`}>
-          <span className="hidden md:block" />
-          {DOW.map((d) => <div key={d} className="text-center text-xs font-medium text-muted pb-1">{d}</div>)}
-          {Array.from({ length: weeks }, (_, r) => {
-            const wk = days.slice(r * 7, r * 7 + 7);
-            return [
-              <button key={`w${r}`} type="button" onClick={() => setSel({ a: wk[0], b: wk[6] })} className="hidden md:grid place-items-center rounded-lg text-muted hover:bg-subtle hover:text-ink" title={`Select the week of ${fmtYmd(wk[0], { month: "short", day: "numeric" })}`} aria-label={`Select the week of ${fmtYmd(wk[0], { month: "short", day: "numeric" })}`} data-cal-week={wk[0]}><CalendarRange size={15} /></button>,
-              ...wk.map((d) => {
-                const w = byDay.get(d);
-                const inMonth = d.startsWith(month);
-                const on = selDays.includes(d);
-                const parts = w?.sections ?? [];
-                return (
-                  <button key={d} type="button" aria-pressed={on} aria-label={`${fmtYmd(d, { weekday: "long", month: "long", day: "numeric" })}${w ? (w.draft ? ", draft" : ", posted") : ", no workout"}`} data-cal-day={d} data-has={w ? (w.draft ? "draft" : "posted") : undefined}
-                    onClick={(e) => pick(d, e.shiftKey)} onDoubleClick={() => router.push(editHref(d))}
-                    draggable={fine && !!w}
-                    onDragStart={(e) => { const group = on && selDays.length > 1 ? selDays : [d]; setDragging(group); e.dataTransfer.effectAllowed = "copy"; e.dataTransfer.setData("text/plain", daysText(group.map((x) => byDay.get(x)).filter((x): x is CalWorkout => !!x), names)); }}
-                    onDragEnd={() => { setDragging(null); setDrop(null); }}
-                    onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; if (drop !== d) setDrop(d); }}
-                    onDragLeave={() => setDrop((x) => (x === d ? null : x))}
-                    onDrop={(e) => onDrop(e, d)}
-                    className={cn("relative text-left rounded-lg md:rounded-xl border p-1 md:p-2 h-14 md:h-auto md:min-h-[7.5rem] flex flex-col overflow-hidden transition outline-none focus-visible:ring-2 focus-visible:ring-brand",
-                      inMonth ? "bg-surface" : "bg-bg/60 text-muted", on ? "border-brand ring-2 ring-brand/30 bg-brand-soft/40" : "border-line hover:border-line-strong",
-                      drop === d && "ring-2 ring-brand border-brand")}>
-                    <span className="flex items-center gap-1">
-                      <span className={cn("text-xs md:text-sm tabular-nums", d === today ? "grid place-items-center h-5 min-w-5 md:h-6 md:min-w-6 rounded-full bg-brand text-brand-fg font-semibold px-1" : inMonth ? "font-semibold" : "")}>
-                        {d.endsWith("-01") ? fmtYmd(d, { month: "short", day: "numeric" }) : Number(d.slice(8))}
-                      </span>
-                      {w?.draft && <span className="hidden md:inline ml-auto rounded-full bg-amber-100 text-amber-900 px-1.5 text-[11px] font-medium leading-5">Draft</span>}
-                    </span>
-                    {w && (
-                      <>
-                        {/* phone: a bar (solid = posted, outline = draft) and the first words */}
-                        <span className={cn("md:hidden mt-auto h-1.5 w-full rounded-full", w.draft ? "border border-amber-500" : "bg-brand")} aria-hidden />
-                        <span className="hidden md:block mt-1 min-w-0">
-                          <span className="text-xs font-semibold leading-4 line-clamp-2 hyphens-auto">{headline(w)}</span>
-                          <span className="mt-0.5 text-[11px] leading-4 text-muted line-clamp-2 hyphens-auto">{parts.map((s) => sectionLabel(s)).join(" · ")}</span>
-                        </span>
-                      </>
-                    )}
-                    {!w && on && <span className="hidden md:flex mt-auto items-center gap-1 text-xs text-muted"><Plus size={13} />Add</span>}
-                  </button>
-                );
-              }),
-            ];
-          })}
-        </div>
-        <p className="hidden md:flex mt-2 items-center gap-1.5 text-xs text-muted"><MousePointerClick size={14} />Click a day, shift-click for several. Ctrl+C / Ctrl+V copy and paste (also text from anywhere), drag a day onto another to copy it, double-click to edit.</p>
-      </div>
-
-      {/* the selected day(s) */}
-      <aside className="lg:sticky lg:top-4 rounded-2xl border border-line bg-surface p-4 space-y-3" data-testid="cal-panel">
-        {clip && (
+  const clipBar = clip ? (
           <div className="flex items-center gap-2 rounded-xl bg-subtle px-3 py-2 text-sm" data-testid="cal-clip">
             <ClipboardCopy size={15} className="text-muted shrink-0" />
             <span className="min-w-0 flex-1 truncate">Copied: {clip.days.length === 1 ? fmtYmd(clip.days[0]) : `${clip.days.length} days from ${fmtYmd(clip.start, { month: "short", day: "numeric" })}`}{clip.program !== program ? ` (${clip.programName})` : ""}</span>
             <button type="button" onClick={() => clipStore.set(null)} className="h-8 w-8 -mr-1 grid place-items-center rounded-full text-muted hover:bg-line" aria-label="Forget what was copied"><X size={14} /></button>
           </div>
-        )}
+  ) : null;
+  const actions = sel && first ? (
+          <div className="grid grid-cols-2 gap-2">
+            {selDays.length === 1 && <ButtonLink href={editHref(first)} size="sm" className="col-span-2" data-testid="cal-edit">{byDay.has(first) ? <><Pencil size={15} />Edit</> : <><Plus size={15} />Add workout</>}</ButtonLink>}
+            <Button variant="outline" size="sm" disabled={!filled.length || busy} onClick={() => copy(selDays)} data-testid="cal-copy"><ClipboardCopy size={15} />Copy</Button>
+            <Button variant="outline" size="sm" disabled={!clip || busy} onClick={() => clip && pasteClip(clip, first)} data-testid="cal-paste" title={clip ? "Paste what you copied, starting here" : "Copy a day first"}><ClipboardPaste size={15} />Paste</Button>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => setPending({ kind: "text", anchor: first, text: "" })} data-testid="cal-paste-text"><ClipboardType size={15} />Paste text</Button>
+            <Button variant="outline" size="sm" disabled={!filled.length} onClick={async () => { const ok = await copyText(daysText(filled.map((d) => byDay.get(d)!), names)); toast(ok ? "Copied as text. Paste it in a message, a note or the newsletter." : "Couldn't copy. Select the text in the day and copy it.", { tone: ok ? "ok" : "error" }); }} data-testid="cal-copy-text"><FileText size={15} />Copy as text</Button>
+            {selDays.length === 1 && <Button variant="outline" size="sm" onClick={() => setSel({ a: weekStart(first), b: addDays(weekStart(first), 6) })} data-testid="cal-select-week"><CalendarRange size={15} />Whole week</Button>}
+            <Button variant="ghost" size="sm" disabled={!filled.length || busy} onClick={() => void remove(selDays)} className="text-red-700" data-testid="cal-delete"><Trash2 size={15} />Delete</Button>
+            {layout === "month" && weekOf && weekDrafts > 0 && <span className="col-span-2"><PublishWeekButton key={weekOf} program={program} weekStart={weekOf} drafts={weekDrafts} /></span>}
+          </div>
+  ) : null;
+
+  return (
+    <div ref={root} className="grid gap-4 lg:grid-cols-[1fr_330px] items-start" data-testid="workout-calendar" aria-busy={busy || undefined}>
+      <div className="min-w-0">
+        {(() => {
+          // one day: the same button in both layouts (select, shift-select, double-click to edit, drag to copy, drop text)
+          const cell = (d: string, children: React.ReactNode, className: string) => {
+            const w = byDay.get(d);
+            const on = selDays.includes(d);
+            return (
+              <button key={d} type="button" aria-pressed={on} aria-label={`${fmtYmd(d, { weekday: "long", month: "long", day: "numeric" })}${w ? (w.draft ? ", draft" : ", posted") : ", no workout"}`} data-cal-day={d} data-has={w ? (w.draft ? "draft" : "posted") : undefined}
+                onClick={(e) => pick(d, e.shiftKey)} onDoubleClick={() => router.push(editHref(d))}
+                draggable={fine && !!w}
+                onDragStart={(e) => { const group = on && selDays.length > 1 ? selDays : [d]; setDragging(group); e.dataTransfer.effectAllowed = "copy"; e.dataTransfer.setData("text/plain", daysText(group.map((x) => byDay.get(x)).filter((x): x is CalWorkout => !!x), names)); }}
+                onDragEnd={() => { setDragging(null); setDrop(null); }}
+                onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; if (drop !== d) setDrop(d); }}
+                onDragLeave={() => setDrop((x) => (x === d ? null : x))}
+                onDrop={(e) => onDrop(e, d)}
+                className={cn("relative text-left border overflow-hidden transition outline-none focus-visible:ring-2 focus-visible:ring-brand", className,
+                  on ? "border-brand ring-2 ring-brand/30 bg-brand-soft/40" : "border-line hover:border-line-strong", drop === d && "ring-2 ring-brand border-brand")}>
+                {children}
+              </button>
+            );
+          };
+          const draftTag = <span className="rounded-full bg-amber-100 text-amber-900 px-1.5 text-[11px] font-medium leading-5">Draft</span>;
+
+          if (layout === "week") return (
+            <div className="space-y-2" aria-label={`${programName} workouts, week of ${fmtYmd(gridStart, { month: "short", day: "numeric" })}`} data-cal-layout="week">
+              {days.slice(0, 7).map((d) => {
+                const w = byDay.get(d);
+                const here = selDays.length === 1 && first === d;
+                return [cell(d, (
+                  <span className="flex flex-col sm:flex-row gap-2 sm:gap-4">
+                    <span className="sm:w-20 shrink-0 flex sm:flex-col items-center sm:items-start gap-2 sm:gap-1">
+                      <span className="text-sm font-semibold">{fmtYmd(d, { weekday: "short" })} <span className={cn("tabular-nums", d === today && "inline-grid place-items-center h-6 min-w-6 rounded-full bg-brand text-brand-fg px-1")}>{Number(d.slice(8))}</span></span>
+                      {w?.draft && draftTag}
+                      {w && !w.draft && <span className="text-[11px] text-muted">Posted</span>}
+                      {w && w.scores > 0 && <span className="text-[11px] text-muted">{w.scores} score{w.scores === 1 ? "" : "s"}</span>}
+                    </span>
+                    {w ? (
+                      <span className="min-w-0 flex-1">
+                        {(w.title || w.benchmark) && <span className="block text-sm font-semibold mb-1">{w.title || w.benchmark}</span>}
+                        <span className="grid gap-x-4 gap-y-2 sm:grid-cols-2 xl:grid-cols-3" data-week-parts>
+                          {w.sections.map((s, i) => (
+                            <span key={i} className="block min-w-0">
+                              <span className="block text-xs font-semibold">{sectionLabel(s)}{formatLine(s) ? <span className="text-muted font-normal"> · {formatLine(s)}</span> : null}</span>
+                              <span className="text-xs text-muted whitespace-pre-line line-clamp-4">{s.body}</span>
+                            </span>
+                          ))}
+                        </span>
+                      </span>
+                    ) : <span className="text-sm text-muted self-center inline-flex items-center gap-1"><Plus size={14} />No workout yet</span>}
+                  </span>
+                ), "w-full rounded-xl p-3 bg-surface min-h-16"),
+                // phones and tablets: the day's buttons right under it (the side panel is only on wide screens)
+                here ? <div key={`${d}-actions`} className="lg:hidden rounded-xl border border-brand/40 bg-surface p-3 space-y-2" data-testid="cal-inline-actions">{clipBar}{actions}</div> : null];
+              })}
+            </div>
+          );
+
+          return (
+            <div className="grid grid-cols-[repeat(7,minmax(0,1fr))] md:grid-cols-[28px_repeat(7,minmax(0,1fr))] gap-1 md:gap-1.5" aria-label={`${programName} workouts, ${monthName}`} data-cal-layout="month">
+              <span className="hidden md:block" />
+              {DOW.map((d) => <div key={d} className="text-center text-xs font-medium text-muted pb-1">{d}</div>)}
+              {Array.from({ length: weeks }, (_, r) => {
+                const wk = days.slice(r * 7, r * 7 + 7);
+                return [
+                  <button key={`w${r}`} type="button" onClick={() => setSel({ a: wk[0], b: wk[6] })} className="hidden md:grid place-items-center rounded-lg text-muted hover:bg-subtle hover:text-ink" title={`Select the week of ${fmtYmd(wk[0], { month: "short", day: "numeric" })}`} aria-label={`Select the week of ${fmtYmd(wk[0], { month: "short", day: "numeric" })}`} data-cal-week={wk[0]}><CalendarRange size={15} /></button>,
+                  ...wk.map((d) => {
+                    const w = byDay.get(d);
+                    const inMonth = d.startsWith(month);
+                    const on = selDays.includes(d);
+                    return cell(d, (
+                      <>
+                        <span className="flex items-center gap-1">
+                          <span className={cn("text-xs md:text-sm tabular-nums", d === today ? "grid place-items-center h-5 min-w-5 md:h-6 md:min-w-6 rounded-full bg-brand text-brand-fg font-semibold px-1" : inMonth ? "font-semibold" : "")}>
+                            {d.endsWith("-01") ? fmtYmd(d, { month: "short", day: "numeric" }) : Number(d.slice(8))}
+                          </span>
+                          {w?.draft && <span className="hidden md:inline ml-auto">{draftTag}</span>}
+                        </span>
+                        {w && (
+                          <>
+                            {/* phone: a bar (solid = posted, outline = draft) */}
+                            <span className={cn("md:hidden mt-auto h-1.5 w-full rounded-full", w.draft ? "border border-amber-500" : "bg-brand")} aria-hidden />
+                            <span className="hidden md:block mt-1 min-w-0">
+                              <span className="text-xs font-semibold leading-4 line-clamp-2 hyphens-auto">{headline(w)}</span>
+                              <span className="mt-0.5 text-[11px] leading-4 text-muted line-clamp-2 hyphens-auto">{w.sections.map((s) => sectionLabel(s)).join(" · ")}</span>
+                            </span>
+                          </>
+                        )}
+                        {!w && on && <span className="hidden md:flex mt-auto items-center gap-1 text-xs text-muted"><Plus size={13} />Add</span>}
+                      </>
+                    ), cn("rounded-lg md:rounded-xl p-1 md:p-2 h-14 md:h-auto md:min-h-[7.5rem] flex flex-col", inMonth ? "bg-surface" : "bg-bg/60 text-muted"));
+                  }),
+                ];
+              })}
+            </div>
+          );
+        })()}
+        <p className="hidden md:flex mt-2 items-center gap-1.5 text-xs text-muted"><MousePointerClick size={14} />Click a day, shift-click for several. Ctrl+C / Ctrl+V copy and paste (also text from anywhere), drag a day onto another to copy it, double-click to edit.</p>
+      </div>
+
+      {/* the selected day(s) */}
+      <aside className={cn("lg:sticky lg:top-4 rounded-2xl border border-line bg-surface p-4 space-y-3", layout === "week" && "hidden lg:block")} data-testid="cal-panel">
+        {clipBar}
         {!sel ? (
           <div className="text-sm text-muted space-y-2">
             <p className="font-medium text-ink">Pick a day</p>
@@ -286,18 +350,7 @@ export function WorkoutCalendar({ base, program, programName, today, month, grid
             <p className="text-sm text-muted">{filled.length} with a workout{filled.filter((d) => byDay.get(d)?.draft).length ? `, ${filled.filter((d) => byDay.get(d)?.draft).length} drafts` : ""}</p>
           </div>
         )}
-        {sel && first && (
-          <div className="grid grid-cols-2 gap-2">
-            {selDays.length === 1 && <ButtonLink href={editHref(first)} size="sm" className="col-span-2" data-testid="cal-edit">{byDay.has(first) ? <><Pencil size={15} />Edit</> : <><Plus size={15} />Add workout</>}</ButtonLink>}
-            <Button variant="outline" size="sm" disabled={!filled.length || busy} onClick={() => copy(selDays)} data-testid="cal-copy"><ClipboardCopy size={15} />Copy</Button>
-            <Button variant="outline" size="sm" disabled={!clip || busy} onClick={() => clip && pasteClip(clip, first)} data-testid="cal-paste" title={clip ? "Paste what you copied, starting here" : "Copy a day first"}><ClipboardPaste size={15} />Paste</Button>
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => setPending({ kind: "text", anchor: first, text: "" })} data-testid="cal-paste-text"><ClipboardType size={15} />Paste text</Button>
-            <Button variant="outline" size="sm" disabled={!filled.length} onClick={async () => { const ok = await copyText(daysText(filled.map((d) => byDay.get(d)!), names)); toast(ok ? "Copied as text. Paste it in a message, a note or the newsletter." : "Couldn't copy. Select the text in the day and copy it.", { tone: ok ? "ok" : "error" }); }} data-testid="cal-copy-text"><FileText size={15} />Copy as text</Button>
-            {selDays.length === 1 && <Button variant="outline" size="sm" onClick={() => setSel({ a: weekStart(first), b: addDays(weekStart(first), 6) })} data-testid="cal-select-week"><CalendarRange size={15} />Whole week</Button>}
-            <Button variant="ghost" size="sm" disabled={!filled.length || busy} onClick={() => void remove(selDays)} className="text-red-700" data-testid="cal-delete"><Trash2 size={15} />Delete</Button>
-            {weekOf && weekDrafts > 0 && <span className="col-span-2"><PublishWeekButton key={weekOf} program={program} weekStart={weekOf} drafts={weekDrafts} /></span>}
-          </div>
-        )}
+        {actions}
         {busy && <p className="text-sm text-muted inline-flex items-center gap-2"><Loader2 size={14} className="animate-spin" />Saving…</p>}
       </aside>
 
