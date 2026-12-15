@@ -3,7 +3,7 @@ import { Card, Badge } from "@/components/ui";
 import { siteUrl } from "@/lib/site";
 import { TestEmailButton } from "./test-button";
 import { TestTextButton } from "./test-text";
-import Link from "next/link";
+import Link from "@/components/link";
 import { xeroConfigured, xeroStatus } from "@/lib/xero";
 import { gymStripe, type GymStripe } from "@/lib/stripe";
 import { oauthReady, refreshConnect } from "@/lib/stripe-connect";

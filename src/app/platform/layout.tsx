@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getContext, homeFor } from "@/lib/context";

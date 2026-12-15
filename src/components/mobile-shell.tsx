@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useState } from "react";
 import { PageSkeleton } from "./ui";
 import { usePathname } from "next/navigation";
@@ -54,7 +54,8 @@ export function MobileShell({ gymName, logo, tabs, children, right, theme = "lig
             return t.external ? (
               <a key={t.href} href={t.href} target="_blank" rel="noreferrer" className={cls}><Icon size={22} aria-hidden /><span className="max-w-full truncate">{t.label}</span></a>
             ) : (
-              <Link key={t.href} href={t.href} aria-current={active ? "page" : undefined} className={cls}
+              // the few bottom tabs still load ahead while on screen, so switching tabs on a phone is instant
+              <Link key={t.href} href={t.href} prefetch={null} aria-current={active ? "page" : undefined} className={cls}
                 onClick={(e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && t.href !== path) setGoing({ from: path, to: t.href }); }}><Icon size={22} strokeWidth={active ? 2.4 : 2} aria-hidden /><span className="max-w-full truncate">{t.label}</span></Link>
             );
           })}

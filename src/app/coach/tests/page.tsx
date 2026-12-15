@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireContext, STAFF } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Card, Avatar, Badge } from "@/components/ui";

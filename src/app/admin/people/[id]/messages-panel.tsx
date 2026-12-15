@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Card, CardHeader, Badge } from "@/components/ui";
 import { MessageList, Composer } from "@/components/thread";
 import { getThread } from "@/lib/inbox";

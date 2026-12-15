@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { ownPlans } from "@/lib/member";
 import { freezeStatus } from "@/lib/billing";
 import { requireContext } from "@/lib/context";

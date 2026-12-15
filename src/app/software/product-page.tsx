@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import {
   CalendarCheck, CreditCard, Dumbbell, Trophy, Users, MessageSquareText, ShoppingBag, Clock, BarChart3, Baby, ArrowRightLeft, Smartphone, Check, ShieldCheck, Download,
 } from "lucide-react";

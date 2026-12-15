@@ -2,7 +2,7 @@ import { GymHint } from "@/components/gym-hint";
 import { requireContext, STAFF } from "@/lib/context";
 import { MobileShell, type Tab } from "@/components/mobile-shell";
 import { ThemeStyle } from "@/components/theme";
-import Link from "next/link";
+import Link from "@/components/link";
 import { cookies } from "next/headers";
 import { Settings, Smartphone } from "lucide-react";
 import { COACH_CHOICES, COACH_DEFAULT, COACH_FIXED_FIRST, COACH_MAX, THEME_COOKIE, pickTabs, themeOf } from "@/lib/app-tabs";

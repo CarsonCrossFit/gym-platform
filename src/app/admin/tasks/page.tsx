@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { ShowMore } from "@/components/show-more";
 import { TaskSections } from "./sections";
 import { requireContext, DESK } from "@/lib/context";

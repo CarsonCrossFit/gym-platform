@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireContext, DESK } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { listConversations, getThread } from "@/lib/inbox";
@@ -61,7 +61,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-3">
-      <AutoRefresh seconds={15} />
+      <AutoRefresh seconds={10} />
       <div className={cn("flex flex-wrap items-center justify-between gap-3", thread && "hidden lg:flex")}>
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Messages</h1>

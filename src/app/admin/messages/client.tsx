@@ -9,12 +9,30 @@ import { searchPeople } from "@/lib/booking-actions";
 import { setConversation, markRead } from "./actions";
 import type { StaffUser } from "@/lib/leads";
 
-/** Re-fetches the page every few seconds while the tab is visible, so new texts show up. */
+/**
+ * Checks the inbox every few seconds while the tab is visible and reloads the page only when something changed
+ * (a new text, a conversation read or closed), so new texts show up without reloading the whole screen all day.
+ */
 export function AutoRefresh({ seconds }: { seconds: number }) {
   const router = useRouter();
   useEffect(() => {
-    const t = setInterval(() => { if (document.visibilityState === "visible") router.refresh(); }, seconds * 1000);
-    return () => clearInterval(t);
+    let last: string | null = null, busy = false, dead = false;
+    const check = async () => {
+      if (busy || document.visibilityState !== "visible") return;
+      busy = true;
+      try {
+        const r = await fetch("/api/inbox/stamp", { cache: "no-store" });
+        if (!r.ok) return;
+        const { s } = (await r.json()) as { s: string };
+        if (!dead && last !== null && s !== last) router.refresh();
+        last = s;
+      } catch { /* offline: try again next time */ } finally { busy = false; }
+    };
+    void check();
+    const t = setInterval(check, seconds * 1000);
+    const vis = () => { if (document.visibilityState === "visible") void check(); };
+    document.addEventListener("visibilitychange", vis);
+    return () => { dead = true; clearInterval(t); document.removeEventListener("visibilitychange", vis); };
   }, [router, seconds]);
   return null;
 }

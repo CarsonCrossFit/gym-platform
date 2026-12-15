@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Avatar, Badge, Input } from "@/components/ui";
 import { searchPeople } from "@/lib/booking-actions";
 import { startNav } from "@/components/tap-feedback";

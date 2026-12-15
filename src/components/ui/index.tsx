@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Loader2, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isValidElement, type ComponentProps, type ReactNode } from "react";

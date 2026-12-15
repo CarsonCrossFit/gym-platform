@@ -3,7 +3,7 @@ import { buzz } from "@/components/phone-helpers";
 import { painLabel } from "@/lib/pain";
 import { useState, useTransition, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Avatar, Badge, Button, Input } from "@/components/ui";
 import { Sheet } from "@/components/sheet";
 import { checkIn, undoCheckIn, cancelBooking, bookClass, searchPeople, type BookResult } from "@/lib/booking-actions";

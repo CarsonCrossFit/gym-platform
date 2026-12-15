@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Button, Select } from "@/components/ui";
 import { Dialog } from "@/components/dialog";
 import { Result } from "@/components/form-bits";

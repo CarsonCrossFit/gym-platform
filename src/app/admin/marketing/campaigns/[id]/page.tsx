@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { requireContext, ADMIN } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";

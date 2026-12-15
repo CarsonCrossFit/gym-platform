@@ -3,7 +3,7 @@ import { MoreMenu } from "@/components/more-menu";
 import { askText } from "@/components/confirm";
 import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Dialog } from "@/components/dialog";
 import { Button, Input, Select, Field, Badge } from "@/components/ui";
 import { SubmitButton, Result, FormActions } from "@/components/form-bits";

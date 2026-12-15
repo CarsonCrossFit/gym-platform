@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireContext, DESK } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Card, CardHeader, PageHeader, Badge, Tabs, Notice, Empty, ButtonLink } from "@/components/ui";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Card, CardHeader, Badge, Empty, ButtonLink } from "@/components/ui";
 import { fmtDay, fmtTime } from "@/lib/time";

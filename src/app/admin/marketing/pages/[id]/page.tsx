@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { requireContext, ADMIN } from "@/lib/context";

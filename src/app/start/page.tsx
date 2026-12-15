@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { supabaseServer, supabaseAdmin } from "@/lib/supabase/server";
 import { Card } from "@/components/ui";
 import { StartForm } from "./start-form";

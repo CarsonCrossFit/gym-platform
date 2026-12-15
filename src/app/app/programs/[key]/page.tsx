@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { requireContext } from "@/lib/context";
 import { myFamily } from "@/lib/member";

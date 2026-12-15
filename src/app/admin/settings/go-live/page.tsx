@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { PhoneFold } from "@/components/phone-fold";
 import { requireContext, ADMIN } from "@/lib/context";
 import { Card, CardHeader, Badge, Notice } from "@/components/ui";

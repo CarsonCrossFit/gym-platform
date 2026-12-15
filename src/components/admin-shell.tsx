@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useBackToClose, leaveOnLinkClick, leaveSheetTo } from "@/lib/use-back-close";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";

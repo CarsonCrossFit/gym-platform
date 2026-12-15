@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireContext, STAFF } from "@/lib/context";
 import { guideFor } from "@/lib/help-guides";
 import { GuideView } from "@/components/guide";

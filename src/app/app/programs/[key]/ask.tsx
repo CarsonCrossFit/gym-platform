@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Button } from "@/components/ui";
 import { memberSend } from "@/app/app/messages/actions";
 import { Check, Loader2 } from "lucide-react";

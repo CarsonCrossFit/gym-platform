@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { ProductInfo } from "@/lib/product";
 import { fmtDate } from "@/lib/utils";
 

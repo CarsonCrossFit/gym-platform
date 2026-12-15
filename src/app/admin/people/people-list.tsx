@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Avatar, Badge, RiskDot, statusTone } from "@/components/ui";
 import { STATUS_LABEL, type PersonStatus } from "@/lib/types";
 import type { PeopleFilters, PersonRow } from "@/lib/people-query";

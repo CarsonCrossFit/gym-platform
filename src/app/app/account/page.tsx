@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { InstallHint } from "../install-hint";
 import { TestInvite } from "./test-invite";
 import { requireContext } from "@/lib/context";

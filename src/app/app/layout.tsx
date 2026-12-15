@@ -3,7 +3,7 @@ import { requireContext } from "@/lib/context";
 import { gymAppMeta, appViewport } from "@/lib/app-meta";
 import { MobileShell, type Tab } from "@/components/mobile-shell";
 import { ThemeStyle } from "@/components/theme";
-import Link from "next/link";
+import Link from "@/components/link";
 import { cookies } from "next/headers";
 import { MessageCircle } from "lucide-react";
 import { MEMBER_CHOICES, MEMBER_DEFAULT, MEMBER_FIXED_FIRST, MEMBER_FIXED_LAST, MEMBER_MAX, THEME_COOKIE, pickTabs, themeOf } from "@/lib/app-tabs";

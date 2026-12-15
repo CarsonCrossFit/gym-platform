@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { dollars as money } from "@/lib/utils";
 import { intervalLabel } from "@/lib/billing-rules";

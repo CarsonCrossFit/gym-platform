@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { Button, ButtonLink, Badge, Textarea } from "@/components/ui";
 import { Sheet } from "@/components/sheet";

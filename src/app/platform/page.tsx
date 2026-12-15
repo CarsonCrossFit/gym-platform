@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Card, CardHeader, Badge, PageHeader, Empty } from "@/components/ui";
 import { StatCard } from "@/components/stat-card";

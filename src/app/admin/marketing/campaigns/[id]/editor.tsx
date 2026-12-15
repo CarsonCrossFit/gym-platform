@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Loader2, Send, CalendarClock, FlaskConical, Trash2, Braces, MessageSquareText, Mail, Bell, Users2 } from "lucide-react";
 import { Button, Card, CardHeader, Field, Input, Textarea, Select } from "@/components/ui";
 import { Dialog } from "@/components/dialog";

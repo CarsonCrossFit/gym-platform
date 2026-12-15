@@ -8,7 +8,7 @@ import { Run } from "../go-live/client";
 import { choosePlan, startSubscription, manageBilling, cancelSoftware } from "@/lib/account-actions";
 import { finishSoftwareCheckout } from "@/lib/software-billing";
 import { platformStripe } from "@/lib/stripe";
-import Link from "next/link";
+import Link from "@/components/link";
 import { SupportAccess } from "./client";
 
 export const metadata = { title: "Plan & billing" };

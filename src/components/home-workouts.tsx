@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { ChevronRight, Dumbbell, Trophy, Loader2 } from "lucide-react";
 import { Sheet } from "@/components/sheet";
 import { BoardList, type Board } from "@/components/workouts/board-list";

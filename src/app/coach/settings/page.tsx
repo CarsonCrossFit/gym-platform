@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { cookies } from "next/headers";
 import { requireContext, STAFF } from "@/lib/context";
 import { Card } from "@/components/ui";

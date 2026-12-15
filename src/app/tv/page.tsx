@@ -82,7 +82,7 @@ export default async function TvPage({ searchParams }: { searchParams: Promise<R
   return (
     <div className="h-dvh overflow-hidden bg-bg text-ink flex flex-col p-[1.6vmin] gap-[1.6vmin]" style={{ ...(dark ? DARK : {}), fontSize: `${zoom}%` }} data-dark={dark ? "1" : "0"}>
       <ThemeStyle accent={ctx.settings.brand.accent_color} />
-      <AutoRefresh seconds={30} />
+      <AutoRefresh seconds={60} />
       {w && boardOn && main && <LiveScores workoutIds={[w.id]} every={3000} since={readAt} />}
       <Suspense>
         <TvControls programs={programs.map((p) => ({ key: p.key, name: p.name }))} program={program?.key ?? ""} day={day} today={today}

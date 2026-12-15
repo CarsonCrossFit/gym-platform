@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requireContext, ADMIN } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
+import { fullBrand } from "@/lib/brand-pictures";
 import { gymLevels, levelKeyFor, MAX_LEVELS, type Level } from "@/lib/workouts";
 
 type R = { error?: string; ok?: string } | null;
@@ -13,7 +14,9 @@ export async function saveBranding(_: R, fd: FormData): Promise<R> {
   if (!name) return { error: "The gym needs a name." };
   const accent = String(fd.get("accent_color") || "#E4572E");
   if (!/^#[0-9a-f]{6}$/i.test(accent)) return { error: "Pick a color." };
-  let logo = ctx.settings.brand.logo_url ?? null;
+  // the stored brand (screens only get picture links, not the pictures)
+  const saved = await fullBrand(ctx.gymId);
+  let logo = saved.logo_url ?? null;
   const file = fd.get("logo") as File | null;
   if (fd.get("remove_logo") === "on") logo = null;
   else if (file && file.size > 0) {
@@ -21,10 +24,10 @@ export async function saveBranding(_: R, fd: FormData): Promise<R> {
     if (!/^image\/(png|jpeg|svg\+xml|webp)$/.test(file.type)) return { error: "Logo must be PNG, JPG, SVG or WebP." };
     logo = `data:${file.type};base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}`;
   }
-  let icon = ctx.settings.brand.icon_url ?? null;
-  let iconMade = !!ctx.settings.brand.icon_made;
-  let iconBg = ctx.settings.brand.icon_bg ?? null;
-  let iconZoom = ctx.settings.brand.icon_zoom;
+  let icon = saved.icon_url ?? null;
+  let iconMade = !!saved.icon_made;
+  let iconBg = saved.icon_bg ?? null;
+  let iconZoom = saved.icon_zoom;
   const iconFile = fd.get("icon") as File | null;
   const made = String(fd.get("icon_made") || "");
   if (fd.get("remove_icon") === "on") { icon = null; iconMade = false; }
@@ -47,7 +50,7 @@ export async function saveBranding(_: R, fd: FormData): Promise<R> {
     icon = null;
     iconMade = false;
   }
-  const brand = { ...ctx.settings.brand, icon_url: icon, icon_made: iconMade, icon_bg: iconBg, icon_zoom: iconZoom, name, short_name: String(fd.get("short_name") || name), tagline: String(fd.get("tagline") || ""), accent_color: accent, logo_url: logo };
+  const brand = { ...saved, icon_url: icon, icon_made: iconMade, icon_bg: iconBg, icon_zoom: iconZoom, name, short_name: String(fd.get("short_name") || name), tagline: String(fd.get("tagline") || ""), accent_color: accent, logo_url: logo };
   const contact = { ...ctx.settings.contact };
   for (const k of ["website", "address", "city", "state", "postal_code", "phone", "email", "timezone", "lift_check_url", "google_review_url"] as const) contact[k] = String(fd.get(k) ?? "").trim();
   const { error } = await supabase.from("gym_settings").update({ brand, contact }).eq("gym_id", ctx.gymId);

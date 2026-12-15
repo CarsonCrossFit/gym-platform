@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useActionState, useState, useTransition, useEffect, useRef } from "react";
 import { Card, Button, Input, Field, Select, Badge, Avatar, Empty } from "@/components/ui";
 import { addToHousehold, createHousehold, removeFromHousehold, setPayer, renameHousehold } from "../actions";

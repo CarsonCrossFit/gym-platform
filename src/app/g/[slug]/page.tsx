@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound, redirect } from "next/navigation";
 import { publicOffer, publicSchedule } from "@/lib/public-gym";
 import { getContext, homeFor } from "@/lib/context";

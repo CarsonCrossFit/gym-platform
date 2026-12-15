@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Card, CardHeader, Input } from "@/components/ui";
 import { SubmitButton, FormActions } from "@/components/form-bits";
 import { savePrograms } from "../actions";

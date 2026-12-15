@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import Papa from "papaparse";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Card, Button, Badge, Select, buttonClass } from "@/components/ui";
 import { FIELDS, autoMap, type ImportKind } from "@/lib/import-fields";
 import { runImport, type ImportSummary } from "./actions";

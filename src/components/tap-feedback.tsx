@@ -18,7 +18,7 @@ export function TapFeedback() {
 }
 
 // Screens that must never load ahead of a tap (they change something just by opening).
-const NO_WARM = /^\/(api|auth|switch|logout|sign-out|u|r)(\/|$)/;
+const NO_WARM = /^\/(api|auth|switch|logout|sign-out|u|r|app-icon)(\/|$)|\/export(\/|$)/;
 
 function Inner() {
   const router = useRouter();
@@ -96,6 +96,8 @@ function Inner() {
     // Load a menu screen as soon as the pointer rests on it (or a finger touches it), so the tap opens it at once.
     const warmed = new Map<string, number>();
     let hover: number | undefined;
+    // Links don't load ahead just for being on screen (see components/link.tsx): menu screens load when the pointer
+    // rests on them or a finger touches them.
     const warm = (a: HTMLAnchorElement | null) => {
       if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download") || a.dataset.noNav !== undefined) return;
       if (!a.closest("nav, [data-prefetch]")) return;

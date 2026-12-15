@@ -3,6 +3,7 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "./supabase/server";
+import { cachedBrand } from "./brand-pictures";
 import type { Role, Settings } from "./types";
 import { type Account, FULL_ACCOUNT } from "./plan";
 
@@ -24,6 +25,15 @@ export type GymContext = {
   support: boolean;
 };
 
+/** Every settings column except the brand (it carries the logo and app icon pictures). */
+const SETTINGS_COLS = "gym_id, contact, hours, rules, programs, updated_at";
+/** Adds the brand with small picture links, kept between requests until the settings change. */
+async function withBrand(r: { data: unknown }): Promise<{ data: Settings | null }> {
+  const s = r.data as (Omit<Settings, "brand"> & { updated_at?: string }) | null;
+  if (!s?.gym_id) return { data: null };
+  return { data: { ...s, brand: await cachedBrand(s.gym_id, s.updated_at ?? "") } };
+}
+
 /** Who is signed in, which gym they are working in, and their role there. Cached per request. */
 export const getContext = cache(async (): Promise<GymContext | null> => {
   const supabase = await supabaseServer();
@@ -39,8 +49,8 @@ export const getContext = cache(async (): Promise<GymContext | null> => {
   const hint = wanted ?? jar.get("gym_hint")?.value;
   const [{ data: { user } }, { data: rows }, { data: isAdmin }, early] = await Promise.all([
     supabase.auth.getUser(),
-    // the gym's settings come along in the same trip
-    supabase.from("gym_users").select("gym_id, role, person_id, gyms(name, slug, gym_settings(*))").eq("user_id", uid),
+    // the gym's settings come along in the same trip (all but the brand, whose pictures are heavy: see withBrand)
+    supabase.from("gym_users").select(`gym_id, role, person_id, gyms(name, slug, gym_settings(${SETTINGS_COLS}))`).eq("user_id", uid),
     supabase.rpc("is_platform_admin"),
     // that gym's features can come in the same trip too
     hint && /^[0-9a-f-]{36}$/.test(hint) ? supabase.rpc("gym_features", { p_gym: hint }) : Promise.resolve(null),
@@ -60,7 +70,7 @@ export const getContext = cache(async (): Promise<GymContext | null> => {
     const { data: g } = await supabase.from("gyms").select("id, name, slug").eq("id", supportGym).maybeSingle();
     if (g) {
       const [{ data: settings }, { data: acc }] = await Promise.all([
-        supabase.from("gym_settings").select("*").eq("gym_id", g.id).single(),
+        supabase.from("gym_settings").select(SETTINGS_COLS).eq("gym_id", g.id).single().then(withBrand),
         supabase.rpc("gym_features", { p_gym: g.id }),
       ]);
       return {
@@ -77,7 +87,7 @@ export const getContext = cache(async (): Promise<GymContext | null> => {
   const embedded = (row.gyms as unknown as { gym_settings: Settings | Settings[] | null }).gym_settings;
   const pre = Array.isArray(embedded) ? embedded[0] : embedded;
   const [{ data: settings }, { data: acc }] = await Promise.all([
-    pre ? Promise.resolve({ data: pre }) : supabase.from("gym_settings").select("*").eq("gym_id", row.gym_id).single(),
+    (pre ? Promise.resolve({ data: pre }) : supabase.from("gym_settings").select(SETTINGS_COLS).eq("gym_id", row.gym_id).single()).then(withBrand),
     early && row.gym_id === hint && !early.error ? Promise.resolve(early) : supabase.rpc("gym_features", { p_gym: row.gym_id }),
   ]);
   // The gym asks office staff to use two-step sign-in: until they set it up, the setup page is the only page they get.

@@ -1,7 +1,7 @@
 "use client";
 import { buzz } from "@/components/phone-helpers";
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import jsQR from "jsqr";
 import { Logo } from "@/components/theme";
 import { Avatar, Badge } from "@/components/ui";

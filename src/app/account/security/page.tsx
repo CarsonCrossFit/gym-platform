@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireContext, homeFor, DESK } from "@/lib/context";
 import { ThemeStyle } from "@/components/theme";
 import { ChevronLeft, ShieldCheck } from "lucide-react";

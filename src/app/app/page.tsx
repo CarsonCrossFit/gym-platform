@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { HomeWorkouts, type HomeWod } from "@/components/home-workouts";
 import { WOD_PROGRAM_COOKIE } from "@/lib/app-tabs";
-import Link from "next/link";
+import Link from "@/components/link";
 import { coveredPrograms, PROGRAM_BLURB } from "@/lib/program-access";
 import { requireContext } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";

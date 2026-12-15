@@ -4,7 +4,7 @@ import { Card, CardHeader, Notice, buttonClass } from "@/components/ui";
 import { fmtDate, fmtDateTime } from "@/lib/utils";
 import { Run } from "../go-live/client";
 import { requestDeletion } from "@/lib/account-actions";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Download } from "lucide-react";
 
 export const metadata = { title: "Your data" };

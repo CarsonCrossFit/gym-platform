@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { requireContext, DESK } from "@/lib/context";
 import { Card, CardHeader, PageHeader, Notice, Empty, buttonClass } from "@/components/ui";

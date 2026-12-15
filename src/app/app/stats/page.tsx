@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireContext } from "@/lib/context";
 import { gymLevels, topLevel, activeLevels } from "@/lib/workouts";
 import { supabaseServer } from "@/lib/supabase/server";

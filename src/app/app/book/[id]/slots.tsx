@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Sheet } from "@/components/sheet";
 import { Button } from "@/components/ui";
 import { bookAppointment, type BookResult } from "@/lib/booking-actions";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { GymContext } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Badge, ButtonLink, Card, CardHeader, Empty } from "@/components/ui";

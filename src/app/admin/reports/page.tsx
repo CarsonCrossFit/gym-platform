@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireContext, DESK } from "@/lib/context";
 import { PageHeader, Badge } from "@/components/ui";
 import { REPORTS, canSee } from "@/lib/reports";

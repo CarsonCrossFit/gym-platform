@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { ThemeStyle, Logo } from "@/components/theme";
 import type { PubOffer } from "@/lib/public-gym";
 import { cn } from "@/lib/utils";

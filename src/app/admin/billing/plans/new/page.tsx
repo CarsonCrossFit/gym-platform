@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireContext, ADMIN } from "@/lib/context";
 import { PlanForm } from "../plan-form";
 
