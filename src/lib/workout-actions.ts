@@ -175,3 +175,118 @@ export async function loadWorkoutFrom(day: string, program: string): Promise<R &
   const { data: n } = await supabase.from("workout_notes").select("notes").eq("workout_id", w.id).maybeSingle();
   return { ok: "Loaded.", w: { title: w.title ?? "", sections: (w.sections ?? []) as Section[], benchmark: w.benchmark ?? "", notes: n?.notes ?? "" } };
 }
+
+// ---------------------------------------------------------------------
+// Calendar: copy and paste days, paste text for several days, undo.
+// Everything saved here is a draft until someone posts it. Days that already have scores are never replaced.
+// ---------------------------------------------------------------------
+type Replaced = { id: string; title: string | null; sections: Section[]; benchmark: string | null; is_published: boolean; visible_from: string | null; notes: string | null };
+export type DaysUndo = { program: string; created: string[]; replaced: Replaced[] };
+export type DaysResult = R & { saved?: string[]; kept?: { day: string; why: "scores" | "taken" }[]; undo?: DaysUndo };
+type DayRow = { day: string; title: string | null; sections: Section[]; benchmark: string | null; notes?: string };
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+
+async function putDays(program: string, rows: DayRow[], replace: boolean): Promise<DaysResult> {
+  const ctx = await requireContext(STAFF);
+  if (!ctx.settings.programs.some((p) => p.key === program)) return { error: "Pick a program." };
+  const list = rows.filter((r) => YMD.test(r.day) && r.sections.length).slice(0, 42);
+  if (!list.length) return { error: "There's nothing to save." };
+  const supabase = await supabaseServer();
+  const { data: have } = await supabase.from("workouts").select("id, day, title, sections, benchmark, is_published, visible_from, workout_scores(count)")
+    .eq("gym_id", ctx.gymId).eq("program_key", program).in("day", list.map((r) => r.day));
+  const byDay = new Map((have ?? []).map((w) => [w.day as string, w]));
+  const { data: oldNotes } = byDay.size ? await supabase.from("workout_notes").select("workout_id, notes").in("workout_id", [...byDay.values()].map((w) => w.id)) : { data: [] };
+  const notesOf = new Map((oldNotes ?? []).map((n) => [n.workout_id as string, (n.notes as string) ?? null]));
+  const undo: DaysUndo = { program, created: [], replaced: [] };
+  const saved: string[] = [], kept: { day: string; why: "scores" | "taken" }[] = [];
+  for (const r of list) {
+    const old = byDay.get(r.day);
+    const scores = (old?.workout_scores as unknown as { count: number }[] | undefined)?.[0]?.count ?? 0;
+    if (old && scores > 0) { kept.push({ day: r.day, why: "scores" }); continue; }
+    if (old && !replace) { kept.push({ day: r.day, why: "taken" }); continue; }
+    const row = { gym_id: ctx.gymId, program_key: program, day: r.day, title: r.title, sections: r.sections, benchmark: r.benchmark, is_published: false, visible_from: null, created_by: ctx.userId };
+    const { data, error } = old
+      ? await supabase.from("workouts").update(row).eq("id", old.id).select("id").single()
+      : await supabase.from("workouts").insert(row).select("id").single();
+    if (error || !data) return { error: error?.message ?? "Couldn't save.", saved, undo };
+    if (old) undo.replaced.push({ id: old.id, title: old.title, sections: old.sections as Section[], benchmark: old.benchmark, is_published: old.is_published, visible_from: old.visible_from, notes: notesOf.get(old.id) ?? null });
+    else undo.created.push(data.id);
+    if (r.notes !== undefined) await supabase.from("workout_notes").upsert({ workout_id: data.id, gym_id: ctx.gymId, notes: r.notes });
+    saved.push(r.day);
+  }
+  if (saved.length) refresh();
+  const n = saved.length;
+  const ok = n ? `Saved ${n} day${n === 1 ? "" : "s"} as draft${n === 1 ? "" : "s"}. Members see ${n === 1 ? "it" : "them"} once you post.` : "Nothing changed.";
+  return { ok, saved, kept, undo };
+}
+
+/** Copy days (same or another program). pairs: from-day -> to-day. */
+export async function copyDays(input: { fromProgram: string; toProgram: string; pairs: { from: string; to: string }[]; replace: boolean }): Promise<DaysResult> {
+  const ctx = await requireContext(STAFF);
+  const pairs = (input.pairs ?? []).filter((p) => YMD.test(p.from) && YMD.test(p.to)).slice(0, 42);
+  if (!pairs.length) return { error: "Pick the days to copy." };
+  const supabase = await supabaseServer();
+  const { data: src } = await supabase.from("workouts").select("id, day, title, sections, benchmark")
+    .eq("gym_id", ctx.gymId).eq("program_key", input.fromProgram).in("day", [...new Set(pairs.map((p) => p.from))]);
+  if (!src?.length) return { error: "Those days have no workout to copy." };
+  const { data: notes } = await supabase.from("workout_notes").select("workout_id, notes").in("workout_id", src.map((w) => w.id));
+  const noteOf = new Map((notes ?? []).map((n) => [n.workout_id as string, (n.notes as string) ?? ""]));
+  const byDay = new Map(src.map((w) => [w.day as string, w]));
+  const rows: DayRow[] = [];
+  for (const p of pairs) {
+    const w = byDay.get(p.from);
+    if (!w || (p.from === p.to && input.fromProgram === input.toProgram)) continue;
+    rows.push({ day: p.to, title: w.title, sections: w.sections as Section[], benchmark: w.benchmark, notes: noteOf.get(w.id) ?? "" });
+  }
+  return putDays(input.toProgram, rows, input.replace);
+}
+
+/** Text pasted from anywhere, already split into days and parts on the screen. */
+export async function saveTextDays(input: { program: string; days: { day: string; title?: string | null; sections: Section[] }[]; replace: boolean }): Promise<DaysResult> {
+  const rows: DayRow[] = [];
+  for (const d of input.days ?? []) {
+    const cleaned = cleanSections(d.sections);
+    if ("error" in cleaned) return cleaned;
+    if (cleaned.length) rows.push({ day: d.day, title: String(d.title ?? "").trim().slice(0, 120) || null, sections: cleaned, benchmark: null });
+  }
+  return putDays(input.program, rows, input.replace);
+}
+
+/** Undo a paste or copy: new days go away (unless someone logged a score since), replaced days get their old workout back. */
+export async function undoDays(undo: DaysUndo): Promise<R> {
+  const ctx = await requireContext(STAFF);
+  const supabase = await supabaseServer();
+  let kept = 0;
+  if (undo.created?.length) {
+    const { data: scored } = await supabase.from("workout_scores").select("workout_id").in("workout_id", undo.created);
+    const busy = new Set((scored ?? []).map((s) => s.workout_id as string));
+    kept += busy.size;
+    const gone = undo.created.filter((id) => !busy.has(id));
+    if (gone.length) await supabase.from("workouts").delete().eq("gym_id", ctx.gymId).in("id", gone);
+  }
+  for (const r of undo.replaced ?? []) {
+    await supabase.from("workouts").update({ title: r.title, sections: r.sections, benchmark: r.benchmark, is_published: r.is_published, visible_from: r.visible_from }).eq("gym_id", ctx.gymId).eq("id", r.id);
+    if (r.notes !== null) await supabase.from("workout_notes").upsert({ workout_id: r.id, gym_id: ctx.gymId, notes: r.notes });
+  }
+  refresh();
+  return { ok: kept ? `Undone, except ${kept} day${kept === 1 ? "" : "s"} where someone already logged a score.` : "Undone." };
+}
+
+/** Delete several days at once. Days with logged scores are left alone (open the day to delete one of those). */
+export async function deleteDays(program: string, days: string[]): Promise<R & { deleted?: string[]; kept?: string[] }> {
+  const ctx = await requireContext(STAFF);
+  const list = (days ?? []).filter((d) => YMD.test(d)).slice(0, 42);
+  const supabase = await supabaseServer();
+  const { data: have } = await supabase.from("workouts").select("id, day, workout_scores(count)").eq("gym_id", ctx.gymId).eq("program_key", program).in("day", list);
+  const kept: string[] = [], ids: string[] = [], deleted: string[] = [];
+  for (const w of have ?? []) {
+    if (((w.workout_scores as unknown as { count: number }[])?.[0]?.count ?? 0) > 0) kept.push(w.day as string);
+    else { ids.push(w.id); deleted.push(w.day as string); }
+  }
+  if (ids.length) {
+    const { error } = await supabase.from("workouts").delete().eq("gym_id", ctx.gymId).in("id", ids);
+    if (error) return { error: error.message };
+    refresh();
+  }
+  return { ok: ids.length ? `Deleted ${ids.length} day${ids.length === 1 ? "" : "s"}.` : "Nothing deleted.", deleted, kept };
+}

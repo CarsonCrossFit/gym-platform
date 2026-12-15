@@ -5,7 +5,7 @@ import { WorkoutWeek } from "@/components/workouts/pages";
 export const metadata = { title: "Workouts" };
 export const maxDuration = 300; // reading a programming PDF can take a minute or two
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ program?: string; week?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ program?: string; week?: string; month?: string; view?: string; d?: string }> }) {
   const ctx = await requireContext(STAFF);
   return (
     <>
