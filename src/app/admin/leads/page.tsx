@@ -2,7 +2,7 @@ import Link from "next/link";
 import { twilioReady } from "@/lib/sms";
 import { requireContext, DESK } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
-import { PageHeader, Card, CardHeader, Tabs, Badge, Empty, Input, Select, Button } from "@/components/ui";
+import { PageHeader, Card, CardHeader, Tabs, Badge, Empty, Input, Select, Button, ButtonLink } from "@/components/ui";
 import { StatCard, type SparkPoint } from "@/components/stat-card";
 import { getStages, getDeskStaff, boardLeads, listLeads, daysSince } from "@/lib/leads";
 import { localDate } from "@/lib/time";
@@ -13,7 +13,7 @@ import { LEAD_SOURCES, STAGE_TONE } from "@/lib/crm-text";
 import { prettyPhone } from "@/lib/utils";
 import { Board } from "./board";
 import { AddLeadButton, CopyButton, LeadSettingsForm, TemplateEditor, MergeFieldHelp, RotateKey } from "./client";
-import { Target, ExternalLink } from "lucide-react";
+import { Target, ExternalLink, FlaskConical } from "lucide-react";
 
 export const metadata = { title: "Leads" };
 
@@ -139,7 +139,11 @@ async function Settings({ link, staff }: { link: string; staff: Awaited<ReturnTy
           <CardHeader title="Put the form on your website" subtitle="Paste this where you want the form, for example on your Book an intro page." />
           <div className="px-5 pb-5 space-y-3">
             <pre className="text-xs bg-zinc-950 text-zinc-100 rounded-xl p-3 overflow-x-auto whitespace-pre-wrap break-all">{embed}</pre>
-            <CopyButton value={embed} label="Copy code" />
+            <div className="flex flex-wrap items-center gap-2">
+              <CopyButton value={embed} label="Copy code" />
+              <ButtonLink href="/try" variant="secondary" data-testid="open-practice-site"><FlaskConical size={16} aria-hidden />Try it on a practice website</ButtonLink>
+            </div>
+            <p className="text-xs text-muted">The practice website has this form and a contact form. What you type there lands in your pipeline marked &ldquo;Test website&rdquo;, with one button to remove it after.</p>
             <ol className="text-sm text-muted list-decimal pl-5 space-y-1">
               <li>WordPress: edit the page, add a <b>Custom HTML</b> block, paste, then Update.</li>
               <li>Squarespace or Wix: add an <b>Embed / Code</b> block, paste, then Save.</li>
