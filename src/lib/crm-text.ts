@@ -113,7 +113,9 @@ export function parseLeadPayload(body: Json) {
     email: pick("email", "email_address", "e_mail"),
     phone: pick("phone", "phone_number", "mobile", "cell", "telephone"),
     interest: pick("interest", "program", "interested_in", "what_are_you_interested_in"),
-    goal: pick("goal", "goals", "message", "what_is_your_main_goal", "notes"),
+    goal: pick("goal", "goals", "what_is_your_main_goal") || pick("message", "notes"),
+    /** A question or message typed into the form; it lands in the Messages inbox so staff can answer it. */
+    message: pick("message", "question", "comments", "comment", "your_message", "how_can_we_help"),
     best_time: pick("best_time", "best_time_to_reach_you", "preferred_time"),
     source: pick("source", "lead_source", "platform") || (flat.ad_id || flat.form_id || flat.leadgen_id ? "Facebook lead ad" : ""),
     external_id: pick("leadgen_id", "lead_id", "external_id", "id"),

@@ -36,8 +36,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       p_data: { ...p, source: p.source || url.searchParams.get("source") || "Zapier / webhook", consent_source: p.source || "lead webhook" },
     });
     if (error) { out.push({ ok: false, error: error.message }); continue; }
-    const r = data as { ok: boolean; lead_id?: string; person_id?: string; duplicate?: boolean; message?: string };
+    const r = data as { ok: boolean; lead_id?: string; person_id?: string; duplicate?: boolean; message?: string; created?: boolean; existing_member?: boolean };
     out.push(r);
+    // what they typed in a "message" box goes to the Messages inbox, so someone answers it
+    if (r.ok && !r.duplicate && r.person_id && p.message.trim()) {
+      const byEmail = !!p.email.trim();
+      await supabaseAdmin().from("activities").insert({
+        gym_id: gymId, person_id: r.person_id, kind: byEmail ? "email" : "text", direction: "in", status: "received",
+        subject: byEmail ? `Message from ${p.source || "your website form"}` : null, body: p.message.trim().slice(0, 4000),
+        meta: { via: "form", source: p.source || url.searchParams.get("source") || "webhook" },
+      });
+    }
     if (r.ok) after(() => afterNewLead(r, gymId));
   }
   const ok = out.every((r) => r.ok);

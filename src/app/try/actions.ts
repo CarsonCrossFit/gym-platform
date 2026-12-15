@@ -31,11 +31,13 @@ export async function sendTestContact(_: R | null, fd: FormData): Promise<R> {
   } catch {
     return { error: "Couldn't reach the lead webhook. Try again." };
   }
-  const r = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; message?: string; lead_id?: string; existing_member?: boolean; duplicate?: boolean };
+  const r = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; message?: string; lead_id?: string; existing_member?: boolean; duplicate?: boolean; created?: boolean };
   if (!res.ok || !r.ok) return { error: r.message ?? r.error ?? `The webhook answered ${res.status}.` };
-  revalidatePath("/admin/leads", "layout");
-  if (r.existing_member) return { ok: "That email or phone belongs to someone who's already a member, so it went on their profile as a note, not into the pipeline. Use a new name and email to see a lead." };
-  return { ok: "Sent. It's in your pipeline under New lead.", leadId: r.lead_id };
+  revalidatePath("/admin/leads", "layout"); revalidatePath("/admin/messages");
+  const msg = s("message") ? " The message is in Messages." : "";
+  if (r.existing_member) return { ok: `Sent. That email or phone belongs to a member, so it went on their profile, not into the pipeline.${msg} Use a new name and email to see a new lead.` };
+  if (!r.created) return { ok: `Sent. That email or phone matches a lead you already have, so it was added to that lead instead of making a second one.${msg} Use a different email and phone to see a brand-new lead.`, leadId: r.lead_id };
+  return { ok: `Sent. It's in your pipeline under New lead.${msg}`, leadId: r.lead_id };
 }
 
 /** Removes every lead that came from the practice website (only people who never became members). */
