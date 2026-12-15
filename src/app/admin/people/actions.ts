@@ -162,3 +162,15 @@ export async function renameHousehold(householdId: string, personId: string, fd:
   await supabase.from("households").update({ name: String(fd.get("name") || "Family") }).eq("id", householdId);
   revalidatePath(`/admin/people/${personId}`);
 }
+
+/** The People list asks for the next rows as you scroll down. */
+export async function loadMorePeople(f: import("@/lib/people-query").PeopleFilters, from: number): Promise<{ rows: import("@/lib/people-query").PersonRow[]; total: number } | { error: string }> {
+  const ctx = await requireContext(DESK);
+  const { queryPeople, toRow, PAGE_SIZE } = await import("@/lib/people-query");
+  const { relDays, ageFrom } = await import("@/lib/utils");
+  const supabase = await supabaseServer();
+  const start = Math.max(0, Math.floor(Number(from) || 0));
+  const { data, count, error } = await queryPeople(supabase, ctx.gymId, f, { from: start, to: start + PAGE_SIZE - 1 });
+  if (error) return { error: error.message };
+  return { rows: (data ?? []).map((p) => toRow(p, { relDays, ageFrom })), total: count ?? 0 };
+}

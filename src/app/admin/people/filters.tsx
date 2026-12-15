@@ -20,6 +20,7 @@ export function PeopleFiltersBar({ plans, tags }: { plans: { id: string; name: s
     const n = new URLSearchParams(sp.toString());
     if (v) n.set(k, v); else n.delete(k);
     n.delete("page");
+    n.delete("n");
     start(() => router.replace(`${path}?${n}`, { scroll: false }));
   };
 

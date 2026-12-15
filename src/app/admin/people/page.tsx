@@ -1,12 +1,11 @@
-import Link from "next/link";
 import { requireContext, DESK } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
-import { queryPeople, currentPlan, PAGE_SIZE, type PeopleFilters } from "@/lib/people-query";
-import { Card, PageHeader, ButtonLink, Badge, statusTone, RiskDot, Avatar, Empty } from "@/components/ui";
-import { STATUS_LABEL, type PersonStatus } from "@/lib/types";
+import { queryPeople, toRow, PAGE_SIZE, type PeopleFilters } from "@/lib/people-query";
+import { Card, PageHeader, ButtonLink, Empty } from "@/components/ui";
 import { relDays, ageFrom } from "@/lib/utils";
 import { PeopleFiltersBar } from "./filters";
-import { Download, Upload, UserPlus, Users, Baby } from "lucide-react";
+import { PeopleList } from "./people-list";
+import { Download, Upload, UserPlus, Users } from "lucide-react";
 
 export const metadata = { title: "People" };
 
@@ -14,16 +13,17 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const ctx = await requireContext(DESK);
   const f = await searchParams;
   const supabase = await supabaseServer();
+  // the list loads more as you scroll; ?n= says how many were on screen (so Back lands in the same place)
+  const shown = Math.min(1000, Math.max(PAGE_SIZE, Math.ceil((Number(f.n) || 0) / PAGE_SIZE) * PAGE_SIZE));
   const [{ data: people, count }, { data: plans }, { data: tagRows }] = await Promise.all([
-    queryPeople(supabase, ctx.gymId, f),
+    queryPeople(supabase, ctx.gymId, f, { from: 0, to: shown - 1 }),
     supabase.from("plans").select("id, name").eq("gym_id", ctx.gymId).order("name"),
     supabase.from("people").select("tags").eq("gym_id", ctx.gymId).neq("tags", "{}").limit(1000),
   ]);
   const tags = [...new Set((tagRows ?? []).flatMap((r) => r.tags as string[]))].sort();
-  const page = Math.max(1, Number(f.page || 1));
-  const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
   const isAdmin = ctx.role === "owner" || ctx.role === "manager";
-  const qs = new URLSearchParams(Object.entries(f).filter(([k, v]) => v && k !== "page") as [string, string][]);
+  const filters = Object.fromEntries(Object.entries(f).filter(([k, v]) => v && k !== "page" && k !== "n")) as PeopleFilters;
+  const qs = new URLSearchParams(filters as Record<string, string>);
 
   return (
     <>
@@ -43,81 +43,9 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         {!people?.length ? (
           <Empty icon={<Users size={22} />} title="No one matches these filters" body="Try clearing a filter, or add someone new." action={<ButtonLink href="/admin/people" variant="outline">Clear filters</ButtonLink>} />
         ) : (
-          <>
-            {/* desktop table */}
-            <table className="hidden md:table w-full text-sm">
-              <thead className="text-left text-xs text-muted bg-bg/60">
-                <tr>
-                  <th className="px-5 py-3 font-medium">Name</th>
-                  <th className="px-3 py-3 font-medium">Status</th>
-                  <th className="px-3 py-3 font-medium">Plan</th>
-                  <th className="px-3 py-3 font-medium">Last visit</th>
-                  <th className="px-3 py-3 font-medium">Contact</th>
-                  <th className="px-3 py-3 font-medium">Tags</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {people.map((p) => {
-                  const age = ageFrom(p.birthday);
-                  return (
-                    <tr key={p.id} className="hover:bg-bg/60 group">
-                      <td className="px-5 py-3">
-                        <Link href={`/admin/people/${p.id}`} className="flex items-center gap-3">
-                          <Avatar name={`${p.first_name} ${p.last_name}`} src={p.photo_url} size={34} />
-                          <span className="min-w-0">
-                            <span className="font-medium group-hover:text-brand-strong flex items-center gap-2">
-                              {p.preferred_name || p.first_name} {p.last_name}
-                              {p.household_role === "child" && <Baby size={14} className="text-muted" aria-label="Child" />}
-                            </span>
-                            {age !== null && age < 18 && <span className="text-xs text-muted">Age {age}</span>}
-                          </span>
-                        </Link>
-                      </td>
-                      <td className="px-3 py-3">
-                        <span className="flex items-center gap-2">
-                          {["active", "past_due", "trial"].includes(p.status) && <RiskDot risk={p.risk} />}
-                          <Badge tone={statusTone[p.status]}>{STATUS_LABEL[p.status as PersonStatus]}</Badge>
-                        </span>
-                      </td>
-                      <td className="px-3 py-3 text-muted">{currentPlan(p.memberships) ?? "—"}</td>
-                      <td className="px-3 py-3 text-muted">{relDays(p.last_visit_at)}</td>
-                      <td className="px-3 py-3 text-muted"><span className="block truncate max-w-56">{p.email ?? p.phone ?? "—"}</span></td>
-                      <td className="px-3 py-3"><span className="flex flex-wrap gap-1">{(p.tags as string[]).slice(0, 3).map((t) => <Badge key={t}>{t}</Badge>)}</span></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            {/* phone list */}
-            <ul className="md:hidden divide-y divide-line">
-              {people.map((p) => (
-                <li key={p.id}>
-                  <Link href={`/admin/people/${p.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-bg">
-                    <Avatar name={`${p.first_name} ${p.last_name}`} src={p.photo_url} />
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium truncate">{p.preferred_name || p.first_name} {p.last_name}</p>
-                      <p className="text-xs text-muted truncate">{currentPlan(p.memberships) ?? "No plan"} · {relDays(p.last_visit_at)}</p>
-                    </div>
-                    <span className="flex items-center gap-2">
-                      {["active", "past_due", "trial"].includes(p.status) && <RiskDot risk={p.risk} />}
-                      <Badge tone={statusTone[p.status]}>{STATUS_LABEL[p.status as PersonStatus]}</Badge>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </>
+          <PeopleList key={qs.toString()} initial={people.map((p) => toRow(p, { relDays, ageFrom }))} total={count ?? 0} filters={filters} />
         )}
       </Card>
-      {pages > 1 && (
-        <div className="flex items-center justify-between mt-4 text-sm">
-          <p className="text-muted">Page {page} of {pages}</p>
-          <div className="flex gap-2">
-            {page > 1 && <ButtonLink variant="outline" size="sm" href={`/admin/people?${qs}&page=${page - 1}`}>Previous</ButtonLink>}
-            {page < pages && <ButtonLink variant="outline" size="sm" href={`/admin/people?${qs}&page=${page + 1}`}>Next</ButtonLink>}
-          </div>
-        </div>
-      )}
     </>
   );
 }

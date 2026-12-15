@@ -13,11 +13,13 @@ export type PeopleFilters = {
   joined?: string;   // "month" = joined since the 1st of this month
   life?: string;     // lifecycle stage (onboarding, active, at_risk, frozen, cancelled, former)
   page?: string;
+  /** how many rows are on screen (the list loads more as you scroll; kept in the address so Back returns to the same spot) */
+  n?: string;
 };
 
 export const PAGE_SIZE = 50;
 
-export async function queryPeople(supabase: SupabaseClient, gymId: string, f: PeopleFilters, opts: { all?: boolean } = {}) {
+export async function queryPeople(supabase: SupabaseClient, gymId: string, f: PeopleFilters, opts: { all?: boolean; from?: number; to?: number } = {}) {
   let ids: string[] | null = null;
   if (f.waiver === "needs") {
     const { data } = await supabase.from("people_waiver_status").select("person_id").eq("gym_id", gymId).in("waiver_status", ["missing", "outdated"]);
@@ -62,7 +64,9 @@ export async function queryPeople(supabase: SupabaseClient, gymId: string, f: Pe
     case "created": q = q.order("created_at", { ascending: false }); break;
     default: q = q.order("last_name").order("first_name");
   }
-  if (!opts.all) {
+  q = q.order("id"); // a fixed order for ties, so loading the next rows never repeats or skips anyone
+  if (opts.from !== undefined && opts.to !== undefined) q = q.range(opts.from, opts.to);
+  else if (!opts.all) {
     const page = Math.max(1, Number(f.page || 1));
     q = q.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   }
@@ -73,4 +77,19 @@ export function currentPlan(m: unknown) {
   const arr = (m as { status: string; plans: { name: string } | null }[]) ?? [];
   const live = arr.find((x) => ["active", "frozen", "past_due"].includes(x.status)) ?? arr[0];
   return live?.plans?.name ?? null;
+}
+
+/** One row of the People list, ready to show (dates and labels worked out on the server). */
+export type PersonRow = {
+  id: string; name: string; fullName: string; photo: string | null; child: boolean; age: number | null;
+  status: string; risk: string; plan: string | null; lastVisit: string; contact: string | null; tags: string[];
+};
+export function toRow(p: Record<string, unknown>, helpers: { relDays: (d: string | null) => string; ageFrom: (b: string | null) => number | null }): PersonRow {
+  const first = String(p.first_name ?? ""), last = String(p.last_name ?? "");
+  return {
+    id: String(p.id), name: `${(p.preferred_name as string) || first} ${last}`.trim(), fullName: `${first} ${last}`.trim(), photo: (p.photo_url as string) ?? null,
+    child: p.household_role === "child", age: helpers.ageFrom((p.birthday as string) ?? null), status: String(p.status), risk: String(p.risk ?? ""),
+    plan: currentPlan(p.memberships), lastVisit: helpers.relDays((p.last_visit_at as string) ?? null), contact: ((p.email as string) ?? (p.phone as string)) || null,
+    tags: ((p.tags as string[]) ?? []).slice(0, 3),
+  };
 }
