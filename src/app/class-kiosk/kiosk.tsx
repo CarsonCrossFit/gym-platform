@@ -13,7 +13,7 @@ import { sectionLabel, formatLine, levelOptions, cappedParts, liftLabel, parseSc
 import { fmtYmd, addDays } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import type { RosterRow } from "@/lib/roster";
-import { Check, ChevronLeft, ChevronRight, LogOut, RefreshCw, Trophy, UserPlus, UserCheck, Gauge, Loader2, CheckCheck, Search, X, Delete, Sparkles, ArrowRight, ListOrdered, Eye, EyeOff, Maximize2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, LogOut, RefreshCw, Trophy, UserPlus, UserCheck, Gauge, Loader2, CheckCheck, Search, X, Delete, Sparkles, ArrowRight, ListOrdered, Eye, EyeOff, Maximize2, CalendarDays } from "lucide-react";
 
 export type KioskClass = {
   id: string; name: string; starts_at: string; ends_at: string; program: string; programName: string;
@@ -30,6 +30,7 @@ type Saved = { error?: string; ok?: boolean; id?: string; pr?: boolean };
 /** Flags anyone in the room may see; the rest (at risk, payment, pain, waiver...) only show with the coach's notes on. */
 const PUBLIC_FLAG = /^(First class|New member|Birthday)/;
 const NOTES_COOKIE = "kiosk_notes";
+
 const SKIP_LABEL: Record<SkipReason, string> = { no_score: "No score", left_early: "Left early" };
 const DIV_RANK: Record<string, number> = { rx: 0, scaled: 1, foundations: 2 };
 export type KioskMode = "in" | "score" | "pr";
@@ -58,11 +59,11 @@ function maxOf(prs: KioskPr[] | undefined | null, lift: string | null): { w: num
  * Check in (tap = in, tap twice = undo), Scores (tap = number pad, Save & next walks the class),
  * PRs (every tile shows that athlete's max and working weight for today's lift; tap = their PR card).
  */
-export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, classes, selected, rows, workout, scores, skips, dayScores = [], showNotes = false, prs, todayLift, pcts, initialMode, names, exitHref }: {
+export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, classes, selected, rows, workout, scores, skips, dayScores = [], showNotes = false, minDay, prs, todayLift, pcts, initialMode, names, exitHref }: {
   theme?: ThemePref; gymName: string; logo: string | null; tz: string; day: string; today: string;
   classes: KioskClass[]; selected: string | null; rows: RosterRow[];
   workout: { id: string; title: string | null; sections: Section[] } | null;
-  scores: KioskScore[]; skips: KioskSkip[]; dayScores?: KioskDayScore[]; showNotes?: boolean; prs: Record<string, KioskPr[]>; todayLift: string | null; pcts: number[]; initialMode: KioskMode;
+  scores: KioskScore[]; skips: KioskSkip[]; dayScores?: KioskDayScore[]; showNotes?: boolean; minDay: string; prs: Record<string, KioskPr[]>; todayLift: string | null; pcts: number[]; initialMode: KioskMode;
   names: LevelNames; canWaive: boolean; exitHref: string;
 }) {
   const router = useRouter();
@@ -86,6 +87,9 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
     document.cookie = `${NOTES_COOKIE}=${on ? "1" : "0"}; path=/class-kiosk; max-age=31536000; samesite=lax`;
   };
   const [, start] = useTransition();
+  // moving to another day or class: show where we're going at once, dim the old one until it arrives
+  const [moving, startMove] = useTransition();
+  const [goingTo, setGoingTo] = useState<{ d?: string; s?: string } | null>(null);
   const panelOpen = useRef(false);
   // the full-screen leaderboard keeps refreshing (it's up on the screen for the class); side panels don't
   useEffect(() => { panelOpen.current = !!panel && panel.kind !== "board"; }, [panel]);
@@ -151,7 +155,11 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
 
   const started = !!current && nowMs > 0 && new Date(current.starts_at).getTime() - 15 * 60000 < nowMs;
   useResumeAfterWaiver(selected, started, (m) => { setMsg(m); router.refresh(); });
-  const go = (q: Record<string, string>) => router.push(`/class-kiosk?${new URLSearchParams({ d: day, ...q })}`);
+  const go = (q: { d?: string; s?: string }) => {
+    setGoingTo(q);
+    startMove(() => router.push(`/class-kiosk?${new URLSearchParams({ d: day, ...q })}`));
+  };
+  const shownDay = moving && goingTo?.d ? goingTo.d : day;
 
   const setStatus = (id: string, st: string | null) => setOpt((o) => { const n = { ...o }; if (st) n[id] = st; else delete n[id]; return n; });
   const toggle = (r: RosterRow) => {
@@ -261,7 +269,7 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
       <style>{KIOSK_CSS}</style>
 
       {/* top bar */}
-      <header className="sticky top-0 z-30 backdrop-blur-xl bg-surface/90 border-b border-line">
+      <header className="sticky top-0 z-30 backdrop-blur-xl bg-surface/90 border-b border-line" aria-busy={moving || undefined}>
         <div className="flex items-center gap-3 px-4 sm:px-6 h-16">
           <Logo name={gymName} logo={logo} size={34} />
           <div className="min-w-0 hidden sm:block">
@@ -269,9 +277,16 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
             <p className="text-xs uppercase tracking-[0.18em] text-muted leading-tight">Coach kiosk</p>
           </div>
           <div className="ml-auto flex items-center gap-1 shrink-0">
-            <button type="button" onClick={() => go({ d: addDays(day, -1) })} disabled={day <= addDays(today, -7)} className="h-11 w-11 grid place-items-center rounded-full hover:bg-subtle disabled:opacity-30" aria-label="Day before"><ChevronLeft size={20} /></button>
-            <span className="text-sm font-medium whitespace-nowrap min-w-14 text-center" data-testid="kiosk-day">{day === today ? "Today" : fmtYmd(day)}</span>
-            {day < today && <button type="button" onClick={() => go({ d: addDays(day, 1) })} className="h-11 w-11 grid place-items-center rounded-full hover:bg-subtle" aria-label="Next day"><ChevronRight size={20} /></button>}
+            <button type="button" onClick={() => go({ d: addDays(shownDay, -1) })} disabled={shownDay <= minDay} className="h-11 w-11 grid place-items-center rounded-full hover:bg-subtle active:bg-line disabled:opacity-30" aria-label="Day before" data-testid="kiosk-day-back"><ChevronLeft size={20} /></button>
+            {/* tap the date for a calendar */}
+            <label className="relative h-11 inline-flex items-center gap-1.5 rounded-full px-3 hover:bg-subtle active:bg-line cursor-pointer" title="Pick a date">
+              {moving ? <Loader2 size={16} className="animate-spin text-brand" aria-label="Loading" /> : <CalendarDays size={16} className="text-muted" aria-hidden />}
+              <span className="text-sm font-medium whitespace-nowrap min-w-12 text-center" data-testid="kiosk-day">{shownDay === today ? "Today" : fmtYmd(shownDay)}</span>
+              <input type="date" value={shownDay} min={minDay} max={today} aria-label="Pick a date" data-testid="kiosk-date"
+                onChange={(e) => { const v = e.target.value; if (/^\d{4}-\d{2}-\d{2}$/.test(v) && v !== day) go({ d: v }); }}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+            </label>
+            <button type="button" onClick={() => go({ d: addDays(shownDay, 1) })} disabled={shownDay >= today} className="h-11 w-11 grid place-items-center rounded-full hover:bg-subtle active:bg-line disabled:opacity-30" aria-label="Next day" data-testid="kiosk-day-next"><ChevronRight size={20} /></button>
             <span className="ml-3 hidden md:inline text-3xl font-semibold tabular-nums tracking-tight">{clock}</span>
             <button type="button" onClick={toggleNotes} aria-pressed={notes} data-testid="kiosk-notes" title={notes ? "Hide private notes (at risk, payment, pain)" : "Show private notes (at risk, payment, pain)"}
               className={cn("ml-2 h-11 rounded-full px-3 inline-flex items-center gap-1.5 text-sm font-medium transition", notes ? "bg-brand-soft text-brand-strong" : "text-muted hover:bg-subtle")}>
@@ -281,11 +296,12 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
             <Link href={exitHref} className="h-11 w-11 grid place-items-center rounded-full text-muted hover:bg-subtle" aria-label="Exit kiosk" title="Exit kiosk"><LogOut size={18} /></Link>
           </div>
         </div>
+        {moving && <span className="kiosk-progress absolute left-0 bottom-0 h-0.5 bg-brand" aria-hidden />}
         {/* the day's classes */}
         <nav className="flex gap-2 overflow-x-auto px-4 sm:px-6 pb-3 [scrollbar-width:none]" data-testid="kiosk-classes" aria-label="Classes">
           {classes.length === 0 && <p className="text-sm text-muted py-2">No classes on this day.</p>}
           {classes.map((c) => {
-            const on = c.id === selected;
+            const on = moving && goingTo ? goingTo.s === c.id : c.id === selected;
             const st = new Date(c.starts_at).getTime(), en = new Date(c.ends_at).getTime();
             const past = nowMs > 0 && en < nowMs;
             const live = nowMs > 0 && st <= nowMs && nowMs <= en;
@@ -305,7 +321,7 @@ export function CoachKiosk({ theme = "light", gymName, logo, tz, day, today, cla
       </header>
 
       {current ? (
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 space-y-3.5">
+        <main className={cn("flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 space-y-3.5 transition-opacity", moving && "opacity-50 pointer-events-none")}>
           {/* hero: class, time state, here ring */}
           <div className="flex items-center gap-4">
             <div className="min-w-0 flex-1">
@@ -1024,6 +1040,8 @@ function PrCard({ person, known, lift, todayLift, pcts, onPick, onClose }: {
 }
 
 const KIOSK_CSS = `
+.kiosk .kiosk-progress { animation: kiosk-progress 1.2s ease-out forwards; }
+@keyframes kiosk-progress { from { width: 0; } to { width: 85%; } }
 .kiosk .kiosk-live { animation: kiosk-live 1.4s ease-in-out infinite; }
 @keyframes kiosk-live { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
 .kiosk .kiosk-pop { animation: kiosk-pop .45s cubic-bezier(.2,1.6,.4,1) both; }

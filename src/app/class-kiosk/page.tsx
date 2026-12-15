@@ -12,6 +12,9 @@ import { THEME_COOKIE, themeOf } from "@/lib/app-tabs";
 import { CoachKiosk, type KioskClass, type KioskScore, type KioskSkip, type KioskMode, type KioskDayScore } from "./kiosk";
 import type { KioskPr } from "./actions";
 
+/** How far back the kiosk goes (coaches catching up on scores). */
+const DAYS_BACK = 30;
+
 export const generateMetadata = () => gymAppMeta("Class kiosk", "coach", STAFF);
 
 /**
@@ -23,7 +26,7 @@ export default async function ClassKioskPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const tz = tzOf(ctx);
   const today = todayFor(ctx);
-  const day = sp.d && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) && sp.d <= today && sp.d >= addDays(today, -7) ? sp.d : today;
+  const day = sp.d && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) && sp.d <= today && sp.d >= addDays(today, -DAYS_BACK) ? sp.d : today;
   const [sessions, coaches] = await Promise.all([sessionsBetween(ctx, day, addDays(day, 1)), getCoaches(ctx)]);
 
   // default: the class running now (from 20 min before to 45 min after), else the next one today, else the last one
@@ -106,7 +109,7 @@ export default async function ClassKioskPage({ searchParams }: { searchParams: P
   return (
     <>
       <ThemeStyle accent={ctx.settings.brand.accent_color} />
-      <CoachKiosk key={picked?.id ?? day} theme={themeOf((await cookies()).get(THEME_COOKIE)?.value)} showNotes={(await cookies()).get("kiosk_notes")?.value === "1"}
+      <CoachKiosk key={picked?.id ?? day} theme={themeOf((await cookies()).get(THEME_COOKIE)?.value)} showNotes={(await cookies()).get("kiosk_notes")?.value === "1"} minDay={addDays(today, -DAYS_BACK)}
         gymName={ctx.gymName} logo={ctx.settings.brand.logo_url ?? null} tz={tz} day={day} today={today}
         classes={classes} selected={picked?.id ?? null} rows={rows} workout={workout} scores={scores} skips={skips} dayScores={dayScores} prs={prs} todayLift={todayLift} pcts={pcts} initialMode={mode}
         names={levelNames(ctx.settings.rules)} canWaive={DESK.includes(ctx.role)} exitHref={ctx.role === "coach" ? "/coach" : "/admin/schedule"}
