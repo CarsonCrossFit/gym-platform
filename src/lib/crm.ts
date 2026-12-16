@@ -1,6 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/server";
-import { sendSms, twilioReady } from "./sms";
+import { sendSms, twilioReady, twilioSend } from "./sms";
 import { sendEmail } from "./email";
 import { sendPush } from "./push";
 import { gymBaseUrl } from "@/lib/domains";
@@ -84,12 +84,16 @@ export async function deliverScheduled(gymId?: string) {
     };
     for (const t of tpls ?? []) {
       const body = renderTemplate(t.body, vars);
-      let status: string, why = "";
+      let status: string, why = "", providerId: string | null = null, error: string | null = null;
       if (t.channel === "sms") {
         if (!p.phone) { status = "not_sent"; why = "no phone number"; }
         else if (!p.sms_opt_in) { status = "not_sent"; why = "hasn't agreed to texts"; }
         else if (!(await twilioReady(m.gym_id))) { status = "not_sent"; why = "texting isn't connected yet"; }
-        else status = (await sendSms(m.gym_id, p.phone, body, true)) ? "sent" : "failed";
+        else {
+          // keep Twilio's message id, so a carrier rejection later (delivery receipt) shows up on this line
+          const r = await twilioSend(m.gym_id, p.phone, body);
+          status = r.ok ? "sent" : "failed"; providerId = r.id ?? null; error = r.ok ? null : r.error ?? null;
+        }
       } else {
         if (!p.email) { status = "not_sent"; why = "no email"; }
         else if (!process.env.RESEND_API_KEY) { status = "not_sent"; why = "email isn't connected yet"; }
@@ -99,7 +103,7 @@ export async function deliverScheduled(gymId?: string) {
       result[t.channel] = status + (why ? `: ${why}` : "");
       await admin.from("activities").insert({
         gym_id: m.gym_id, person_id: m.person_id, kind: t.channel === "sms" ? "text" : "email", body: t.channel === "email" ? `${renderTemplate(t.subject ?? "", vars)}\n\n${body}` : body,
-        direction: "out", status, meta: { auto: true, template: m.template_key, ...(why ? { why } : {}) },
+        direction: "out", status, provider_id: providerId, error, meta: { auto: true, template: m.template_key, ...(why ? { why } : {}) },
       });
     }
     await admin.from("scheduled_messages").update({ result }).eq("id", m.id);
