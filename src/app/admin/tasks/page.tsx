@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { CallButton } from "@/components/call-button";
 import { ShowMore } from "@/components/show-more";
 import { TaskSections } from "./sections";
 import { requireContext, DESK } from "@/lib/context";
@@ -140,7 +141,7 @@ function Row({ p, href, why, action, late, dot }: { p: P; href: string; why: str
         <p className={cn("text-sm", late ? "text-red-700 font-medium" : "text-muted")}>{late && "Overdue · "}{why}</p>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
-        {p.phone && <a href={`tel:${p.phone}`} className="size-11 sm:size-9 rounded-lg border border-line-strong inline-flex items-center justify-center hover:bg-subtle" aria-label={`Call ${p.first_name} at ${prettyPhone(p.phone)}`}><Phone size={16} /></a>}
+        <CallButton personId={p.id} name={`${p.first_name} ${p.last_name}`.trim()} phone={p.phone} className="size-11 sm:size-9 rounded-lg border border-line-strong inline-flex items-center justify-center hover:bg-subtle" aria-label={`Call ${p.first_name} at ${prettyPhone(p.phone)}`}><Phone size={16} /></CallButton>
         {p.phone && <a href={`sms:${p.phone}`} className="size-11 sm:size-9 rounded-lg border border-line-strong inline-flex items-center justify-center hover:bg-bg" aria-label={`Text ${p.first_name}`}><MessageSquareText size={16} /></a>}
         {action}
       </div>

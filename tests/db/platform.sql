@@ -199,7 +199,7 @@ begin
   update public.gym_accounts set status = 'comped', flags = '{}' where gym_id = ga;
   set local role authenticated;
   j := public.gym_features(ga);
-  assert jsonb_array_length(j -> 'features') = 11 and (public.gym_plan_usage(ga) ->> 'member_limit') is null, 'comped gym should have everything, no limits';
+  assert jsonb_array_length(j -> 'features') = 12 and (public.gym_plan_usage(ga) ->> 'member_limit') is null, 'comped gym should have everything, no limits';
   reset role;
   update public.gym_accounts set status = 'read_only' where gym_id = ga;
   set local role authenticated;

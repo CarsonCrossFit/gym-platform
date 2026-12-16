@@ -8,16 +8,18 @@ import { SetTail } from "@/components/breadcrumbs";
 import { MessageList, Composer } from "@/components/thread";
 import { cn, fullName, prettyPhone } from "@/lib/utils";
 import { STATUS_LABEL, type PersonStatus } from "@/lib/types";
-import { MessageSquare, MessageSquareText, Mail, Smartphone, Search, Inbox as InboxIcon } from "lucide-react";
+import { MessageSquare, MessageSquareText, Mail, Smartphone, Phone, Search, Inbox as InboxIcon } from "lucide-react";
 import { ThreadHeaderActions, NewMessageButton, AutoRefresh, MarkRead } from "./client";
 import { SettingsTab } from "./settings";
+import { CallsTab } from "./calls";
+import { callRules } from "@/lib/call-rules";
 
 export const metadata = { title: "Messages" };
 
 const FILTERS = [
   { key: "open", label: "Open" }, { key: "unread", label: "Unread" }, { key: "mine", label: "Mine" }, { key: "done", label: "Done" }, { key: "all", label: "All" },
 ];
-const CH_ICON: Record<string, typeof Mail> = { text: MessageSquareText, email: Mail, app: Smartphone };
+const CH_ICON: Record<string, typeof Mail> = { text: MessageSquareText, email: Mail, app: Smartphone, call: Phone };
 
 function when(iso: string, tz: string) {
   const d = new Date(iso);
@@ -25,12 +27,26 @@ function when(iso: string, tz: string) {
   return sameDay ? d.toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString("en-US", { timeZone: tz, month: "short", day: "numeric" });
 }
 
-export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ c?: string; f?: string; q?: string; tab?: string; new?: string }> }) {
+export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ c?: string; f?: string; q?: string; tab?: string; new?: string; cf?: string }> }) {
   const ctx = await requireContext(DESK);
   const sp = await searchParams;
-  const tab = sp.tab === "settings" && ["owner", "manager"].includes(ctx.role) ? "settings" : "inbox";
+  const callsOn = callRules(ctx.settings.rules).on;
+  const tab = sp.tab === "settings" && ["owner", "manager"].includes(ctx.role) ? "settings" : sp.tab === "calls" ? "calls" : "inbox";
   const tz = ctx.settings.contact.timezone || "America/Los_Angeles";
-  const tabs = [{ key: "inbox", label: "Inbox" }, ...(["owner", "manager"].includes(ctx.role) ? [{ key: "settings", label: "Saved replies & settings" }] : [])];
+  const tabs = [{ key: "inbox", label: "Inbox" }, ...(callsOn || tab === "calls" ? [{ key: "calls", label: "Calls" }] : []),
+    ...(["owner", "manager"].includes(ctx.role) ? [{ key: "settings", label: "Saved replies & settings" }] : [])];
+
+  if (tab === "calls") {
+    const staff = await getDeskStaff(ctx.gymId);
+    return (
+      <div className="space-y-4">
+        <AutoRefresh seconds={10} />
+        <PageHeader title="Messages" subtitle="Calls to and from the gym number." />
+        <Tabs tabs={tabs} active="calls" base="/admin/messages" />
+        <CallsTab ctx={ctx} filter={sp.cf} staffName={new Map(staff.map((s) => [s.user_id, s.name.split(" ")[0]]))} />
+      </div>
+    );
+  }
 
   if (tab === "settings") {
     const supabase = await supabaseServer();
@@ -134,8 +150,8 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
               {(thread.convo?.unread ?? 0) > 0 && <MarkRead personId={thread.person.id} />}
               <header className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-line bg-surface">
                 <Avatar name={fullName(thread.person)} src={thread.person.photo_url} size={40} />
-                <div className="min-w-0 flex-1">
-                  <Link href={`/admin/people/${thread.person.id}`} className="font-semibold hover:underline">{fullName(thread.person)}</Link>
+                <div className="min-w-0 flex-1 basis-48">
+                  <Link href={`/admin/people/${thread.person.id}`} className="font-semibold hover:underline break-words">{fullName(thread.person)}</Link>
                   <p className="text-xs text-muted truncate">
                     {[prettyPhone(thread.person.phone), thread.person.email].filter(Boolean).join(" · ") || "No phone or email"}
                   </p>

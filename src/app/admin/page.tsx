@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { CallButton } from "@/components/call-button";
 import { requireContext, DESK } from "@/lib/context";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Card, CardHeader, Avatar, RiskDot, ButtonLink, Empty, Notice } from "@/components/ui";
@@ -252,7 +253,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   {p.phone && (
                     <div className="flex gap-1">
                       <a href={`sms:${p.phone}`} className="grid h-11 w-11 sm:h-9 sm:w-9 place-items-center rounded-lg border border-line-strong hover:bg-subtle" title={`Text ${prettyPhone(p.phone)}`} aria-label={`Text ${p.first_name}`}><MessageSquareText size={16} /></a>
-                      <a href={`tel:${p.phone}`} className="grid h-11 w-11 sm:h-9 sm:w-9 place-items-center rounded-lg border border-line-strong hover:bg-subtle" title={`Call ${prettyPhone(p.phone)}`} aria-label={`Call ${p.first_name}`}><Phone size={16} /></a>
+                      <CallButton personId={p.id} name={`${p.first_name} ${p.last_name}`.trim()} phone={p.phone} className="grid h-11 w-11 sm:h-9 sm:w-9 place-items-center rounded-lg border border-line-strong hover:bg-subtle" title={`Call ${prettyPhone(p.phone)}`} aria-label={`Call ${p.first_name}`}><Phone size={16} /></CallButton>
                     </div>
                   )}
                 </li>

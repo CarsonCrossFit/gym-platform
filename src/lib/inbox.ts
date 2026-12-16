@@ -59,6 +59,7 @@ export async function getThread(ctx: GymContext, personId: string) {
       author: r.created_by ? names.get(r.created_by) ?? null : null,
       automation: r.automation_id ? autoNames.get(r.automation_id) ?? "Automation" : meta.auto ? "Automatic" : null,
       campaign: !!r.campaign_id, test: !!meta.test,
+      call: r.kind === "call" && meta.voice ? { id: String(meta.call_id ?? ""), outcome: String(meta.outcome ?? ""), rec: Number(meta.rec ?? 0) } : undefined,
     };
   });
   const { data: g } = await supabase.from("gyms").select("slug").eq("id", ctx.gymId).single();

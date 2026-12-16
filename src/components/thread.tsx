@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MessageSquareText, Mail, Smartphone, Bell, Phone, StickyNote, Send, AlertCircle, Bot, Megaphone, CheckCheck, Check, Clock, Braces } from "lucide-react";
+import { MessageSquareText, Mail, Smartphone, Bell, Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing, Voicemail, StickyNote, Send, AlertCircle, Bot, Megaphone, CheckCheck, Check, Clock, Braces } from "lucide-react";
 import { Button, Input, Textarea, Select } from "@/components/ui";
 import { sendTo } from "@/app/admin/messages/actions";
 import { renderTemplate, smsSegments } from "@/lib/crm-text";
@@ -12,6 +12,8 @@ import { outbox, useOutbox } from "@/lib/outbox";
 export type Msg = {
   id: string; kind: string; direction: string | null; status: string | null; error: string | null; subject: string | null; body: string;
   created_at: string; author: string | null; automation: string | null; campaign: boolean; test: boolean;
+  /** a call through the gym number (Settings > Phone calls): its outcome, and a voicemail or recording to play */
+  call?: { id: string; outcome: string; rec: number };
 };
 export type ThreadPerson = {
   id: string; first_name: string; phone: string | null; email: string | null; user_id: string | null;
@@ -57,6 +59,7 @@ export function MessageList({ messages: saved, tz, className, personId }: { mess
     <div className={cn("space-y-3 p-4 overflow-y-auto", className)} aria-live="polite">
       {messages.map((m) => {
         const Icon = ICON[m.kind] ?? MessageSquareText;
+        if (m.call) return <CallLine key={m.id} m={m} tz={tz} />;
         if (m.kind === "call" || m.kind === "note") {
           return (
             <div key={m.id} className="flex justify-center">
@@ -89,6 +92,23 @@ export function MessageList({ messages: saved, tz, className, personId }: { mess
         );
       })}
       <div ref={end} />
+    </div>
+  );
+}
+
+/** A call through the gym number, on the side it came from: missed calls stand out, voicemails play right here. */
+function CallLine({ m, tz }: { m: Msg; tz: string }) {
+  const c = m.call!;
+  const mine = m.direction === "out";
+  const missed = !mine && (c.outcome === "missed" || c.outcome === "voicemail");
+  const Icon = mine ? PhoneOutgoing : c.outcome === "voicemail" ? Voicemail : missed ? PhoneMissed : PhoneIncoming;
+  return (
+    <div className={cn("flex", mine ? "justify-end" : "justify-start")} data-call-line={c.outcome}>
+      <div className={cn("max-w-[85%] sm:max-w-[70%] rounded-2xl border px-3.5 py-2.5 text-sm", missed ? "border-red-200 bg-red-50" : "border-line bg-surface")}>
+        <p className={cn("flex items-start gap-2", missed && "text-red-900")}><Icon size={16} className="mt-0.5 shrink-0" aria-hidden /><span className="whitespace-pre-wrap break-words">{m.body}</span></p>
+        {c.rec > 0 && c.id && <audio controls preload="none" src={`/api/calls/${c.id}/recording`} className="mt-2 h-10 w-64 max-w-full" data-testid="call-audio" />}
+        <p className="mt-1 text-xs text-muted">{mine && m.author ? `${m.author} · ` : ""}{stamp(m.created_at, tz)}</p>
+      </div>
     </div>
   );
 }

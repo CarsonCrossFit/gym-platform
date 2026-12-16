@@ -37,6 +37,7 @@ export const SETTINGS_GROUPS: { title: string; items: { href: string; label: str
   ] },
   { title: "Connections", items: [
     { href: "/admin/settings/connections", label: "Stripe, texting & email", words: "twilio stripe resend connections" },
+    { href: "/admin/settings/calls", label: "Phone calls", words: "call voicemail ring forward twilio missed text back" },
     { href: "/admin/settings/xero", label: "Xero", words: "accounting books" },
   ] },
   { title: "Getting started", items: [

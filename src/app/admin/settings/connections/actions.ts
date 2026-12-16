@@ -62,6 +62,9 @@ export async function connectTwilioAction(fd: FormData): Promise<R> {
   if ("error" in r && r.error) return { error: r.error };
   const { supabaseAdmin } = await import("@/lib/supabase/server");
   await supabaseAdmin().from("platform_audit").insert({ actor: ctx.userId, actor_email: ctx.email, gym_id: ctx.gymId, action: "texting_connected" });
+  // Phone calls already on (a new number or new keys): point the number's calls at the app again.
+  const { gymVoice, configureVoice } = await import("@/lib/calls");
+  if ((await gymVoice(ctx.gymId)).rules.on) await configureVoice(ctx.gymId, true);
   revalidatePath("/admin/settings/connections");
   return { ok: (r as { ok: string }).ok };
 }

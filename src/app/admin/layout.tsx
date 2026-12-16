@@ -8,6 +8,8 @@ import { SECTION_FEATURE, has } from "@/lib/plan";
 import { localDate, zonedTime, addDays } from "@/lib/time";
 
 import { gymAppMeta } from "@/lib/app-meta";
+import { CallsProvider } from "@/components/call-button";
+import { callRules } from "@/lib/call-rules";
 
 export const generateMetadata = () => gymAppMeta(undefined, "admin", DESK);
 
@@ -43,7 +45,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         banner={<AccountBanner ctx={ctx} notice={notice} />}
         alerts={{ tasks: tasks.count ?? 0, unread: unread.count ?? 0, failed: failed.count ?? 0 }}
       >
-        {children}
+        <CallsProvider on={callRules(ctx.settings.rules).on && has(ctx.account, "calls")}>{children}</CallsProvider>
       </AdminShell>
     </>
   );

@@ -1,5 +1,5 @@
 // The gym's software plan (Phase 9): which features it has, trial / status, limits.
-export type FeatureKey = "workouts" | "community" | "automations" | "marketing" | "store" | "youth" | "payroll" | "reports_plus" | "xero" | "custom_domain" | "api";
+export type FeatureKey = "workouts" | "community" | "automations" | "marketing" | "store" | "youth" | "payroll" | "reports_plus" | "xero" | "custom_domain" | "api" | "calls";
 
 export const FEATURES: { key: FeatureKey; label: string }[] = [
   { key: "workouts", label: "Workouts, scores and leaderboards" },
@@ -13,6 +13,7 @@ export const FEATURES: { key: FeatureKey; label: string }[] = [
   { key: "xero", label: "Xero accounting sync" },
   { key: "custom_domain", label: "Your own web address" },
   { key: "api", label: "API access" },
+  { key: "calls", label: "Phone calls (click to call, voicemail, missed-call texts)" },
 ];
 export const featureLabel = (k: string) => FEATURES.find((f) => f.key === k)?.label ?? k;
 
@@ -41,6 +42,7 @@ export const SECTION_FEATURE: Record<string, FeatureKey> = {
   "/admin/store": "store",
   "/admin/staff/payroll": "payroll",
   "/admin/settings/xero": "xero",
+  "/admin/settings/calls": "calls",
 };
 
 export function trialDaysLeft(a: Account, now = Date.now()) {
