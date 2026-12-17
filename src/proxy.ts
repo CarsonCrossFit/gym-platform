@@ -67,7 +67,8 @@ async function gymForHost(raw: string | null): Promise<string | null> {
   try {
     const r = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/gym_by_host`, {
       method: "POST", cache: "no-store",
-      headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, Authorization: `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`, "Content-Type": "application/json" },
+      // apikey only: the newer publishable keys are not tokens, so they must not go in Authorization
+      headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, "Content-Type": "application/json" },
       body: JSON.stringify({ p_host: host }),
     });
     slug = r.ok ? ((await r.json()) as string | null) : null;
