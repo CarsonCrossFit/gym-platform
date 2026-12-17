@@ -1,4 +1,5 @@
 "use client";
+import { SmsConsentText } from "@/components/sms-consent";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Check } from "lucide-react";
 import { Input, Textarea, Field } from "@/components/ui";
@@ -114,7 +115,7 @@ export function IntroForm({ slug, tz, days, interests, utm, refCode, source, emb
       <section className="space-y-3 text-sm">
         <label className="flex gap-3 items-start">
           <input type="checkbox" name="sms_opt_in" defaultChecked={false} className="mt-0.5 size-5 accent-[var(--brand)]" />
-          <span>Text me about my intro and class times. Msg &amp; data rates may apply. Reply STOP to opt out.</span>
+          <span><SmsConsentText gymName={gymName} slug={slug} what="about my intro and class times" /></span>
         </label>
         <label className="flex gap-3 items-start">
           <input type="checkbox" name="email_opt_in" className="mt-0.5 size-5 accent-[var(--brand)]" />

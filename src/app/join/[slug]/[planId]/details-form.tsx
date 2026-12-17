@@ -1,4 +1,5 @@
 "use client";
+import { SmsConsentText } from "@/components/sms-consent";
 import { useActionState } from "react";
 import Link from "@/components/link";
 import { Field, Input } from "@/components/ui";
@@ -20,7 +21,7 @@ export function DetailsForm({ slug, planId, gymName }: { slug: string; planId: s
       </div>
       <Field label="Create a password" hint="At least 8 characters."><Input name="password" type="password" autoComplete="new-password" minLength={8} required /></Field>
       <div className="space-y-2 pt-1">
-        <label className="flex items-start gap-3 text-sm"><input type="checkbox" name="sms_opt_in" defaultChecked className="mt-0.5 h-5 w-5 accent-[var(--brand)]" /><span>Text me about my account and classes. Msg &amp; data rates may apply. Reply STOP to opt out.</span></label>
+        <label className="flex items-start gap-3 text-sm"><input type="checkbox" name="sms_opt_in" className="mt-0.5 h-5 w-5 accent-[var(--brand)]" /><span><SmsConsentText gymName={gymName} slug={slug} what="about my account and classes" /></span></label>
         <label className="flex items-start gap-3 text-sm"><input type="checkbox" name="email_opt_in" defaultChecked className="mt-0.5 h-5 w-5 accent-[var(--brand)]" /><span>Email me news and events from {gymName}.</span></label>
       </div>
       {state?.error && (

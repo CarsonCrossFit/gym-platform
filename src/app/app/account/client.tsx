@@ -1,4 +1,5 @@
 "use client";
+import { SMS_HINT } from "@/components/sms-consent";
 import { useActionState, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Loader2 } from "lucide-react";
@@ -28,7 +29,7 @@ export function ProfileForm({ person: p }: { person: Person }) {
         <Field label="ZIP"><Input name="postal_code" defaultValue={p.postal_code ?? ""} /></Field>
       </div>
       <Toggle name="email_opt_in" defaultChecked={p.email_opt_in} label="Email me gym news and offers" />
-      <Toggle name="sms_opt_in" defaultChecked={p.sms_opt_in} label="Text me reminders and updates" hint="Reply STOP anytime to opt out." />
+      <Toggle name="sms_opt_in" defaultChecked={p.sms_opt_in} label="Text me reminders and updates" hint={SMS_HINT} />
       <FormActions state={state}><SubmitButton>Save</SubmitButton></FormActions>
     </form>
   );

@@ -1,4 +1,5 @@
 "use client";
+import { SmsConsentText } from "@/components/sms-consent";
 import { useActionState } from "react";
 import { Loader2 } from "lucide-react";
 import { Input, Textarea, Field } from "@/components/ui";
@@ -25,7 +26,7 @@ export function LandingForm({ gymSlug, pageSlug, cta, askPhone, utm, refCode, so
         {askPhone && (
           <label className="flex gap-3 items-start">
             <input type="checkbox" name="sms_opt_in" className="mt-0.5 size-5 accent-[var(--brand)]" />
-            <span>Text me reminders and updates from {gymName}. Msg &amp; data rates may apply. Reply STOP to opt out.</span>
+            <span><SmsConsentText gymName={gymName} slug={gymSlug} /></span>
           </label>
         )}
         <label className="flex gap-3 items-start">

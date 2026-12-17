@@ -4,7 +4,7 @@ import type { PubOffer } from "@/lib/public-gym";
 import { cn } from "@/lib/utils";
 
 /** Public gym pages (pricing, programs): simple header, and "Book an intro" everywhere. */
-export function PublicShell({ o, active, children }: { o: PubOffer; active: "home" | "pricing" | "programs"; children: React.ReactNode }) {
+export function PublicShell({ o, active, children }: { o: PubOffer; active: "home" | "pricing" | "programs" | "legal"; children: React.ReactNode }) {
   const slug = o.gym.slug;
   return (
     <div className="min-h-dvh bg-bg">
@@ -21,8 +21,9 @@ export function PublicShell({ o, active, children }: { o: PubOffer; active: "hom
         </div>
       </header>
       <main className="max-w-4xl mx-auto px-4 py-8 space-y-8">{children}</main>
-      <footer className="max-w-4xl mx-auto px-4 pb-10 text-sm text-muted">
-        {o.gym.name}{o.gym.address ? ` · ${o.gym.address}${o.gym.city ? `, ${o.gym.city}` : ""}` : ""}{o.gym.phone ? ` · ${o.gym.phone}` : ""}
+      <footer className="max-w-4xl mx-auto px-4 pb-10 text-sm text-muted space-y-1">
+        <p>{o.gym.name}{o.gym.address ? ` · ${o.gym.address}${o.gym.city ? `, ${o.gym.city}` : ""}` : ""}{o.gym.phone ? ` · ${o.gym.phone}` : ""}</p>
+        <p><Link href={`/g/${slug}/privacy`} className="underline">Privacy policy</Link> · <Link href={`/g/${slug}/texts`} className="underline">Text message terms</Link></p>
       </footer>
     </div>
   );
