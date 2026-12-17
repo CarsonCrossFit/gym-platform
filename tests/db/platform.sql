@@ -24,6 +24,10 @@ declare
   padm uuid := gen_random_uuid(); stranger uuid := gen_random_uuid(); pidB uuid; t text; who uuid; n int; failed boolean; msg text; j jsonb;
   before text; after text; f record; args text; call text; res text; tables int := 0; checked int := 0; leaks text[] := '{}';
 begin
+  -- on an empty database the first gym becomes the platform's own (free) gym: make one so A and B are ordinary gyms
+  if not exists (select 1 from public.gyms) then
+    perform app.create_gym('pz-own-gym', 'Own Gym', gen_random_uuid(), 'own@test.local', 'Oz', 'O');
+  end if;
   ga := app.create_gym('pa-' || left(replace(gen_random_uuid()::text,'-',''), 10), 'Gym A', ownerA, 'a@test.local', 'Ann', 'A', 'America/New_York', 'Boston', 'MA', 'starter', 'test');
   gb := app.create_gym('pb-' || left(replace(gen_random_uuid()::text,'-',''), 10), 'Gym B', ownerB, 'b@test.local', 'Bo', 'B');
   insert into public.people (gym_id, first_name, last_name, status, tags) values (gb, 'Cy', 'Coach', 'active', array['staff']) returning id into pidB;
@@ -120,9 +124,11 @@ begin
   assert (select count(*) from public.gym_accounts) = 1 and (select gym_id from public.gym_accounts) = gb, 'owner sees other gyms'' accounts';
   failed := false; begin update public.gym_accounts set status = 'comped' where gym_id = gb; get diagnostics n = row_count; failed := n = 0; exception when others then failed := true; end;
   assert failed, 'a gym owner made their own gym free';
-  failed := false; begin perform count(*) from public.platform_settings; exception when insufficient_privilege then failed := true; end;
+  -- refused outright, or (on Supabase, where tables are granted to signed-in users by default) no rows through row-level security
+  failed := false; begin select count(*) = 0 into failed from public.platform_settings; exception when insufficient_privilege then failed := true; end;
   assert failed, 'platform settings readable by gyms';
-  failed := false; begin perform count(*) from public.platform_admins; exception when insufficient_privilege then failed := true; end;
+  -- refused outright, or (on Supabase, where tables are granted to signed-in users by default) no rows through row-level security
+  failed := false; begin select count(*) = 0 into failed from public.platform_admins; exception when insufficient_privilege then failed := true; end;
   assert failed, 'platform team list readable by gyms';
   failed := false; begin perform public.platform_gyms(); exception when others then failed := true; end;
   assert failed, 'owner console list open to a gym owner';

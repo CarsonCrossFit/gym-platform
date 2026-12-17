@@ -3,6 +3,8 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { SetupForm } from "./setup-form";
 
 export const metadata = { title: "Set up your gym" };
+// Checks the database on every visit (never baked in at build time).
+export const dynamic = "force-dynamic";
 
 export default async function SetupPage() {
   const { count } = await supabaseAdmin().from("gyms").select("id", { count: "exact", head: true });
